@@ -6,6 +6,7 @@ import { LEGACY_STEP_SLOT, MASS_SECTIONS, MASS_SLOTS, slotOfNumber } from './mas
 import { PW_LINEUP, PW_SEGMENT_KEYS, pickerCategoryForName, pickerCategoryLabel, serviceTypeOfPlanKind } from './lineup-templates.js';
 import { entryBadge } from './prayer-scripture.js';
 import { sanitizePlanAppearance } from './plan-appearance.js';
+import { displayWireFields, normalizeReadingDisplay } from './reading-display.js';
 // praise-lineup.js reads this file's exports only inside its functions, so the two importing each other is safe.
 import { lineupFromPlan } from './praise-lineup.js';
 
@@ -196,9 +197,11 @@ export function withChoice(segments, id, patch) {
 
 // ---- What a step holds ----
 // A step's first item lives on the segment itself, as it always has; any more are in `segment.more`, in order. An entry is
-// { key?, songId?, text?, keyTransposed?, contentType?, contentHubId?, title?, durationMinutes?, note? }.
+// { key?, songId?, text?, keyTransposed?, contentType?, contentHubId?, title?, durationMinutes?, displayMode?, verseRange?, cardBackground?, note? }.
+// displayMode, verseRange and cardBackground say how one of the day's readings is shown on the laptop (js/reading-display.js, js/card-background.js);
+// they mean nothing on another entry.
 const MAX_KEY = 20;
-const ENTRY_FIELDS = ['key', 'songId', 'text', 'keyTransposed', 'contentType', 'contentHubId', 'title', 'durationMinutes'];
+const ENTRY_FIELDS = ['key', 'songId', 'text', 'keyTransposed', 'contentType', 'contentHubId', 'title', 'durationMinutes', 'displayMode', 'verseRange', 'cardBackground'];
 const pickEntry = (source, fields = ENTRY_FIELDS) => Object.fromEntries(fields.filter((f) => source?.[f] !== undefined && source[f] !== null && source[f] !== '').map((f) => [f, source[f]]));
 /**
  * The entry fields of a saved item. A reading item named like one of the Lectionary's readings is the day's reading even when its type was not saved:
@@ -256,6 +259,25 @@ export function withEntryKey(segments, id, index, keyTransposed) {
   return { ...segments, [id]: withEntries(segments[id], entries) };
 }
 
+/**
+ * Returns new segments with how the step's reading at `index` is shown: its short card (`'reference'`, or `'response'` for the psalm) or `{ displayMode: 'fullText',
+ * verseRange? }`, either with its `cardBackground` when it has one. An entry that is not one of the day's readings is left as it is.
+ */
+export function withEntryDisplay(segments, id, index, display) {
+  const entries = slotEntries(segments[id]).map((entry, i) => {
+    if (i !== index || !isReadingName(entry)) return entry;
+    const { displayMode: _mode, verseRange: _range, cardBackground: _bg, ...rest } = entry;
+    const next = normalizeReadingDisplay(display, entry.text);
+    return {
+      ...rest,
+      displayMode: next.displayMode,
+      ...(next.verseRange ? { verseRange: next.verseRange } : {}),
+      ...(next.cardBackground ? { cardBackground: next.cardBackground } : {}),
+    };
+  });
+  return { ...segments, [id]: withEntries(segments[id], entries) };
+}
+
 /** How a step's entries read on the page: a title, where it came from, and a song's key. `hubItems` are the plan's Content Hub entries. */
 export function describeEntries(segment, songs, hubItems = []) {
   return slotEntries(segment).map((entry, index) => {
@@ -274,6 +296,8 @@ export function describeEntries(segment, songs, hubItems = []) {
       contentType: entry.contentType ?? '',
       // 'prayer' or 'scripture' for an entry that is one, so the page can badge it; '' for anything else.
       badge: entryBadge(entry),
+      // How one of the day's readings is shown on the laptop: the reference only unless the planner chose the full text.
+      ...(isReadingName(entry) ? { display: normalizeReadingDisplay(entry, entry.text) } : {}),
     };
   });
 }
@@ -291,6 +315,8 @@ function entryFields(entry, kind, slotId, hubItems) {
     item.title = (hubTitle ?? entry.title ?? entry.text ?? '').slice(0, 200);
   } else if (entry.title) item.title = entry.title;
   if (entry.durationMinutes !== undefined) item.durationMinutes = entry.durationMinutes;
+  // One of the day's readings always says how it is shown, the default included, so a push from an older laptop cannot wipe the choice.
+  if (isReadingName(entry)) Object.assign(item, displayWireFields(entry, entry.text));
   if (entry.songId) item.contentType = 'song';
   else if (entry.contentHubId) item.contentType = 'hub_item';
   else if (kind === 'reading' || (kind === 'rite' && entry.contentType === 'prayer')) {

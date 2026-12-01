@@ -15,7 +15,8 @@ async function request(name, { method = 'GET', query = '', body } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error(UNREACHABLE);
+    // `offline` lets the phone layout say "Offline — Will sync when online" and try again on reconnect, instead of showing a failure.
+    throw Object.assign(new Error(UNREACHABLE), { offline: true });
   }
   // A session that ended (it lasts 12 hours, and a password change or a disabled account ends it). A read goes back to sign-in.
   // A save stays on the page, so unsaved changes are not lost: signing in again in another tab lets the save be tried again.

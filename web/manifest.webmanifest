@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "APCCMMA Web Planner",
+  "short_name": "APCCMMA Planner",
+  "description": "Plan Holy Mass lineups from your phone and push them to the booth laptop.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/index.html?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c0d10",
+  "theme_color": "#0c0d10",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Holy Mass calendar", "short_name": "Calendar", "url": "/index.html?cal=mass", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "New Holy Mass plan", "short_name": "New plan", "url": "/index.html?cal=mass&new=mass", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

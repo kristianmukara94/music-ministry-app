@@ -18,6 +18,7 @@ import { resolveBookCode } from '../shared/bible-ref.js';
 const PART_BY_LABEL = new Map(Object.entries(MASS_PARTS).map(([part, label]) => [label, part]));
 import { noteSource } from '../shared/notes.js';
 import { normalizeMassLanguage, normalizeMassTime } from '../shared/mass-schedule.js';
+import { displayFromJson, displayFromWire, displayToJson, takesDisplay } from '../shared/reading-display.js';
 import {
   MapRefused, massEntries, massBody, mergeEntries, praiseBody, praiseEntries, READING_TYPES, WEB_NOTE_PREFIX, WEB_REFERENCE_PREFIX,
 } from './plan-sync-map.js';
@@ -136,6 +137,8 @@ export function createPlanSyncStore(db, { onNoteChanged = () => {}, onPraiseChan
     hasSchedule ? one("SELECT COALESCE(mass_time, '') AS massTime, COALESCE(mass_language, '') AS massLanguage FROM mass_plans WHERE id = ?", id) : null;
 
   // Whether each plan table keeps Plan Appearance (PLAN_APPEARANCE_MIGRATIONS). The look rides with the plan, both ways.
+  // Whether this database keeps reading display choices (READING_DISPLAY_MIGRATIONS in electron/mass-plans.js).
+  const hasDisplay = one("SELECT COUNT(*) AS n FROM pragma_table_info('mass_plan_items') WHERE name = 'display_json'").n === 1;
   const hasLook = { mass_plans: hasAppearanceColumn(db, 'mass_plans'), pw_sessions: hasAppearanceColumn(db, 'pw_sessions') };
   const lookOf = (table, id) => (hasLook[table] ? one(`SELECT appearance_json AS json FROM ${table} WHERE id = ?`, id)?.json ?? null : null);
   // A database with no Media Library table holds no pictures, so a pulled picture falls back to its colour.
@@ -176,9 +179,11 @@ export function createPlanSyncStore(db, { onNoteChanged = () => {}, onPraiseChan
     }
   };
 
+  // On a laptop that keeps reading display choices, every row carries `display` (the reference only when none is stored), so a reading always says
+  // how it is shown. A database without the column gives rows without it, and its readings then send no mode at all, like a laptop from before.
   const massRows = (planId) =>
-    all(`SELECT liturgical_block AS block, source_module AS module, source_id AS sourceId, label, display_order AS "order", slot
-         FROM mass_plan_items WHERE plan_id = ? ORDER BY display_order`, planId);
+    all(`SELECT liturgical_block AS block, source_module AS module, source_id AS sourceId, label, display_order AS "order", slot${hasDisplay ? ', display_json AS displayJson' : ''}
+         FROM mass_plan_items WHERE plan_id = ? ORDER BY display_order`, planId).map(({ displayJson, ...row }) => (hasDisplay ? { ...row, display: displayFromJson(displayJson) } : row));
 
   const segmentRows = (sessionId) =>
     all(`SELECT id, segment_key AS key, group_key AS "group", name, type, minutes, leader, content_ref AS contentRef,
@@ -390,6 +395,11 @@ export function createPlanSyncStore(db, { onNoteChanged = () => {}, onPraiseChan
       const row = kept && sameMassRow(kept.row, item, sp.date, hymnByUuid, noteIdOf, bibleSourceOf) ? kept.row : massRowFrom(item, sp.date, hymnByUuid, noteIdOf, bibleSourceOf);
       if (!row) return null;
       const slot = slotIdOfNumber(item.slot) ?? kept?.row.slot ?? null;
+      // How a reading slot is shown comes from the website's item: one without the fields (any older plan) is the reference only.
+      if (row.module === 'lectionary' && takesDisplay(String(row.sourceId).split('|')[1])) {
+        const { display: _old, ...rest } = row;
+        return { ...rest, slot, display: displayFromWire(item) };
+      }
       return { ...row, slot };
     };
     const { entries, unresolved } = mergeEntries(localEntries, sp.items, resolve);
@@ -399,10 +409,17 @@ export function createPlanSyncStore(db, { onNoteChanged = () => {}, onPraiseChan
     entries.forEach((e, i) => {
       const slot = e.row.slot && !taken.has(e.row.slot) ? e.row.slot : null;
       if (slot) taken.add(slot);
-      run(
-        'INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        id, e.row.block, e.row.module, e.row.sourceId, e.row.label, i + 1, slot,
-      );
+      if (hasDisplay) {
+        run(
+          'INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot, display_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          id, e.row.block, e.row.module, e.row.sourceId, e.row.label, i + 1, slot, e.row.module === 'lectionary' ? displayToJson(e.row.display) : null,
+        );
+      } else {
+        run(
+          'INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          id, e.row.block, e.row.module, e.row.sourceId, e.row.label, i + 1, slot,
+        );
+      }
     });
     // A server that keeps schedules always sends massLanguage on a Holy Mass plan ('' for none), so its absence means an older server, and the
     // laptop's own time and language stay.

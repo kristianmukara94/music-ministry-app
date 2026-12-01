@@ -1,5 +1,8 @@
 import type { MassLanguage } from '../../shared/mass-language.js';
 import type { PlanAppearance, PlanKind } from '../../shared/plan-appearance.js';
+import type { ReadingDisplay } from '../../shared/reading-display.js';
+
+export type { ReadingDisplay };
 
 export type { MassLanguage };
 export type LiturgicalBlock = 'introductory' | 'word' | 'eucharist' | 'communion' | 'concluding';
@@ -18,6 +21,11 @@ export interface PlanItem {
   deleted?: boolean;
   /** The Holy Mass slot this item fills (see shared/mass-slots.js), or none for an additional item. */
   slot?: string | null;
+  /**
+   * How a First Reading, Responsorial Psalm, Second Reading or Gospel row is shown (shared/reading-display.js). Absent is the reference only, the
+   * default for every plan, including those saved before it; it is only present when the full text is shown.
+   */
+  display?: ReadingDisplay;
 }
 
 /** A plan saved to load into another: its name and how many items it holds. */

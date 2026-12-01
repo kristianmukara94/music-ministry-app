@@ -41,6 +41,7 @@ import { pickPlannerTextCase, textCaseClass, usePlannerTextCase } from './textCa
 import { PrintLineupButton, PrintLineupDialog } from './PrintLineup';
 import { massPrintLineup } from '../../shared/print-lineup.js';
 import { HolyMassPlan } from './HolyMassPlanner';
+import { isDefaultReadingDisplay, normalizeReadingDisplay } from '../../shared/reading-display.js';
 import { MassTemplates } from './MassTemplates';
 import type { PickedItem } from './MassItemSelect';
 import { usePlannerT, type PlannerT } from './strings';
@@ -50,7 +51,7 @@ import { isScheduleLanguage, normalizeMassLanguage, planLanguageForSchedule, sch
 import { EMPTY_SCHEDULE, ScheduleFormDialog, ScheduleSwitcher, scheduleText } from './MassSchedule';
 import { songCategoryOf, stepFor, type MassStep } from '../../shared/mass-flow.js';
 import { overlayLyricsItems } from '../../shared/hymn-cache.js';
-import { type LibraryItem, type LiturgicalBlock, type MassLanguage, type MassSchedule, type NoteKind, type PlanItem, type PlanSummary, type SourceModule } from './types';
+import { type LibraryItem, type LiturgicalBlock, type MassLanguage, type MassSchedule, type NoteKind, type PlanItem, type PlanSummary, type ReadingDisplay, type SourceModule } from './types';
 
 const api = bridge.plans;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -661,6 +662,21 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
     setNotice(text ? t('scheduleSaved', { schedule: text }) : t('scheduleCleared'));
     const texts = planLanguageForSchedule(kept.massLanguage);
     if (texts && texts !== currentPlan.language) await changeLanguage(texts, false);
+  };
+
+  /**
+   * How a reading row is shown on air: the reference only (kept as no choice at all, so the row reads as it did before), or its full text with
+   * an optional verse range. Saved at once, and the Service Queue follows when this plan is loaded there.
+   */
+  const setReadingDisplay = (index: number, display: ReadingDisplay) => {
+    const next = normalizeReadingDisplay(display);
+    void persist(
+      items.map((item, i) => {
+        if (i !== index) return item;
+        const { display: _old, ...rest } = item;
+        return isDefaultReadingDisplay(next) ? rest : { ...rest, display: next };
+      }),
+    );
   };
 
   /** Puts a new source in place of a step's placeholder, and saves the plan through the same path as a drop. */
@@ -1332,6 +1348,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               drop={drop}
               setDrop={setDrop}
               renderAdditional={renderAdditional}
+              onDisplay={setReadingDisplay}
             />
             </div>
           )}

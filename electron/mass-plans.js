@@ -7,6 +7,7 @@ import { isSlotId } from '../shared/mass-slots.js';
 import { noteSource } from '../shared/notes.js';
 import { announcementSource } from '../shared/flow-insert.js';
 import { DEFAULT_MASS_LANGUAGE, isMassLanguage, massLanguageOf } from '../shared/mass-language.js';
+import { displayFromJson, displayToJson, isDefaultReadingDisplay, takesDisplay } from '../shared/reading-display.js';
 import { findTimeConflict, normalizeMassLanguage, normalizeMassTime, planLanguageForSchedule, sortMassSchedules, timeConflictText } from '../shared/mass-schedule.js';
 
 export const PLAN_BLOCKS = ['introductory', 'word', 'eucharist', 'communion', 'concluding'];
@@ -176,6 +177,29 @@ export const MASS_SCHEDULE_MIGRATIONS = [
   `ALTER TABLE mass_plans ADD COLUMN mass_language TEXT DEFAULT '';`,
 ];
 
+/**
+ * How each Holy Mass reading slot is shown (shared/reading-display.js): NULL is the reference only, the default; otherwise the JSON of
+ * `{ displayMode: 'fullText', verseRange? }`. Plans from before it read as the reference only. A database built without it still opens and
+ * saves plans: the service checks for it (see hasDisplayColumn).
+ */
+export const READING_DISPLAY_MIGRATIONS = [`ALTER TABLE mass_plan_items ADD COLUMN display_json TEXT;`];
+
+/** The reading type a lectionary row names (`YYYY-MM-DD|Reading Type`), or '' for any other row. */
+const readingTypeOf = (module, sourceId) => (module === 'lectionary' ? String(sourceId).split('|')[1] ?? '' : '');
+
+/** A row's display choice to store: JSON for a reading shown in full, null for the default and for every row that takes no choice. */
+export const storedDisplay = (module, sourceId, display) => (takesDisplay(readingTypeOf(module, sourceId)) ? displayToJson(display) : null);
+
+/**
+ * A stored row with its display choice laid on: `display` is added only to a reading slot shown in full, so an ordinary row reads exactly as
+ * it did before (the planner compares items as JSON).
+ */
+export function withStoredDisplay({ displayJson, ...row }) {
+  if (!takesDisplay(readingTypeOf(row.module, row.sourceId))) return row;
+  const display = displayFromJson(displayJson);
+  return isDefaultReadingDisplay(display) ? row : { ...row, display };
+}
+
 const MAX_TEMPLATE_NAME = 80;
 const MAX_TEMPLATES = 100;
 
@@ -183,6 +207,9 @@ const MAX_TEMPLATES = 100;
 export function createMassPlanService(db) {
   // Whether this database has the schedule columns (MASS_SCHEDULE_MIGRATIONS). A test database built from part of the migration list may not.
   const hasScheduleColumns = db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('mass_plans') WHERE name IN ('mass_time', 'mass_language')").get().n === 2;
+  // Whether this database keeps reading display choices (READING_DISPLAY_MIGRATIONS).
+  const hasDisplayColumn = db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('mass_plan_items') WHERE name = 'display_json'").get().n === 1;
+  const DISPLAY = hasDisplayColumn ? ', display_json AS displayJson' : '';
   const SCHEDULE = hasScheduleColumns ? "COALESCE(p.mass_time, '') AS massTime, COALESCE(p.mass_language, '') AS massLanguage" : "'' AS massTime, '' AS massLanguage";
   const q = {
     // Each plan with how many items it holds and the slots they fill, so the planner's calendar can mark a day ready or draft without
@@ -200,15 +227,15 @@ export function createMassPlanService(db) {
     deletePlan: db.prepare('DELETE FROM mass_plans WHERE id = ?'),
     planUuid: db.prepare('SELECT uuid FROM mass_plans WHERE id = ?'),
     items: db.prepare(`
-      SELECT liturgical_block AS block, source_module AS module, source_id AS sourceId, label, slot
+      SELECT liturgical_block AS block, source_module AS module, source_id AS sourceId, label, slot${DISPLAY}
       FROM mass_plan_items WHERE plan_id = ?
       ORDER BY CASE liturgical_block
         WHEN 'introductory' THEN 0 WHEN 'word' THEN 1 WHEN 'eucharist' THEN 2 WHEN 'communion' THEN 3 ELSE 4 END,
         display_order`),
     clearItems: db.prepare('DELETE FROM mass_plan_items WHERE plan_id = ?'),
-    insertItem: db.prepare(
-      'INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    ),
+    insertItem: hasDisplayColumn
+      ? db.prepare('INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot, display_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      : db.prepare('INSERT INTO mass_plan_items (plan_id, liturgical_block, source_module, source_id, label, display_order, slot) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     templates: db.prepare('SELECT id, name, items FROM mass_plan_templates ORDER BY name COLLATE NOCASE'),
     template: db.prepare('SELECT id, name, items FROM mass_plan_templates WHERE id = ?'),
     templateByName: db.prepare('SELECT id FROM mass_plan_templates WHERE name = ? COLLATE NOCASE'),
@@ -317,7 +344,9 @@ export function createMassPlanService(db) {
       }
       const label = String(item.label ?? '').trim().slice(0, MAX_LABEL) || sourceId;
       counts[item.block] += 1;
-      return { block: item.block, module: item.module, sourceId, label, order: counts[item.block], slot };
+      // A reading slot keeps how it is shown; every other row stores none.
+      const display = storedDisplay(item.module, sourceId, item.display);
+      return { block: item.block, module: item.module, sourceId, label, order: counts[item.block], slot, display };
     });
   };
 
@@ -419,7 +448,7 @@ export function createMassPlanService(db) {
      */
     getPlan(id) {
       const plan = requirePlan(id);
-      const items = q.items.all(id).map((item) => {
+      const items = q.items.all(id).map(withStoredDisplay).map((item) => {
         const deleted = item.module === 'lyrics' && Boolean(q.deletedHymn.get(Number(item.sourceId)));
         return { ...item, deleted, stale: !sourceExists(item.module, item.sourceId) };
       });
@@ -434,7 +463,10 @@ export function createMassPlanService(db) {
 
       db.transaction(() => {
         q.clearItems.run(id);
-        for (const r of rows) q.insertItem.run(id, r.block, r.module, r.sourceId, r.label, r.order, r.slot);
+        for (const r of rows) {
+          if (hasDisplayColumn) q.insertItem.run(id, r.block, r.module, r.sourceId, r.label, r.order, r.slot, r.display);
+          else q.insertItem.run(id, r.block, r.module, r.sourceId, r.label, r.order, r.slot);
+        }
       })();
       return rows.length;
     },
@@ -463,7 +495,8 @@ export function createMassPlanService(db) {
       if (q.templateCount.get().n >= MAX_TEMPLATES) throw new Error(`There can be at most ${MAX_TEMPLATES} templates.`);
       const rows = checkedItems(Array.isArray(input.items) ? input.items : [], { sources: false });
       if (rows.length === 0) throw new Error('A template needs at least one item.');
-      const stored = rows.map(({ block, module, sourceId, label, slot }) => ({ block, module, sourceId, label, slot }));
+      // A reading shown in full keeps that choice in the template; the default is left out, as it is everywhere.
+      const stored = rows.map(({ block, module, sourceId, label, slot, display }) => ({ block, module, sourceId, label, slot, ...(display ? { display: displayFromJson(display) } : {}) }));
       const { lastInsertRowid } = q.insertTemplate.run(name, JSON.stringify(stored));
       return { id: Number(lastInsertRowid), name, count: stored.length };
     },

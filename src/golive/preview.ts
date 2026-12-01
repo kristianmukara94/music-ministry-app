@@ -6,6 +6,7 @@ import { bridge } from '../live/bridge';
 import { liveLyrics } from '../live/liveSongEdits';
 import { readingPagesOf } from '../lectionary/pages';
 import { hasResponse } from '../../shared/daily-readings.js';
+import { normalizeReadingDisplay, readingView, responseCardText, type ReadingDisplay } from '../../shared/reading-display.js';
 import { loadPassage, scriptureSlides } from '../bible/projection';
 import { massPartFrame } from '../liturgy/massOrder';
 import type { SourceModule } from '../planner/types';
@@ -23,8 +24,10 @@ const lines = (slide: SlideLine[]) => slide.map((line) => line.text).join('\n');
 /**
  * The slides one source would put on the screen, read the same way the planner and the decks read them. This only
  * reads: nothing is staged, shown or sent to the Mass Queue. Returns null for a source with no slides to preview.
+ * `display` is a Holy Mass plan row's reading choice; a reading previewed with one shows what that row plays (its reference card, or its
+ * chosen verses). Without one, the whole reading.
  */
-export async function previewFor(module: SourceModule, sourceId: string, lang: Lang): Promise<PreviewSlides | null> {
+export async function previewFor(module: SourceModule, sourceId: string, lang: Lang, opts: { display?: ReadingDisplay } = {}): Promise<PreviewSlides | null> {
   switch (module) {
     case 'mass_order': {
       const frame = massPartFrame(sourceId, lang);
@@ -42,10 +45,16 @@ export async function previewFor(module: SourceModule, sourceId: string, lang: L
       const [date, readingType] = sourceId.split('|');
       const day = await bridge.lectionary.getDay(date);
       const row = day.readings.find((r) => r.readingType === readingType);
-      if (!row?.rawText) return null;
+      if (!row) return null;
+      const view = opts.display ? readingView({ readingType, citation: row.citation, rawText: row.rawText, display: normalizeReadingDisplay(opts.display), response: row.congregationResponse }) : null;
+      if (view?.mode === 'reference') return row.rawText ? { pages: [[readingType, view.reference].filter(Boolean).join('\n')], style: row.style ?? null } : null;
+      // The psalm's short card: its reference and its response line, no stanzas.
+      if (view?.mode === 'response') return { pages: [[readingType, responseCardText(view.reference, view.response)].filter(Boolean).join('\n')], style: row.style ?? null };
+      if (!row.rawText) return null;
+      const text = view?.mode === 'fullText' ? view.text : row.rawText;
       // The response of the psalm and of the Prayer of the Faithful stays on every page, as it does on the projector.
       const response = row.congregationResponse.trim();
-      const pages = readingPagesOf(readingType, row.rawText).map((page) => (hasResponse(readingType) && response ? `${response}\n\n${page}` : page));
+      const pages = readingPagesOf(readingType, text).map((page) => (hasResponse(readingType) && response ? `${response}\n\n${page}` : page));
       return { pages, style: row.style ?? null };
     }
 

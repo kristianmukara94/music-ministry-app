@@ -13,6 +13,10 @@ import { MASS_LANGUAGES, languageName, massLanguageOf, sectionName, slotName } f
 import { isScheduleLanguage, normalizeMassLanguage, scheduleLanguageForPlan, schedulesOn } from './holy-mass-schedule.js';
 import { asSchedulePlan, conflictIn, onOpenExisting, openExistingHref, showConflict } from './schedule-ui.js';
 import { esc, mountSidebar } from './shell.js';
+import { mountMobile } from './mass-mobile.js';
+import { openCardBackgroundDialog } from './card-background-ui.js';
+import { calendarDayOf } from './liturgical-calendar.js';
+import { LANGUAGE_TAG, autoFillSegments } from './mass-mobile-model.js';
 import { guard, parishLine } from './auth.js';
 import { mountAppearanceButton, samePlanAppearance, sanitizePlanAppearance } from './plan-appearance-ui.js';
 import { printLineupFromPlan, printSheet, sheetHtml } from './print-lineup-sheet.js';
@@ -53,6 +57,7 @@ import {
   planSwitchOptionsHtml,
   readiness,
   readinessBannerHtml,
+  readingDisplayFrom,
   rowFilled,
   scheduleRowHtml,
   sectionCardHtml,
@@ -82,6 +87,7 @@ import {
   slotEntries,
   statusText,
   withEntry,
+  withEntryDisplay,
   withEntryKey,
   withEntryMoved,
   withoutEntry,
@@ -92,6 +98,7 @@ import {
 } from './plan-model.js';
 
 mountSidebar();
+let role = '';
 
 const ROOT = document.documentElement.dataset.base ?? '';
 const titleInput = document.getElementById('plan-title');
@@ -190,7 +197,10 @@ function fresh(saved) {
 /** A row with what is chosen for it in the saved plan. Nothing comes from the template's sample values. */
 function stepOf(id) {
   const base = ROWS.find((r) => r.id === id);
-  const entries = describeEntries(state.segments[id], songs, state.contentHubItems);
+  const entries = describeEntries(state.segments[id], songs, state.contentHubItems).map((entry) => {
+    const song = entry.songId ? songs.find((x) => x.id === entry.songId) : null;
+    return song ? { ...entry, lang: LANGUAGE_TAG[song.language] ?? '', langName: song.language ?? '' } : entry;
+  });
   return {
     ...base,
     // The slot's name in the plan's language; `english` is its English name, shown beneath when the two differ.
@@ -261,6 +271,7 @@ function renderHeader() {
   collapseAll.setAttribute('aria-expanded', String(collapsed.length < SECTIONS.length));
   renderBanner();
   renderDetails();
+  mobile?.update();
 }
 
 /** The readiness banner: songs and readings/notes chosen, and what the day still needs. */
@@ -415,6 +426,11 @@ function readingLabel(type) {
   return row ? slotName(row, state.language) : type;
 }
 
+/** A reading's citation alone ("Sample Book 1:1-6"), from the plan's date: the verses its Show Full Text range can pick from. */
+function citationOf(type) {
+  return dayReadingsFor(plan?.date).readings.find((r) => r.type === type)?.citation ?? '';
+}
+
 /** The liturgical day and reference shown under a reading in its slot, from the plan's date. */
 function referenceOf(type) {
   const { day, readings } = dayReadingsFor(plan?.date);
@@ -447,6 +463,7 @@ function renderSteps() {
         note: state.notes[r.id],
         readingLabel,
         referenceOf,
+        citationOf,
         language: state.language,
         panelHtml: r.id === state.open ? panelHtml(cur) : '',
       });
@@ -835,6 +852,51 @@ function renderAll() {
   renderPopover();
 }
 
+/**
+ * Sets how one of the day's readings is shown, from its control (`el` carries data-for and data-index): the reference only, or its full text,
+ * all of it or a range of verses. Focus goes back to the same control after the redraw.
+ */
+function setReadingDisplay(el, control) {
+  const rowId = el.dataset.for;
+  const index = Number(el.dataset.index);
+  const entry = stepOf(rowId).entries[index];
+  if (!entry) return;
+  const next = readingDisplayFrom(control, entry, citationOf(entry.title));
+  if (!next) return;
+  changeSegments(withEntryDisplay(state.segments, rowId, index, next));
+  const same = el.dataset.role ? `[data-role="${el.dataset.role}"]` : el.dataset.readingRange !== undefined ? `[data-reading-range="${CSS.escape(el.dataset.readingRange)}"]` : '[data-reading-full]';
+  document.querySelector(`${same}[data-for="${CSS.escape(rowId)}"][data-index="${index}"]`)?.focus();
+}
+
+/** Opens Modify Background for the reading whose button is `el`; Apply changes the slot like any other edit (saved with Save plan). */
+function openReadingBackground(el) {
+  const rowId = el.dataset.for;
+  const index = Number(el.dataset.index);
+  const entry = stepOf(rowId).entries[index];
+  if (!entry) return;
+  const citation = citationOf(entry.title);
+  let day = {};
+  try {
+    if (plan?.date) day = calendarDayOf(plan.date);
+  } catch {
+    day = {};
+  }
+  openCardBackgroundDialog({
+    label: entry.title,
+    reference: citation,
+    display: entry.display,
+    citation,
+    day,
+    onApply: (background) => {
+      const current = stepOf(rowId).entries[index];
+      if (!current) return;
+      const { cardBackground: _old, ...display } = current.display ?? { displayMode: 'reference' };
+      changeSegments(withEntryDisplay(state.segments, rowId, index, background ? { ...display, cardBackground: background } : display));
+      document.querySelector(`[data-reading-bg][data-for="${CSS.escape(rowId)}"][data-index="${index}"]`)?.focus();
+    },
+  });
+}
+
 /** Changes what the slots hold in this session. Nothing is saved until Save plan. */
 function changeSegments(segments) {
   state.segments = segments;
@@ -904,6 +966,7 @@ window.addEventListener('afterprint', () => document.body.classList.remove('is-p
 
 /** Reads the saved plan and the song list from the server. A failure keeps what was on screen and shows the plain message. */
 async function load() {
+  mobile.beginLoad();
   try {
     const [saved, list, all] = await Promise.all([getPlan(planId), listSongs(), listPlans().catch(() => null)]);
     // The other Holy Masses on this plan's day, for the switcher and the taken-time warning. Without the list, the server still checks.
@@ -925,24 +988,27 @@ async function load() {
     else state = { ...fresh(null), error: err.message };
   }
   renderAll();
+  if (plan) mobile.recover({ apply: applyDraft });
 }
 
 async function save() {
-  if (!plan || !canEdit || state.saving) return;
+  if (!plan || !canEdit || state.saving) return false;
   if (takenBy()) {
     document.querySelector('#schedule-conflict [data-open-existing]')?.focus();
-    return;
+    return false;
   }
   const nameProblem = checkPlanName(state.name);
   if (nameProblem) {
     state.error = nameProblem;
     renderHeader();
     titleInput.focus();
-    return;
+    return false;
   }
   state.saving = true;
   state.error = '';
+  state.offline = false;
   renderHeader();
+  let ok = false;
   try {
     const details = { name: state.name, language: state.language, massTime: state.massTime.trim() || null, massLanguage: state.massLanguage.trim() || null, contentHubItems: state.contentHubItems, appearance: state.appearance };
     const response = await savePlan(savePayload(plan, massToItems(state, ROWS), details));
@@ -952,6 +1018,8 @@ async function save() {
     state.name = plan.name;
     plan.updatedAt = response.savedAt;
     state.dirty = false;
+    ok = true;
+    mobile.clearDraft();
     state.otherOpen = false;
     massPlans = [...massPlans.filter((p) => p.id !== plan.id), currentAsSchedule()];
     rememberPlan({ id: plan.id, kind: 'mass', name: plan.name, date: plan.date });
@@ -962,11 +1030,13 @@ async function save() {
       dayPlans = [...dayPlans.filter((p) => p.id !== err.conflict.id), asSchedulePlan({ ...err.conflict, kind: 'mass' })];
     } else {
       state.error = err.message;
+      state.offline = Boolean(err.offline);
     }
   } finally {
     state.saving = false;
     renderHeader();
   }
+  return ok;
 }
 
 // ---- Events ----
@@ -1029,8 +1099,17 @@ document.querySelector('main').addEventListener('click', (event) => {
   } else if (data.mode) {
     state.mode = data.mode;
     renderSteps();
+  } else if (data.readingBg !== undefined) {
+    // A reading's Modify Background: the season, a preset or the laptop's picture, the dimmer, and one verse or all of them.
+    openReadingBackground(target);
+  } else if (data.readingFull !== undefined || data.readingRange !== undefined) {
+    // A reading's Show Full Text switch or one of its quick ranges (All, 1–2, 1–3, 2–4).
+    setReadingDisplay(target, data.readingFull !== undefined ? { full: true } : { range: data.readingRange });
   } else if (data.removeEntry !== undefined) {
+    const before = snapshot();
+    const gone = stepOf(data.for).entries[Number(data.removeEntry)]?.title ?? 'Item';
     changeSegments(withoutEntry(state.segments, data.for, Number(data.removeEntry)));
+    mobile.undoable(`Removed ${gone}.`, before);
   } else if (data.moveEntry !== undefined) {
     const from = Number(data.moveEntry);
     const to = from + Number(data.delta);
@@ -1039,8 +1118,10 @@ document.querySelector('main').addEventListener('click', (event) => {
   } else if (data.action === 'clear-slot') {
     const row = stepOf(state.open);
     if (!window.confirm(`Clear ${row.name}? Its songs, text and note are taken out of this plan.`)) return;
+    const before = snapshot();
     delete state.notes[state.open];
     changeSegments(withoutEntries(state.segments, state.open));
+    mobile.undoable(`Cleared ${row.name}.`, before);
   } else if (data.hub) {
     openHub(data.hub);
   } else if (data.action === 'use-text') {
@@ -1118,7 +1199,10 @@ document.querySelector('main').addEventListener('click', (event) => {
     document.getElementById('library').scrollIntoView({ behavior: 'smooth', block: 'start' });
     (lib.tab === 'songs' ? document.querySelector('[data-lib-search]') : document.getElementById(`lib-tab-${lib.tab}`))?.focus({ preventScroll: true });
   } else if (target.id === 'discard') {
-    if (planId && window.confirm('Discard your unsaved changes? The plan goes back to how it was last saved.')) void load();
+    if (planId && window.confirm('Discard your unsaved changes? The plan goes back to how it was last saved.')) {
+      mobile.clearDraft();
+      void load();
+    }
   } else if (target.id === 'save') {
     void save();
   } else if (target.id === 'duplicate') {
@@ -1159,6 +1243,9 @@ document.querySelector('main').addEventListener('change', (event) => {
   } else if (el.dataset?.libCategory !== undefined) {
     lib.category = el.value;
     refreshSongList();
+  } else if (el.dataset?.role === 'reading-start' || el.dataset?.role === 'reading-end') {
+    // A reading's Start or End verse. A value outside its verses is brought inside, and the range is never reversed.
+    setReadingDisplay(el, el.dataset.role === 'reading-start' ? { start: el.value } : { end: el.value });
   } else if (el.dataset?.role === 'entry-key') {
     // The key a song is sung in for this plan. The song in the church's list keeps its own key.
     changeSegments(withEntryKey(state.segments, el.dataset.for, Number(el.dataset.index), el.value));
@@ -1221,7 +1308,8 @@ document.addEventListener('keydown', (event) => {
 
 // Leaving with unsaved changes asks first.
 window.addEventListener('beforeunload', (event) => {
-  if (state.dirty) event.preventDefault();
+  // A phone draft is already kept on the device, so leaving through the app's own links is not warned about.
+  if (state.dirty && !mobile.leaving) event.preventDefault();
 });
 
 /** The header: SERVICE PLANNING → Liturgical Plan, Plan Editor on, and Duplicate and Save plan on the right. */
@@ -1324,8 +1412,79 @@ const look = mountAppearanceButton(document.getElementById('plan-appearance'), {
   canEdit: () => canEdit,
 });
 
+
+// ---- The phone layer ----
+
+/** What an undo puts back: the slots, notes and Content Hub as they were. */
+function snapshot() {
+  return structuredClone({ segments: state.segments, notes: state.notes, contentHubItems: state.contentHubItems });
+}
+
+/** Puts a snapshot back as an unsaved change. */
+function restoreSnapshot(saved) {
+  state.segments = structuredClone(saved.segments);
+  state.notes = structuredClone(saved.notes);
+  state.contentHubItems = structuredClone(saved.contentHubItems);
+  state.dirty = true;
+  state.error = '';
+  renderAll();
+}
+
+/** Unsaved edits found on this device: put on the state as they were, as unsaved changes. */
+function applyDraft(patch) {
+  Object.assign(state, patch);
+  state.appearance = sanitizePlanAppearance(state.appearance);
+  state.language = massLanguageOf(state.language);
+  state.dirty = true;
+  state.error = '';
+  renderAll();
+}
+
+const mobile = mountMobile({
+  root: ROOT,
+  get: () => ({ plan, state, rows: ROWS, sections: SECTIONS, songs, massPlans, role, canEdit }),
+  stepOf,
+  readingLabel,
+  filledSlots: filledSlotNumbers,
+  snapshot,
+  restore: restoreSnapshot,
+  save,
+  reload: () => void load(),
+  print: printLineup,
+  duplicate: () => void duplicate(),
+  remove: askDelete,
+  openAppearance: () => document.getElementById('plan-appearance')?.click(),
+  applyTemplate,
+  copyFrom,
+  setSegments(segments, { flash } = {}) {
+    if (flash) state.flash = flash;
+    changeSegments(segments);
+    state.flash = null;
+  },
+  setHub(items) {
+    state.contentHubItems = items;
+    state.dirty = true;
+  },
+  setNote(id, text) {
+    state.notes[id] = text.trim();
+    state.dirty = true;
+    renderHeader();
+  },
+  autofill() {
+    if (!plan || !canEdit) return;
+    const before = snapshot();
+    const result = autoFillSegments({ segments: state.segments, rows: ROWS, date: plan.date });
+    changeSegments(result.segments);
+    mobile.undoable(`Auto-filled ${result.filled.length} slot${result.filled.length === 1 ? '' : 's'}. Now pick the hymns.`, before);
+  },
+  focusItem(rowId, index) {
+    requestAnimationFrame(() => document.querySelector(`[data-grip="${CSS.escape(rowId)}"][data-index="${index}"]`)?.focus());
+  },
+});
+
 const user = await guard();
 if (user) {
+  role = user.role ?? '';
   mountHeader();
   if (planId) await load();
   else renderAll();

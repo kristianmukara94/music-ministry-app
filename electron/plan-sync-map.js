@@ -16,6 +16,7 @@ import { slotNumberOf } from '../shared/mass-slots.js';
 import { noteSource } from '../shared/notes.js';
 import { PRAYER_OF_THE_FAITHFUL } from '../shared/daily-readings.js';
 import { webReferenceOfRow } from '../shared/bible-web-ref.js';
+import { displayWireFields } from '../shared/reading-display.js';
 
 export const MASS_BLOCKS = ['introductory', 'word', 'eucharist', 'communion', 'concluding'];
 export const READING_TYPES = ['First Reading', 'Responsorial Psalm', 'Second Reading', 'Gospel'];
@@ -82,7 +83,9 @@ export function massEntries(rows, hymnUuidOf, hubEntryOf = () => null) {
       // Only a reading's name is ever sent. A label that is not one could carry the reading's words, so the name comes from the row's source id, and a
       // row with no known name stays on the laptop. Either way the rest of the plan still goes.
       const name = [row.label, String(row.sourceId).split('|')[1]].find((candidate) => READING_TYPES.includes(candidate));
-      return entry(derived, row, name ? withSlot({ kind: 'reading', group: row.block, text: name }, row) : null);
+      // How the slot is shown goes with it: a mode (the reading's own short mode, 'response' for the psalm) and, for the full text, two verse numbers. Never words. A row with no `display` (a laptop that
+      // cannot keep the choice) sends no mode, and the website keeps the one it has.
+      return entry(derived, row, name ? withSlot({ kind: 'reading', group: row.block, text: name, ...(row.display ? displayWireFields(row.display, name) : {}) }, row) : null);
     }
     if (row.module === 'mass_order') {
       if (row.label.length > MAX_TEXT) throw new MapRefused('A Holy Mass part name in this plan is too long. Nothing was sent.');

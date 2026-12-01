@@ -110,16 +110,16 @@ export type Frame =
   | { kind: 'announcements'; lang: Lang }
   /** `labels`, when set, is the title each slide shows in place of `title`: a slide cut into parts shows its place, "Sanctus (1/2)". */
   /** `key` names what the slides came from (a Lectionary reading's is readingKey's), so its module can tell it is on screen. */
-  | { kind: 'deck'; title: string; slides: SlideLine[][]; index: number; passage?: PassageMark; style?: TextStyle | null; labels?: string[]; key?: string }
+  | { kind: 'deck'; title: string; slides: SlideLine[][]; index: number; passage?: PassageMark; style?: TextStyle | null; labels?: string[]; key?: string; /** A Holy Mass reading's backdrop per slide (shared/card-background.js), drawn over the plan's background. */ cardBackdrops?: (import('./card-background.js').ResolvedCardBackdrop | null)[] }
   /** `notes` are the presenter's cues (for a PDF page, the page's text). Only the operator's windows show them. */
   /** `deck` lists the slides this picture belongs to (a PowerPoint's slides), so Next, Previous and Jump can move through them. */
   | { kind: 'image'; title: string; src: string; notes?: string; deck?: ImageDeck }
   /** `notes` are the presenter's cues. Only the operator's windows show them. The projector never renders them. */
   /** `headline` is the large title above the body. Absent for manual text slides, which show `text` alone. */
-  | { kind: 'text'; title: string; headline?: string; text: string; bg: string | null; notes?: string; style?: TextStyle | null; page?: { index: number; total: number }; key?: string; top?: number; centred?: boolean }
+  | { kind: 'text'; title: string; headline?: string; text: string; bg: string | null; notes?: string; style?: TextStyle | null; page?: { index: number; total: number }; key?: string; top?: number; centred?: boolean; /** A Holy Mass reading card's own backdrop (shared/card-background.js). */ cardBackdrop?: import('./card-background.js').ResolvedCardBackdrop | null }
   | { kind: 'lyrics'; title: string; label: string; text: string; /** A slide's own formatting from the song's default arrangement. */ look?: import('./slide-look.js').SlideLook; style?: TextStyle | null; /** The song's own font size (0.75 to 1.5), times the theme's. */ fontScale?: number; key?: string; song?: { hymnId: number; position: number; count: number }; setlist?: { id: number; index: number; count: number } }
   /** Responsorial psalm: the congregation response stays pinned while the verses change. */
-  | { kind: 'psalm'; title: string; response: string; pages: string[]; index: number; style?: TextStyle | null; key?: string }
+  | { kind: 'psalm'; title: string; response: string; pages: string[]; index: number; style?: TextStyle | null; key?: string; cardBackdrops?: (import('./card-background.js').ResolvedCardBackdrop | null)[] }
   /**
    * One step of the Rosary Guide. `text` is the meditation on an announcement step and the prayer
    * on a prayer step. `bead` lights the Hail Mary indicator (1 to 10) and is null otherwise.
@@ -219,6 +219,8 @@ export interface QueueItem {
   slot?: string | null;
   /** The source was deleted after the plan was saved. Shown flagged; cannot be opened. */
   stale?: boolean;
+  /** A reading row's display choice (shared/reading-display.js). Absent is the reference only. */
+  display?: import('./reading-display.js').ReadingDisplay;
 }
 
 /** A short note sent to the projector from the Bible module. The colours are the chosen text and accent colours. */

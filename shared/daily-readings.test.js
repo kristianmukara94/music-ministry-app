@@ -104,6 +104,8 @@ test('the planner auto-fills empty reading slots on opening a plan, with no butt
 test('a reading played in place stays in the Go Live console, and the psalm and prayers keep their response pinned', () => {
   const routing = read('src/planner/routing.ts');
   assert.match(routing, /if \(!opts\.inPlace\) setUi\(\{ view: 'lectionary'/);
-  assert.match(routing, /const pages = readingSlides\(readingType, row\.rawText\);/);
+  // The slides are cut from the reading's text, or from the verses its Holy Mass slot chose (shared/reading-display.js).
+  assert.match(routing, /const text = view\?\.mode === 'fullText' \? view\.text : row\.rawText;/);
+  assert.match(routing, /const pages = readingSlides\(readingType, text\);/);
   assert.match(routing, /hasResponse\(readingType\)\s+\? \{ kind: 'psalm'/);
 });

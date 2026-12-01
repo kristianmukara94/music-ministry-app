@@ -72,7 +72,7 @@ function seed(db) {
 
 test('the appearance columns are the last migrations: additive, nullable, one per plan table', () => {
   const list = readFileSync(new URL('./announcements.js', import.meta.url), 'utf8');
-  assert.match(list, /\.\.\.HYMN_DEFAULT_SLIDES_MIGRATIONS,\s*\.\.\.PLAN_APPEARANCE_MIGRATIONS,\s*\];/);
+  assert.match(list, /\.\.\.HYMN_DEFAULT_SLIDES_MIGRATIONS,\s*\.\.\.PLAN_APPEARANCE_MIGRATIONS,\s*\.\.\.READING_DISPLAY_MIGRATIONS,\s*\];/);
   assert.deepEqual(PLAN_APPEARANCE_MIGRATIONS, ['ALTER TABLE mass_plans ADD COLUMN appearance_json TEXT;', 'ALTER TABLE pw_sessions ADD COLUMN appearance_json TEXT;']);
   const db = open();
   const { mass, session } = seed(db);

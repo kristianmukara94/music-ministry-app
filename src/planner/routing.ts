@@ -7,6 +7,9 @@ import { turnOnProjectorAndGo } from '../live/startup';
 import { massPartFrame } from '../liturgy/massOrder';
 import { readingKey, readingSlides } from '../lectionary/pages';
 import { hasResponse } from '../../shared/daily-readings.js';
+import { normalizeReadingDisplay, readingUnits, readingView, responseCardText, takesDisplay, type ReadingDisplay } from '../../shared/reading-display.js';
+import { cardBackdropsForPages, pageVerses, resolveCardBackdrop } from '../../shared/card-background.js';
+import { calendarDayOf } from '../../shared/liturgical-calendar.js';
 import { loadPassage, scriptureSlides } from '../bible/projection';
 import { parseSourceId } from '../../shared/bible-ref.js';
 import { announcementSource } from '../../shared/flow-insert.js';
@@ -118,7 +121,8 @@ export async function openQueueItem(item: QueueItem, index: number, opts: PlayOp
       const [date, readingType] = item.sourceId.split('|');
       // In place (the Go Live console, the planner's ▷) the operator stays where they are, so stepping through the Mass never leaves it.
       if (!opts.inPlace) setUi({ view: 'lectionary', pendingFocus: { kind: 'reading', date, readingType } });
-      return stageReading(date, readingType);
+      // A plan's reading shows as its slot says: the reference only (the default), or its full text, all of it or a range of verses.
+      return stageReading(date, readingType, { display: normalizeReadingDisplay(item.display) });
     }
 
     case 'mass_order': {
@@ -174,7 +178,7 @@ export async function queueItemFrame(item: QueueItem, index: number): Promise<Fr
       return announcementItemFrame(item.sourceId);
     case 'lectionary': {
       const [date, readingType] = item.sourceId.split('|');
-      return readingFrame(date, readingType);
+      return (await readingFrame(date, readingType, { display: normalizeReadingDisplay(item.display) }))?.frame ?? null;
     }
     case 'mass_order': {
       const language = await planLanguage(useLive.getState().state.queuePlanId);
@@ -267,18 +271,58 @@ export async function stepQueue(delta: 1 | -1, opts: PlayOptions = {}): Promise<
   await playQueueAt(index, opts);
 }
 
-/** The slides of a saved reading, read straight from the database, so it works without the deck's editor state. Null when it has no text. */
-async function readingFrame(date: string, readingType: string): Promise<Frame | null> {
+/**
+ * The slides of a saved reading, read straight from the database, so it works without the deck's editor state, and the reference it goes by
+ * (narrowed to its verses when a range is chosen). Null when it has no text.
+ *
+ * `display` is a Holy Mass plan row's choice (shared/reading-display.js): the reference only puts one card on the screen, the reading's name over
+ * its citation; the Responsorial Psalm's short card adds its response line ("R. ...") under the citation, and needs only the entry's response
+ * field when its stanzas are not saved; the full text plays its slides, cut to the chosen verses. Without `display` (the Lectionary, a library LIVE) the whole reading
+ * plays, as it always has.
+ */
+async function readingFrame(date: string, readingType: string, { display }: { display?: ReadingDisplay } = {}): Promise<{ frame: Frame; reference: string; response?: string } | null> {
   const day = await bridge.lectionary.getDay(date);
   const row = day.readings.find((r) => r.readingType === readingType);
-  if (!row?.rawText) return null;
-
-  const pages = readingSlides(readingType, row.rawText);
-  const title = [day.seasonInfo, readingType, row.citation].map((s) => s.trim()).filter(Boolean).join(' · ');
-  // The psalm and the Prayer of the Faithful keep their response pinned above every stanza or intention.
+  if (!row) return null;
   const key = readingKey(date, readingType);
-  return hasResponse(readingType)
-    ? { kind: 'psalm', key, title, response: row.congregationResponse, pages, index: 0, style: row.style }
+
+  const view = display ? readingView({ readingType, citation: row.citation, rawText: row.rawText, display, response: row.congregationResponse }) : null;
+  if (!row.rawText && !(view?.mode === 'response' && (view.response || view.reference))) return null;
+  // The slot's own background (shared/card-background.js), worked out for the plan's day so Auto Season Theme wears its season or solemnity.
+  const background = display?.cardBackground ?? null;
+  const liturgicalDay = background ? seasonDay(date) : {};
+  if (view?.mode === 'reference') {
+    const title = [day.seasonInfo, readingType, view.reference].map((s) => s.trim()).filter(Boolean).join(' · ');
+    const cardBackdrop = resolveCardBackdrop(background, liturgicalDay);
+    // One card: the reading's name as the headline (hidden with the slot titles, as a prayer's is) over its reference.
+    const card: Frame = { kind: 'text', key, title, headline: readingType, text: view.reference || readingType, bg: null, style: row.style, ...(cardBackdrop ? { cardBackdrop } : {}) };
+    return { frame: card, reference: view.reference };
+  }
+  if (view?.mode === 'response') {
+    const title = [day.seasonInfo, readingType, view.reference].map((s) => s.trim()).filter(Boolean).join(' · ');
+    const cardBackdrop = resolveCardBackdrop(background, liturgicalDay);
+    // One card: the psalm's name as the headline over its reference and its response line; the stanzas wait for Show Full Text. An entry with no
+    // response shows its reference alone.
+    const card: Frame = { kind: 'text', key, title, headline: readingType, text: responseCardText(view.reference, view.response) || readingType, bg: null, style: row.style, ...(cardBackdrop ? { cardBackdrop } : {}) };
+    return { frame: card, reference: view.reference, response: view.response };
+  }
+  const text = view?.mode === 'fullText' ? view.text : row.rawText;
+  const reference = view?.mode === 'fullText' ? view.reference : row.citation.trim();
+
+  const pages = readingSlides(readingType, text);
+  const title = [day.seasonInfo, readingType, reference].map((s) => s.trim()).filter(Boolean).join(' · ');
+  // Each slide's backdrop: the verse it starts may have its own. A reading cut by stanza counts its slides from the first stanza shown.
+  const cardBackdrops = background
+    ? cardBackdropsForPages(background, pages, {
+        kind: readingUnits(row.rawText).kind,
+        firstUnit: view?.mode === 'fullText' && view.range ? view.range.start : 1,
+        day: liturgicalDay,
+      })
+    : undefined;
+  const backdrops = cardBackdrops ? { cardBackdrops } : {};
+  // The psalm and the Prayer of the Faithful keep their response pinned above every stanza or intention.
+  const frame: Frame = hasResponse(readingType)
+    ? { kind: 'psalm', key, title, response: row.congregationResponse, pages, index: 0, style: row.style, ...backdrops }
     : {
         kind: 'deck',
         key,
@@ -287,14 +331,53 @@ async function readingFrame(date: string, readingType: string): Promise<Frame | 
         slides: pages.map((page) => page.split('\n').map((text) => ({ role: 'reader' as const, text }))),
         index: 0,
         style: row.style,
+        ...backdrops,
       };
+  return { frame, reference };
 }
 
-/** Stages a saved reading straight from the database, so it works without the deck's editor state. Resolves true when staged. */
-export async function stageReading(date: string, readingType: string): Promise<boolean> {
-  const frame = await readingFrame(date, readingType);
-  if (!frame) return false;
-  dispatch({ type: 'projector/stage', frame });
+/**
+ * Every slide a Holy Mass reading row would play with `display`, and the verse each slide starts (null where it starts none): what the card
+ * background picker previews and lists. Null when the reading has no saved text.
+ */
+export async function readingRowSlides(sourceId: string, display: ReadingDisplay): Promise<{ slides: Frame[]; verses: (number | null)[]; kind: 'verse' | 'part' } | null> {
+  const [date, readingType] = sourceId.split('|');
+  const read = await readingFrame(date, readingType, { display: normalizeReadingDisplay(display) });
+  if (!read) return null;
+  const slides = slidesOf(read.frame);
+  const day = await bridge.lectionary.getDay(date);
+  const row = day.readings.find((r) => r.readingType === readingType);
+  const kind = readingUnits(row?.rawText ?? '').kind;
+  const view = readingView({ readingType, citation: row?.citation ?? '', rawText: row?.rawText ?? '', display: normalizeReadingDisplay(display), response: row?.congregationResponse });
+  const pages = read.frame.kind === 'deck' ? read.frame.slides.map((s) => s.map((l) => l.text).join('\n')) : read.frame.kind === 'psalm' ? read.frame.pages : [];
+  const verses = pages.length ? pageVerses(pages, { kind, firstUnit: view.mode === 'fullText' && view.range ? view.range.start : 1 }) : [null];
+  return { slides, verses, kind };
+}
+
+/** The season and rank Auto Season Theme reads for a plan's day. A date it cannot read falls back to Ordinary Time. */
+function seasonDay(date: string): { season?: string; rank?: string } {
+  try {
+    const { season, rank } = calendarDayOf(date);
+    return { season, rank };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Stages a saved reading straight from the database, so it works without the deck's editor state. Resolves true when staged. A Holy Mass row's
+ * reading (`display` given) also stages its name and reference (and a psalm's response) on the Lower 3rd when nothing is showing there, so the band reads the same
+ * reference as the screen.
+ */
+export async function stageReading(date: string, readingType: string, opts: { display?: ReadingDisplay } = {}): Promise<boolean> {
+  const read = await readingFrame(date, readingType, opts);
+  if (!read) return false;
+  dispatch({ type: 'projector/stage', frame: read.frame });
+  // The psalm's band carries its response after the reference, as its card does.
+  const line2 = [read.reference, read.response ? `R. ${read.response}` : ''].filter(Boolean).join(' · ');
+  if (opts.display && takesDisplay(readingType) && line2 && useLive.getState().state.lowerThird.live === null) {
+    dispatch({ type: 'lowerThird/stage', value: { line1: readingType, line2 } });
+  }
   return true;
 }
 
@@ -356,7 +439,7 @@ export async function goLiveLibraryItem(item: { module: string; sourceId: string
     }
     case 'lectionary': {
       const [date, readingType] = item.sourceId.split('|');
-      const frame = await readingFrame(date, readingType);
+      const frame = (await readingFrame(date, readingType))?.frame;
       if (!frame) return 'empty';
       dispatch({ type: 'projector/stage', frame });
       dispatch({ type: 'projector/take', source: 'DIRECT_DECK' });

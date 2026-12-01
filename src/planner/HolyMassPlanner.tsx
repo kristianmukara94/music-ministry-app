@@ -4,11 +4,13 @@ import { MASS_SECTIONS, MASS_SLOTS, additionalIn, filledInSection, indexOfSlot, 
 import { sectionTitle, slotLabel } from '../../shared/mass-language.js';
 import { canStageRow } from '../../shared/stage-plan-row.js';
 import { MassItemSelect, type PickedItem } from './MassItemSelect';
+import { ReadingDisplayControl } from './ReadingDisplayControl';
+import { takesDisplay } from '../../shared/reading-display.js';
 import { responseChoices } from './slotChoices';
 import { useSlotSuggestions } from './useSlotSuggestions';
 import type { DragSource } from './logic';
 import type { PlannerT } from './strings';
-import type { LiturgicalBlock, PlanItem } from './types';
+import type { LiturgicalBlock, PlanItem, ReadingDisplay } from './types';
 
 const COLLAPSED_KEY = 'apcc.holyMassCollapsed';
 /** The sections the operator has closed, remembered between visits. A blocked or damaged store simply starts with every section open. */
@@ -51,6 +53,8 @@ interface Props {
   setDrop: (drop: { block: LiturgicalBlock; slot: number } | null) => void;
   /** One additional item's row: the planner draws these as it always has (placeholders, choose, move, play, remove). */
   renderAdditional: (row: PlanItem, rows: PlanItem[], slot: number, block: LiturgicalBlock) => ReactNode;
+  /** How the reading row at `index` is shown: the reference only, or its full text (all of it or a range of verses). */
+  onDisplay?: (index: number, display: ReadingDisplay) => void;
 }
 
 /**
@@ -60,7 +64,7 @@ interface Props {
  * said only on Sundays and solemnities, or one a Mass may leave out, says so. Items that fill no slot (notes, announcements, plans from before
  * slots) stay in their part as additional items.
  */
-export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, activeIndex, dragRef, drop, setDrop, renderAdditional }: Props) {
+export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, activeIndex, dragRef, drop, setDrop, renderAdditional, onDisplay }: Props) {
   const [collapsed, setCollapsed] = useState<LiturgicalBlock[]>(readCollapsed);
   const [picking, setPicking] = useState<string | null>(null);
   const [overSlot, setOverSlot] = useState<string | null>(null);
@@ -137,10 +141,16 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
               {row?.stale && <AlertTriangle size={13} className="text-danger" aria-label={t('stale')} />}
             </div>
             {row ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <span className={`min-w-0 truncate text-sm font-semibold ${row.stale ? 'text-faint line-through' : 'text-fg'}`}>{row.label}</span>
-                {row.stale && <span className="shrink-0 text-[11px] text-danger">{row.deleted ? t('deletedHymnStatus') : t('stale')}</span>}
-              </div>
+              <>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className={`min-w-0 truncate text-sm font-semibold ${row.stale ? 'text-faint line-through' : 'text-fg'}`}>{row.label}</span>
+                  {row.stale && <span className="shrink-0 text-[11px] text-danger">{row.deleted ? t('deletedHymnStatus') : t('stale')}</span>}
+                </div>
+                {/* A First Reading, psalm, Second Reading or Gospel from the Lectionary: its reference only, or Show Full Text with a verse range. */}
+                {onDisplay && !row.stale && row.module === 'lectionary' && takesDisplay(row.sourceId.split('|')[1] ?? '') && (
+                  <ReadingDisplayControl t={t} sourceId={row.sourceId} name={name} display={row.display} onChange={(display) => onDisplay(index, display)} />
+                )}
+              </>
             ) : (
               over ? (
                 <span className="block truncate text-xs text-accent">{t('slotDropWillReplace')}</span>

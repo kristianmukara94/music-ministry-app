@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { Frame, MediaFrame, SlideLine } from '../../shared/live.js';
 import { presentedFrame, slotTitleShown } from '../../shared/live.js';
 import { OnAirLook, PlanLook, PlanLookOverride, useOutput } from './outputState';
-import { PlanBackgroundLayer, PlanTextLook } from './PlanLook';
+import { CardBackdropLayer, PlanBackgroundLayer, PlanTextLook } from './PlanLook';
 import { planAppearanceFor, planBackgroundShown, planReachesFrame, type PlanAppearance, type ResolvedPlanBackground } from '../../shared/plan-appearance.js';
 import { dispatch } from '../live/store';
 import { pwT } from '../../shared/pw-i18n.js';
@@ -463,6 +463,7 @@ function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Fram
       return (
         <>
           {frame.style?.bgColor && <div className="absolute inset-0" style={{ backgroundColor: frame.style.bgColor }} />}
+          {frame.cardBackdrops?.[frame.index] && <CardBackdropLayer backdrop={frame.cardBackdrops[frame.index]!} />}
           <div className="absolute inset-x-0 top-0 flex flex-col items-center px-[6cqw] pt-[5cqh] text-center">
             {showSlotTitle && <div className={`${SLOT_TITLE} text-gold/70`}>Congregation response</div>}
             <p data-slide-words className={`apcc-prose ${showSlotTitle ? 'mt-[1.5cqh]' : ''} max-w-[88cqw] font-serif text-[length:min(3.6cqw,76px)] leading-[1.2] font-bold text-gold ${LEGIBLE}`}>
@@ -497,6 +498,8 @@ function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Fram
             // A chosen background colour fills the slide when there is no background image.
             frame.style?.bgColor && <div className="absolute inset-0" style={{ backgroundColor: frame.style.bgColor }} />
           )}
+          {/* A Holy Mass reading card's own backdrop, over the slide's colour. */}
+          {frame.cardBackdrop && <CardBackdropLayer backdrop={frame.cardBackdrop} />}
           {/* A prayer's page (a Notes & Prayers slide) starts at its top, the same rule as the lineup: a shared top, or centred when short. All text is fitted in the safe box. */}
           {frame.headline ? (
             <HeadedText headline={headingHidden ? '' : frame.headline} body={frame.text} style={frame.style} place={prayerPlace} />
@@ -573,6 +576,7 @@ function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Fram
       return (
         <>
           {frame.style?.bgColor && <div className="absolute inset-0" style={{ backgroundColor: frame.style.bgColor }} />}
+          {frame.cardBackdrops?.[frame.index] && <CardBackdropLayer backdrop={frame.cardBackdrops[frame.index]!} />}
           {showSlotTitle && <div className={`absolute top-[4cqh] right-[12cqw] left-[4cqw] truncate ${SLOT_TITLE} text-white/45`}>{frame.labels?.[frame.index] ?? frame.title}</div>}
           <Slide safe header={showSlotTitle} lines={lines} style={frame.style} />
           {frame.slides.length > 1 && (

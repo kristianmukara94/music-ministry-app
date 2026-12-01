@@ -15,6 +15,8 @@ import { MAX_MASS_TIME, TIME_PRESETS, normalizeMassTime, scheduleLabel, sortMass
 import { READING_NAMES, slotEntries, withoutEntries } from './plan-model.js';
 import { READING_SLOT_NUMBER } from './day-readings.js';
 import { kindBadgeHtml } from './prayer-scripture.js';
+import { cardBackgroundButtonHtml } from './card-background-ui.js';
+import { MAX_VERSE, defaultDisplayMode, citationVerseBounds, clampVerseRange, normalizeReadingDisplay, normalizeVerseRange, rangePresets, rangeReference, rangeText } from './reading-display.js';
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -370,14 +372,95 @@ export const addLabel = (row) => (row.kind === 'song' ? 'Add hymn / item' : 'Add
 const ICON = { list: '♪', text: '✎', hub: '◆' };
 const BADGE_ICON = { prayer: '🙏', scripture: '📖' };
 
+/**
+ * The two controls the phone layout adds to an item, both hidden by css/planner.css on every other layout: a grip to drag it (or Alt + arrow keys to
+ * move it) and a menu button (Move up, Move down, Replace, Preview slides, Remove). js/mass-mobile.js listens for both.
+ */
+const gripHtml = (rowId, entry) => `<button type="button" class="mp-only mp-grip" data-grip="${esc(rowId)}" data-index="${entry.index}" aria-label="${esc(`Reorder ${entry.title}. Drag, or press Alt and an arrow key.`)}"><span aria-hidden="true">⋮⋮</span></button>`;
+const itemMenuHtml = (rowId, entry, title) => `<button type="button" class="mp-only mp-more" data-item-menu="${esc(rowId)}" data-index="${entry.index}" aria-haspopup="dialog" aria-label="${esc(`Actions for ${title}`)}"><span aria-hidden="true">⋯</span></button>`;
+
+/**
+ * The range a reading's controls are set to, fitted to the verses its citation names when it names them (the laptop fits it to the saved text
+ * again before anything is shown). Null is All.
+ */
+export function readingRangeOf(display, citation) {
+  const d = normalizeReadingDisplay(display);
+  if (d.displayMode !== 'fullText' || !d.verseRange) return null;
+  const bounds = citationVerseBounds(citation);
+  return bounds ? clampVerseRange(d.verseRange, bounds) : normalizeVerseRange(d.verseRange);
+}
+
+/**
+ * A reading's display choice, under its title: a Show Full Text switch and, when it is on, quick ranges (All, 1–2, 1–3, 2–4 from the verses the
+ * citation names) with Start and End verse fields. Only numbers are kept; the words are shown from the booth laptop. js/mass.js listens for
+ * data-reading-full, data-reading-range and the reading-start / reading-end fields.
+ */
+export function readingDisplayHtml(entry, rowId, canEdit, { citation = '', label = entry.title } = {}) {
+  const lock = canEdit ? '' : ' disabled';
+  const display = normalizeReadingDisplay(entry.display);
+  const full = display.displayMode === 'fullText';
+  const at = `data-for="${esc(rowId)}" data-index="${entry.index}"`;
+  const toggle = `<button type="button" class="lp-reading-full${full ? ' is-on' : ''}" role="switch" aria-checked="${full}" data-reading-full ${at} aria-label="${esc(`Show full text: ${label}`)}"${lock}><span class="lp-switch-knob" aria-hidden="true"></span><span>Show Full Text</span></button>`;
+  const bgButton = cardBackgroundButtonHtml({ ...entry, display }, rowId, canEdit, label);
+  // With Show Full Text off, the psalm shows its reference and response line; every other reading its reference.
+  const short = defaultDisplayMode(entry.title) === 'response' ? 'Reference + response' : 'Reference only';
+  if (!full) return `<span class="lp-reading-view">${toggle}<span class="lp-reading-mode">${short}</span>${bgButton}</span>`;
+  const bounds = citationVerseBounds(citation);
+  const range = readingRangeOf(display, citation);
+  const chips = rangePresets(bounds).map((p) => {
+    const on = p.range ? range?.start === p.range.start && range?.end === p.range.end : !range;
+    return `<button type="button" class="lp-range-chip${on ? ' is-on' : ''}" aria-pressed="${on}" data-reading-range="${p.range ? `${p.range.start}-${p.range.end}` : 'all'}" ${at} aria-label="${esc(p.range ? `Verses ${p.label}` : 'All verses')}"${lock}>${esc(p.label)}</button>`;
+  }).join('');
+  const min = bounds?.min ?? 1;
+  const max = bounds?.max ?? MAX_VERSE;
+  const field = (role, name, value) =>
+    `<label class="lp-verse-field">${name}<input type="number" inputmode="numeric" min="${min}" max="${max}" step="1" data-role="${role}" ${at} value="${value ?? ''}" placeholder="${role === 'reading-start' ? min : bounds ? max : ''}" aria-label="${esc(`${name} for ${label}`)}"${lock}></label>`;
+  return `<span class="lp-reading-view is-full">${toggle}<span class="lp-range" role="group" aria-label="${esc(`Verses of ${label}`)}">${chips}</span><span class="lp-verse-fields">${field('reading-start', 'Start verse', range?.start)}${field('reading-end', 'End verse', range?.end)}</span><span class="lp-reading-mode">${esc(range ? `Verses ${rangeText(range)}` : 'All verses')}</span>${bgButton}</span>`;
+}
+
+/**
+ * The display choice a reading control asks for: Show Full Text flips the mode, a quick range sets the range (All clears it), and a Start or End
+ * verse field sets one end (an end before the start moves to it; a value outside the citation's verses is brought inside). Null when the control
+ * is not one of these. `control` is { full: true } | { range: 'all' | '2-4' } | { start: n } | { end: n }.
+ */
+export function readingDisplayFrom(control, entry, citation = '') {
+  const display = normalizeReadingDisplay(entry?.display);
+  const bounds = citationVerseBounds(citation);
+  const fit = (range) => (bounds ? clampVerseRange(range, bounds) : normalizeVerseRange(range));
+  // The reading's background rides along with every change of mode or range.
+  const bg = display.cardBackground ? { cardBackground: display.cardBackground } : {};
+  const withRange = (range) => (range ? { displayMode: 'fullText', verseRange: range, ...bg } : { displayMode: 'fullText', ...bg });
+  if (control.full) return display.displayMode === 'fullText' ? { displayMode: defaultDisplayMode(entry?.title), ...bg } : withRange(display.verseRange ?? null);
+  if (control.range !== undefined) {
+    if (control.range === 'all') return withRange(null);
+    const [start, end] = String(control.range).split('-').map(Number);
+    return withRange(fit({ start, end }));
+  }
+  if (control.start !== undefined || control.end !== undefined) {
+    const current = readingRangeOf(display, citation) ?? { start: bounds?.min ?? 1, end: bounds?.max ?? MAX_VERSE };
+    const value = Math.trunc(Number(control.start ?? control.end));
+    if (!Number.isFinite(value)) return withRange(readingRangeOf(display, citation));
+    let next = control.start !== undefined ? { start: value, end: current.end } : { start: current.start, end: value };
+    // A start after the end (or an end before the start) moves the other end with it, so the range is never reversed.
+    if (next.start > next.end) next = control.start !== undefined ? { start: next.start, end: next.start } : { start: next.end, end: next.end };
+    return withRange(fit(next));
+  }
+  return null;
+}
+
 /** A row's items as pills: ♪ for a song (with its key), ✎ typed text, ◆ a Hub entry; Move up / Move down when there is more than one; × removes. */
-export function entryPillsHtml(entries, rowId, canEdit, { readingLabel = (type) => type, referenceOf = () => '', language = 'EN' } = {}) {
+export function entryPillsHtml(entries, rowId, canEdit, { readingLabel = (type) => type, referenceOf = () => '', citationOf = () => '', language = 'EN' } = {}) {
   const lock = canEdit ? '' : ' disabled';
   return entries.map((entry, at) => {
     if (isReadingEntry(entry)) {
-      // The day's reading, by name: its title in the plan's language and its reference, with Edit (the slot's note and items) and Clear.
-      const ref = referenceOf(entry.title);
-      return `<li class="lp-reading"><span class="lp-reading-text"><strong class="lp-reading-title">${esc(readingLabel(entry.title))}</strong>${ref ? `<span class="lp-reading-ref">${esc(ref)}</span>` : ''}</span><button type="button" class="lp-pill-btn" data-open-row="${esc(rowId)}" aria-label="${esc(`Edit reference or note: ${readingLabel(entry.title)}`)}" title="Edit reference or note"${lock}>✎</button><button type="button" class="lp-pill-btn is-remove" data-remove-entry="${entry.index}" data-for="${esc(rowId)}" aria-label="${esc(`Clear ${readingLabel(entry.title)}`)}" title="Clear"${lock}>×</button></li>`;
+      // The day's reading, by name: its title in the plan's language and its reference (narrowed to the chosen verses), with Edit (the slot's note
+      // and items) and Clear, and how it is shown: the reference only, or the full text.
+      const citation = citationOf(entry.title);
+      const range = readingRangeOf(entry.display, citation);
+      const plain = referenceOf(entry.title);
+      const ref = range && citation ? plain.replace(citation, rangeReference(citation, range)) : plain;
+      const label = readingLabel(entry.title);
+      return `<li class="lp-reading" data-entry-index="${entry.index}"><span class="lp-reading-text"><strong class="lp-reading-title">${esc(label)}</strong>${ref ? `<span class="lp-reading-ref">${esc(ref)}</span>` : ''}${readingDisplayHtml(entry, rowId, canEdit, { citation, label })}</span><button type="button" class="lp-pill-btn" data-open-row="${esc(rowId)}" aria-label="${esc(`Edit reference or note: ${label}`)}" title="Edit reference or note"${lock}>✎</button><button type="button" class="lp-pill-btn is-remove" data-remove-entry="${entry.index}" data-for="${esc(rowId)}" aria-label="${esc(`Clear ${label}`)}" title="Clear"${lock}>×</button>${itemMenuHtml(rowId, entry, label)}</li>`;
     }
     const moves = entries.length > 1 && canEdit
       ? `<button type="button" class="lp-pill-btn" data-move-entry="${entry.index}" data-delta="-1" data-for="${esc(rowId)}" aria-label="${esc(`Move up: ${entry.title}`)}"${at === 0 ? ' disabled' : ''}>↑</button><button type="button" class="lp-pill-btn" data-move-entry="${entry.index}" data-delta="1" data-for="${esc(rowId)}" aria-label="${esc(`Move down: ${entry.title}`)}"${at === entries.length - 1 ? ' disabled' : ''}>↓</button>`
@@ -385,7 +468,9 @@ export function entryPillsHtml(entries, rowId, canEdit, { readingLabel = (type) 
     const key = entry.songId && entry.key ? `<span class="lp-pill-key">${esc(entry.key)}</span>` : '';
     // A prayer or a scripture reference is badged PRAYER or SCRIPTURE, with its language, so it is never mistaken for a typed note.
     const badge = entry.badge ? kindBadgeHtml(entry, language) : '';
-    return `<li class="lp-pill is-${entry.source}${entry.badge ? ` is-${entry.badge}` : ''}"><span class="lp-pill-icon" aria-hidden="true">${entry.badge ? BADGE_ICON[entry.badge] : ICON[entry.source] ?? '•'}</span>${badge}<span class="lp-pill-title">${esc(entry.title)}</span>${key}${moves}<button type="button" class="lp-pill-btn is-remove" data-remove-entry="${entry.index}" data-for="${esc(rowId)}" aria-label="${esc(`Remove ${entry.title}`)}"${lock}>×</button></li>`;
+    // The language of a song (EN, TL, CEB), shown on the phone layout only (the desktop and tablet layouts hide it).
+    const lang = entry.lang ? `<span class="lp-pill-lang" title="${esc(entry.langName ?? '')}">${esc(entry.lang)}</span>` : '';
+    return `<li class="lp-pill is-${entry.source}${entry.badge ? ` is-${entry.badge}` : ''}" data-entry-index="${entry.index}">${canEdit ? gripHtml(rowId, entry) : ''}<span class="lp-pill-icon" aria-hidden="true">${entry.badge ? BADGE_ICON[entry.badge] : ICON[entry.source] ?? '•'}</span>${badge}<span class="lp-pill-title">${esc(entry.title)}</span>${lang}${key}${moves}<button type="button" class="lp-pill-btn is-remove" data-remove-entry="${entry.index}" data-for="${esc(rowId)}" aria-label="${esc(`Remove ${entry.title}`)}"${lock}>×</button>${itemMenuHtml(rowId, entry, entry.title)}</li>`;
   }).join('');
 }
 
@@ -393,8 +478,8 @@ export function entryPillsHtml(entries, rowId, canEdit, { readingLabel = (type) 
  * One numbered slot row: the number and the slot's name (a button that makes it the active target slot), its items as pills with the
  * note as a cue badge, and + ADD HYMN / ITEM, which opens the quick-assign panel (`panelHtml`) inside the row.
  */
-export function slotRowHtml(row, { active = false, open = false, flash = false, canEdit = true, note = '', panelHtml = '', readingLabel, referenceOf, language = 'EN' } = {}) {
-  const pills = entryPillsHtml(row.entries ?? [], row.id, canEdit, { readingLabel, referenceOf, language });
+export function slotRowHtml(row, { active = false, open = false, flash = false, canEdit = true, note = '', panelHtml = '', readingLabel, referenceOf, citationOf, language = 'EN' } = {}) {
+  const pills = entryPillsHtml(row.entries ?? [], row.id, canEdit, { readingLabel, referenceOf, citationOf, language });
   const hasReading = (row.entries ?? []).some(isReadingEntry);
   // The laptop's own conditions on a slot, as small uppercase badges.
   const condition = [row.sundayOnly ? 'Sundays & Solemnities' : '', row.optional ? 'Optional' : ''].filter(Boolean).map((text) => `<span class="lp-cond">${esc(text)}</span>`).join('');

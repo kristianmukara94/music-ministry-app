@@ -59,5 +59,7 @@ export function queueFromPlan(items: PlanItem[]) {
     slot: it.slot ?? null,
     stale: it.stale ?? false,
     deleted: it.deleted ?? false,
+    // A reading row shown in full carries its choice to the projector; every other row reads as it always did.
+    ...(it.display ? { display: it.display } : {}),
   }));
 }

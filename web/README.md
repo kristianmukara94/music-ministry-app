@@ -129,3 +129,13 @@ Then open the address it prints (for example http://localhost:3000 or http://loc
 
 - No lyrics and no Bible text. Songs are titles, categories, languages and keys; readings are references only.
 - No scripts from other sites, apart from the Google Fonts stylesheet. No analytics.
+
+## Phone layer (Holy Mass editor)
+
+`plan/mass.html` carries `data-mobile-app`. At 760px wide or less `js/pwa-init.js` sets `html.mp-on` and `css/planner-mobile.css` + `js/mass-mobile.js` turn the editor into an app: top bar with sync status, date/Mass strip, slot cards (drag grip, ⋯ menu), bottom-sheet picker, bottom dock (Save & Push to Booth). Wider screens are unchanged.
+
+- Rules live in `js/mass-mobile-model.js` (no DOM; tested by `server/test/web-mass-mobile.test.mjs`).
+- Every change is kept as a draft in `localStorage` (`apccmma.web.draft.mass.<planId>`), found again on open, and removed after a save. No credentials are stored. Nothing reaches the booth laptop until Save & Push to Booth / Save plan.
+- A push attempted offline is queued and retried on reconnect (backoff, and on `online` / tab focus).
+- PWA: `manifest.webmanifest`, `sw.js` (shell only, network-first, never `/api`), icons in `icons/`. Cold start offline is not supported (sign-in check needs `/api/me`).
+- Preview shows titles and references only (no lyrics or Bible text).

@@ -1797,3 +1797,132 @@ test("a split card an earlier version made for a further item is folded back ont
   await restart().runOnce();
   assert.equal(network.calls, calls + 1, 'only the pull: the plan is not read again');
 });
+
+// ---- Reading display: reference only by default, or the full text with a verse range, both ways ----
+
+const { READING_DISPLAY_MIGRATIONS } = await import('./mass-plans.js');
+
+/** A laptop that keeps reading display choices (display_json on mass_plan_items). */
+function displayLaptop(token = laptopToken) {
+  const l = laptop(token);
+  for (const sqlText of READING_DISPLAY_MIGRATIONS) l.db.exec(sqlText);
+  // The store reads which columns exist when it opens, so it is made again now.
+  const store = createPlanSyncStore(l.db);
+  const engine = createPlanSync({ store, cloud: l.cloud, setTimer: () => 1, clearTimer: () => {} });
+  return { ...l, store, engine };
+}
+const DISPLAY_DATE = '2026-12-06';
+const lectionaryRow = (type) => ({ block: 'word', module: 'lectionary', sourceId: `${DISPLAY_DATE}|${type}`, label: type });
+const displaysOf = (db, uuid) =>
+  Object.fromEntries(
+    db.prepare(`SELECT i.label, i.display_json AS d FROM mass_plan_items i JOIN mass_plans p ON p.id = i.plan_id WHERE p.uuid = ? AND i.source_module = 'lectionary'`)
+      .all(uuid)
+      .map((r) => [r.label, r.d === null ? null : JSON.parse(r.d)]),
+  );
+const serverReadings = async (uuid) =>
+  Object.fromEntries((await serverRow(uuid)).body.items.filter((i) => i.kind === 'reading').map((i) => [i.text, { displayMode: i.displayMode, verseRange: i.verseRange }]));
+const READING_FIELDS = ['key', 'order', 'kind', 'group', 'text', 'displayMode', 'verseRange'];
+
+test('a reading shown in full with verses 2–4 goes to the website and reaches a second booth; the others stay reference only', async () => {
+  const a = displayLaptop();
+  const uuid = localMassPlan(a.db, { name: 'Sample Plan Title', date: DISPLAY_DATE, items: [lectionaryRow('First Reading'), lectionaryRow('Gospel')] });
+  a.db.prepare(`UPDATE mass_plan_items SET display_json = ? WHERE label = 'Gospel'`).run(JSON.stringify({ displayMode: 'fullText', verseRange: { start: 2, end: 4 } }));
+  await a.engine.runOnce();
+  assert.deepEqual(await serverReadings(uuid), {
+    'First Reading': { displayMode: 'reference', verseRange: undefined },
+    Gospel: { displayMode: 'fullText', verseRange: { start: 2, end: 4 } },
+  });
+  // Only a mode and two numbers are added to what a reading sends: never words.
+  // A new plan goes up through plan-create (the plan itself), an edited one through a push (its plans list).
+  const sent = network.bodies.flatMap((b) => JSON.parse(b.body)?.plans ?? [JSON.parse(b.body)]).find((p) => p?.id === uuid);
+  for (const item of sent.items.filter((i) => i.kind === 'reading')) assert.deepEqual(Object.keys(item).filter((k) => !READING_FIELDS.includes(k)), []);
+
+  const b = displayLaptop();
+  await b.engine.runOnce();
+  assert.deepEqual(displaysOf(b.db, uuid), { 'First Reading': null, Gospel: { displayMode: 'fullText', verseRange: { start: 2, end: 4 } } });
+  assert.equal(b.store.dirtyPlans().length, 0, 'a pulled choice is not a laptop edit');
+});
+
+test('Show Full Text set on the website reaches the booth, and turning it off there goes back as the reference only', async () => {
+  const l = displayLaptop();
+  const uuid = localMassPlan(l.db, { name: 'Sample Plan Title', date: DISPLAY_DATE, items: [lectionaryRow('First Reading')] });
+  await l.engine.runOnce();
+  const row = await serverRow(uuid);
+  serverNow = new Date(T2);
+  await serverEdit(laptopToken, uuid, { date: DISPLAY_DATE, items: row.body.items.map((i) => (i.kind === 'reading' ? { ...i, displayMode: 'fullText', verseRange: { start: 1, end: 3 } } : i)) });
+  await l.engine.runOnce();
+  assert.deepEqual(displaysOf(l.db, uuid), { 'First Reading': { displayMode: 'fullText', verseRange: { start: 1, end: 3 } } });
+
+  l.db.prepare(`UPDATE mass_plan_items SET display_json = NULL WHERE label = 'First Reading'`).run();
+  l.db.prepare('UPDATE mass_plans SET updated_at = ? WHERE uuid = ?').run(T3, uuid);
+  serverNow = new Date(T3);
+  await l.engine.runOnce();
+  assert.deepEqual(await serverReadings(uuid), { 'First Reading': { displayMode: 'reference', verseRange: undefined } });
+});
+
+test('a laptop from before reading display choices pushes without a mode, and the website keeps the full-text choice it has', async () => {
+  const created = await serverCreate(laptopToken, {
+    name: 'Sample Plan Title',
+    date: DISPLAY_DATE,
+    items: [{ key: 's20', group: 'word', order: 1, kind: 'reading', text: 'First Reading', slot: 20, displayMode: 'fullText', verseRange: { start: 2, end: 4 } }],
+  });
+  const old = laptop();
+  await old.engine.runOnce();
+  editLocal(old.db, created.id, { name: 'Sample Renamed Plan', at: T3 });
+  serverNow = new Date(T3);
+  network.bodies.length = 0;
+  await old.engine.runOnce();
+  const sent = network.bodies.flatMap((b) => JSON.parse(b.body)?.plans ?? []).find((p) => p.id === created.id);
+  assert.equal(sent.items.some((i) => 'displayMode' in i), false, 'an older laptop sends no mode');
+  const stored = await serverRow(created.id);
+  assert.equal(stored.name, 'Sample Renamed Plan');
+  assert.deepEqual(await serverReadings(created.id), { 'First Reading': { displayMode: 'fullText', verseRange: { start: 2, end: 4 } } });
+});
+
+test('the website refuses a display choice that is not a reading\'s, or a range that is not whole verses in order', async () => {
+  const created = await serverCreate(laptopToken, { name: 'Sample Plan Title' });
+  const push = async (items) => {
+    const row = await serverRow(created.id);
+    const res = await api().pushPlans({
+      httpMethod: 'POST',
+      headers: { authorization: `Bearer ${laptopToken}` },
+      body: JSON.stringify({ plans: [{ id: created.id, name: row.name, date: '2026-11-01', kind: 'mass', items, baseUpdatedAt: new Date(row.updated_at).toISOString() }] }),
+    });
+    const result = JSON.parse(res.body).results?.[0];
+    return result?.status === 'accepted' ? 'accepted' : 'refused';
+  };
+  const reading = (extra) => ({ key: 'r1', group: 'word', order: 1, kind: 'reading', text: 'Gospel', ...extra });
+  assert.equal(await push([{ key: 'x', group: 'word', order: 1, kind: 'rite', text: 'Sample', displayMode: 'fullText' }]), 'refused', 'only a reading');
+  assert.equal(await push([reading({ displayMode: 'wholeBook' })]), 'refused', 'a known mode');
+  assert.equal(await push([reading({ displayMode: 'reference', verseRange: { start: 1, end: 2 } })]), 'refused', 'a range needs the full text');
+  assert.equal(await push([reading({ displayMode: 'fullText', verseRange: { start: 4, end: 2 } })]), 'refused', 'in order');
+  assert.equal(await push([reading({ displayMode: 'fullText', verseRange: { start: 0, end: 2 } })]), 'refused', 'whole verses from 1');
+  assert.equal(await push([reading({ displayMode: 'fullText', verseRange: { start: 1, end: 2, words: 'x' } })]), 'refused', 'nothing else rides along');
+  assert.equal(await push([reading({ displayMode: 'fullText', verseRange: { start: 1, end: 2 } })]), 'accepted');
+  // The psalm's short card, with the same baseUpdatedAt push as any other.
+  const psalm = (extra) => ({ key: 'r1', group: 'word', order: 1, kind: 'reading', text: 'Responsorial Psalm', ...extra });
+  assert.equal(await push([psalm({ displayMode: 'response', verseRange: { start: 1, end: 2 } })]), 'refused', 'a range needs the full text, not the response');
+  assert.equal(await push([{ key: 'x', group: 'word', order: 1, kind: 'rite', text: 'Sample', displayMode: 'response' }]), 'refused', 'only a reading takes a response');
+  assert.equal(await push([psalm({ displayMode: 'response' })]), 'accepted');
+});
+
+test('a Responsorial Psalm left on its default goes to the website as its reference and response, and a second booth reads it back as the default', async () => {
+  const a = displayLaptop();
+  const uuid = localMassPlan(a.db, { name: 'Sample Plan Title', date: DISPLAY_DATE, items: [lectionaryRow('First Reading'), lectionaryRow('Responsorial Psalm')] });
+  await a.engine.runOnce();
+  assert.deepEqual(await serverReadings(uuid), {
+    'First Reading': { displayMode: 'reference', verseRange: undefined },
+    'Responsorial Psalm': { displayMode: 'response', verseRange: undefined },
+  });
+  // Show Full Text on the psalm, then off again: back to the response card.
+  a.db.prepare(`UPDATE mass_plan_items SET display_json = ? WHERE label = 'Responsorial Psalm'`).run(JSON.stringify({ displayMode: 'fullText', verseRange: { start: 1, end: 3 } }));
+  await a.engine.runOnce();
+  assert.deepEqual((await serverReadings(uuid))['Responsorial Psalm'], { displayMode: 'fullText', verseRange: { start: 1, end: 3 } });
+  a.db.prepare(`UPDATE mass_plan_items SET display_json = NULL WHERE label = 'Responsorial Psalm'`).run();
+  await a.engine.runOnce();
+  assert.deepEqual((await serverReadings(uuid))['Responsorial Psalm'], { displayMode: 'response', verseRange: undefined });
+
+  const b = displayLaptop();
+  await b.engine.runOnce();
+  assert.deepEqual(displaysOf(b.db, uuid), { 'First Reading': null, 'Responsorial Psalm': null }, 'both are the reading default, stored as nothing');
+});

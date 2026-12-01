@@ -3,6 +3,7 @@
 // so the plan looks the same everywhere. The rules are in shared/plan-appearance.js.
 import type { CSSProperties, ReactNode } from 'react';
 import { planLookSignature, planTextLook, type PlanAppearance, type ResolvedPlanBackground } from '../../shared/plan-appearance.js';
+import type { ResolvedCardBackdrop } from '../../shared/card-background.js';
 import { BackgroundMedia } from './BackgroundMedia';
 
 /**
@@ -52,4 +53,17 @@ export function PlanTextLook({ appearance, children }: { appearance: PlanAppeara
 /** A keyed boundary: a new key mounts the slide again, so every fit measures the words as they are now painted. */
 function PlanKeyed({ children }: { children: ReactNode }) {
   return <>{children}</>;
+}
+
+/**
+ * A Holy Mass reading card's own backdrop (shared/card-background.js): its season or preset gradient, its picture over that, and the dark
+ * scrim on top so the words stay readable. Drawn inside the slide, so it covers the plan's background for that card or verse only.
+ */
+export function CardBackdropLayer({ backdrop }: { backdrop: ResolvedCardBackdrop }) {
+  return (
+    <div aria-hidden data-card-backdrop className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: backdrop.css }}>
+      {backdrop.image && <BackgroundMedia key={backdrop.image} media={{ kind: 'image', src: backdrop.image, fit: 'cover', loop: true }} />}
+      {backdrop.overlay > 0 && <div className="absolute inset-0 bg-black" style={{ opacity: backdrop.overlay }} />}
+    </div>
+  );
 }

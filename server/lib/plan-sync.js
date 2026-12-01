@@ -13,6 +13,7 @@ import { EDITING_ROLES } from './rules.js';
 import { applyPushedTheme } from './theme-sync.js';
 import { describeDbError, withColumnFallback } from './schema-guard.js';
 import { sanitizePlanAppearance } from '../../shared/plan-appearance.js';
+import { normalizeCardBackground } from '../../shared/card-background.js';
 import { MAX_MASS_LANGUAGE, MAX_MASS_TIME, canonicalMassTime, findTimeConflict, normalizeMassLanguage, normalizeMassTime, timeConflictText } from '../../shared/mass-schedule.js';
 
 export const MAX_ITEMS = 200;
@@ -22,7 +23,14 @@ export const CREATE_LIMIT = { requests: 20, windowMs: 10 * 60 * 1000 };
 export const DELETE_LIMIT = { requests: 20, windowMs: 10 * 60 * 1000 };
 const KINDS = ['song', 'reading', 'rite'];
 const PLAN_KINDS = ['mass', 'pw'];
-const ITEM_FIELDS = ['key', 'group', 'order', 'kind', 'songId', 'text', 'minutes', 'note', 'keyTransposed', 'contentType', 'slot', 'slotId', 'title', 'contentHubId', 'durationMinutes'];
+// `displayMode` and `verseRange` say how a Holy Mass reading slot is shown (shared/reading-display.js): a mode and two numbers, never words. They are
+// named here, ahead of the FORBIDDEN check below, so `verseRange` is taken on a reading item and nowhere else. `cardBackground` is what is drawn
+// behind the reading's card (shared/card-background.js): a season, a preset's id, or a laptop Media Library path, and a scrim opacity; never a picture.
+const ITEM_FIELDS = ['key', 'group', 'order', 'kind', 'songId', 'text', 'minutes', 'note', 'keyTransposed', 'contentType', 'slot', 'slotId', 'title', 'contentHubId', 'durationMinutes', 'displayMode', 'verseRange', 'cardBackground'];
+// 'response' is the Responsorial Psalm's short card (its reference and response line); a laptop or website from before it sends 'reference'.
+export const DISPLAY_MODES = ['reference', 'response', 'fullText'];
+const MAX_VERSE = 999;
+const isVerseNumber = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_VERSE;
 // The Holy Mass slot an item fills on the laptop, by number. The website keeps it as it is, so a plan edited here goes back with its slots.
 export const MASS_SLOT_COUNT = 28;
 // The key a song is sung in for this plan. The song's own key in the church's list is not changed.
@@ -291,6 +299,32 @@ export function checkItems(items, songIds) {
       }
       clean.contentType = item.contentType;
     }
+    if (item.displayMode !== undefined && item.displayMode !== null) {
+      if (item.kind !== 'reading' || !DISPLAY_MODES.includes(item.displayMode)) throw refuse('Only a reading can be shown as its reference, its response or its full text. Nothing was saved.');
+      clean.displayMode = item.displayMode;
+    }
+    if (item.verseRange !== undefined && item.verseRange !== null) {
+      const range = item.verseRange;
+      const fields = range && typeof range === 'object' && !Array.isArray(range) ? Object.keys(range) : null;
+      if (
+        clean.displayMode !== 'fullText' ||
+        !fields ||
+        fields.some((f) => f !== 'start' && f !== 'end') ||
+        !isVerseNumber(range.start) ||
+        !isVerseNumber(range.end) ||
+        range.start > range.end
+      ) {
+        throw refuse('A verse range needs the full text shown, and a first verse no later than the last. Nothing was saved.');
+      }
+      clean.verseRange = { start: range.start, end: range.end };
+    }
+    if (item.cardBackground !== undefined && item.cardBackground !== null) {
+      const background = item.kind === 'reading' && clean.displayMode ? normalizeCardBackground(item.cardBackground) : null;
+      if (!background || JSON.stringify(item.cardBackground).length > 20000) {
+        throw refuse('A reading background needs a season, a preset or a picture from the laptop, and a dimmer from 30% to 85%. Nothing was saved.');
+      }
+      clean.cardBackground = background;
+    }
     out.push(clean);
   }
   return out.sort((a, b) => a.order - b.order);
@@ -381,6 +415,12 @@ export function restoreWebFields(items, stored) {
     const same = item.songId || was.songId ? item.songId === was.songId : labelOf(out) === labelOf(was);
     if (item.keyTransposed === undefined && was.keyTransposed && was.songId === item.songId) out.keyTransposed = was.keyTransposed;
     if (item.contentType === undefined && was.contentType && (ITEM_CONTENT_TYPES.includes(was.contentType) ? same : was.text === out.text)) out.contentType = was.contentType;
+    // A laptop from before reading display choices sends no mode at all: the reading keeps the one the website has. A newer laptop always sends one.
+    if (item.kind === 'reading' && item.displayMode === undefined && was.kind === 'reading' && was.text === out.text && was.displayMode !== undefined) {
+      out.displayMode = was.displayMode;
+      if (was.verseRange) out.verseRange = was.verseRange;
+      if (was.cardBackground) out.cardBackground = was.cardBackground;
+    }
     if (same) {
       for (const field of ['slotId', 'title', 'contentHubId', 'durationMinutes']) {
         if (item[field] === undefined && was[field] !== undefined) out[field] = was[field];
