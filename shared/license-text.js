@@ -126,6 +126,7 @@ export const OSS_NOTICES = [
       'World English Bible (WEB): public domain. Distributed via eBible.org.',
       'Tagalog Bible (ULB): © 2018 Door43 World Missions Community. Licensed CC BY-SA 4.0. Distributed via eBible.org.',
       'Biblica® Open Ang Pulong sa Dios (CEB): © 2009, 2010, 2014, 2024 Biblica, Inc. Licensed CC BY-SA 4.0. Distributed via eBible.org.',
+      'New American Bible, Revised Edition (NABRE): © Confraternity of Christian Doctrine (CCD). Not included with the app: imported by the parish from its own copy, for liturgical preparation.',
     ],
   },
   {

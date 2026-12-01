@@ -6,7 +6,7 @@
 export const BACKUP_FORMAT = 'apccmma-rosary';
 export const BACKUP_VERSION = 1;
 export const MYSTERY_TYPES = ['joyful', 'sorrowful', 'glorious', 'luminous'];
-export const PRAYER_KEYS = ['creed', 'our_father', 'hail_mary', 'glory_be', 'fatima', 'hail_holy_queen', 'litany_loreto', 'st_michael'];
+export const PRAYER_KEYS = ['creed', 'our_father', 'hail_mary', 'glory_be', 'fatima', 'hail_holy_queen', 'litany_loreto', 'st_michael', 'concluding'];
 export const LANGS = ['en', 'tl', 'ceb'];
 
 /** Longest text accepted in any one field. Prayers and meditations are far shorter. */

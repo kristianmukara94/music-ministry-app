@@ -249,17 +249,91 @@ export function sliceReadingText(rawText, range) {
   return [parsed.before.join('\n'), body, parsed.after.join('\n')].filter((part) => part.trim() !== '').join('\n\n');
 }
 
+// ---- Book names ---------------------------------------------------------------------------------------------------------------------
+
+// The 73 books of the Catholic Bible, each with the abbreviations the Lectionary, USCCB and CBCP books print. A book's own name is always
+// accepted. Keys are matched without spaces or full stops, in any case. "Psalm" is singular, as a reference to one psalm is read.
+const BOOKS = [
+  ['Genesis', 'gn gen ge'], ['Exodus', 'ex exod exo'], ['Leviticus', 'lv lev'], ['Numbers', 'nm num nb'], ['Deuteronomy', 'dt deut deu'],
+  ['Joshua', 'jos josh'], ['Judges', 'jgs judg jdg jg'], ['Ruth', 'ru rut'], ['1 Samuel', '1sm 1sam 1sa'], ['2 Samuel', '2sm 2sam 2sa'],
+  ['1 Kings', '1kgs 1kg 1ki'], ['2 Kings', '2kgs 2kg 2ki'], ['1 Chronicles', '1chr 1chron 1ch'], ['2 Chronicles', '2chr 2chron 2ch'],
+  ['Ezra', 'ezr'], ['Nehemiah', 'neh ne'], ['Tobit', 'tb tob'], ['Judith', 'jdt'], ['Esther', 'est esth'],
+  ['1 Maccabees', '1mc 1mac 1macc 1ma'], ['2 Maccabees', '2mc 2mac 2macc 2ma'], ['Job', 'jb'], ['Psalm', 'ps pss psa psl psalms'],
+  ['Proverbs', 'prv prov pro pr'], ['Ecclesiastes', 'eccl eccles ecc qoh qo'], ['Song of Songs', 'sg sng song songofsolomon cant canticles'],
+  ['Wisdom', 'wis ws'], ['Sirach', 'sir ecclus ecclesiasticus'], ['Isaiah', 'is isa'], ['Jeremiah', 'jer'], ['Lamentations', 'lam'],
+  ['Baruch', 'bar'], ['Ezekiel', 'ez ezek ezk'], ['Daniel', 'dn dan'], ['Hosea', 'hos'], ['Joel', 'jl jol'], ['Amos', 'am amo'],
+  ['Obadiah', 'ob obad oba'], ['Jonah', 'jon'], ['Micah', 'mi mic'], ['Nahum', 'na nah nam'], ['Habakkuk', 'hb hab'],
+  ['Zephaniah', 'zep zeph'], ['Haggai', 'hg hag'], ['Zechariah', 'zec zech'], ['Malachi', 'mal'],
+  ['Matthew', 'mt matt mat'], ['Mark', 'mk mrk mr'], ['Luke', 'lk luk'], ['John', 'jn jhn'], ['Acts', 'act actsoftheapostles'],
+  ['Romans', 'rom'], ['1 Corinthians', '1cor 1co'], ['2 Corinthians', '2cor 2co'], ['Galatians', 'gal'], ['Ephesians', 'eph'],
+  ['Philippians', 'phil php'], ['Colossians', 'col'], ['1 Thessalonians', '1thes 1thess 1th'], ['2 Thessalonians', '2thes 2thess 2th'],
+  ['1 Timothy', '1tm 1tim 1ti'], ['2 Timothy', '2tm 2tim 2ti'], ['Titus', 'ti tit'], ['Philemon', 'phlm phm philem'], ['Hebrews', 'heb'],
+  ['James', 'jas jm'], ['1 Peter', '1pt 1pet 1pe'], ['2 Peter', '2pt 2pet 2pe'], ['1 John', '1jn'], ['2 John', '2jn'], ['3 John', '3jn'],
+  ['Jude', 'jud'], ['Revelation', 'rv rev apoc'],
+];
+
+/** The full names of the 73 books, Old Testament first. */
+export const CATHOLIC_BOOKS = Object.freeze(BOOKS.map(([name]) => name));
+
+const bookKey = (text) => text.toLowerCase().replace(/[.\s]/g, '');
+const BOOK_BY_KEY = new Map(BOOKS.flatMap(([name, short]) => [bookKey(name), ...short.split(' ')].map((key) => [key, name])));
+const ORDINALS = { i: '1', ii: '2', iii: '3', '1st': '1', '2nd': '2', '3rd': '3', first: '1', second: '2', third: '3' };
+
+/** The full name of a book written any of the usual ways ("Is", "1 Cor.", "II Kgs", "PSALMS"), or null when it is not one. */
+export function bookNameOf(text) {
+  const typed = String(text ?? '').trim().replace(/^(iii|ii|i|1st|2nd|3rd|first|second|third)(?=[\s.])\.?/i, (n) => ORDINALS[n.replace('.', '').toLowerCase()]);
+  return BOOK_BY_KEY.get(bookKey(typed)) ?? null;
+}
+
+// "Cf. 1 Cor. 13:1": what may come before the book, the book, then everything from the first chapter number.
+const REFERENCE = /^(\s*(?:(?:cf|see)\.?\s+)?)((?:(?:[1-3]|III|II|I|1st|2nd|3rd|First|Second|Third)[\s.]*)?\p{L}[\p{L}.\s]*?)\s*(\d.*?)(\s*)$/iu;
+// What may follow the book: chapters and verses (with their parts, "3a", "1bcde"), their punctuation, a bracketed response number, and "or".
+const NUMBERS = /^(?:\d+[a-f]*|ff?\b|or\b|and\b|vv?\.|[\s:,;.+&()\-–—‒−])+$/i;
+const SEPARATOR = /(\s*;\s*|\s+(?:or|and)\s+)/i;
+
+const tidyNumbers = (text) =>
+  text
+    .replace(/(\d)([a-f]+)\b/gi, (_, n, part) => n + part.toLowerCase())
+    .replace(/\b(?:or|and)\b/gi, (word) => word.toLowerCase())
+    .replace(/(\d[a-f]*)\s*[-‒−]\s*(?=\d)/g, '$1–');
+
+/** One reference with its book named in full, or null when the text is not a reference to a book of the Bible. */
+function expandOne(text) {
+  const m = REFERENCE.exec(text);
+  if (!m || !NUMBERS.test(m[3])) return null;
+  const name = bookNameOf(m[2]);
+  if (!name) return null;
+  const lead = m[1].replace(/[a-z]+/i, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+  return `${lead}${name} ${tidyNumbers(m[3])}${m[4]}`;
+}
+
+/**
+ * A reference as it is shown: the book named in full, verse parts in lower case and verse ranges with an en dash ("IS 25:6-10A" is
+ * "Isaiah 25:6–10a"). Each reference of a list ("Gn 1:1; Ex 2:3", "... or Lk 1:5") is read on its own. Only for display: what is saved is
+ * left as typed. Text that is not a reference to a book of the Bible comes back unchanged.
+ */
+export function expandReference(citation) {
+  const text = String(citation ?? '');
+  // Splitting keeps the separators at the odd places. A part that names no book ("3:1-7") is more of the reference before it.
+  const parts = text.split(SEPARATOR);
+  if (expandOne(parts[0]) === null) return text;
+  return parts.map((part, i) => (i % 2 ? part.toLowerCase() : (expandOne(part) ?? tidyNumbers(part)))).join('');
+}
+
+/** Whether a whole line is a Scripture reference, so a text-case choice leaves it written as a reference. */
+export const isScriptureReference = (line) => expandOne(String(line ?? '').split(SEPARATOR)[0].trim()) !== null;
+
 // ---- The reference ------------------------------------------------------------------------------------------------------------------
 
 // "Sample Book 1:2-4": the book and chapter, then the verses. Lazy, so "1 Sample 2:3" keeps its leading number in the book.
 const CITATION = /^(.*?\d+)\s*:\s*(.+)$/;
 
 /**
- * The reference a reading shows for a range: "Sample Book 1:2–4" for verses 2 to 4 of "Sample Book 1:1–6". Without a range, or for a reading
+ * The reference a reading shows for a range, its book named in full: "Sample Book 1:2–4" for verses 2 to 4 of "Sample Book 1:1–6". Without a range, or for a reading
  * cut by stanza or paragraph rather than verse, the citation stays as it is. A citation that names no chapter gets the verses after it.
  */
 export function rangeReference(citation, range, kind = 'verse') {
-  const text = String(citation ?? '').trim();
+  const text = expandReference(String(citation ?? '').trim());
   const r = normalizeVerseRange(range);
   if (!r || kind !== 'verse') return text;
   if (!text) return `vv. ${rangeText(r)}`;
@@ -282,8 +356,11 @@ export function citationVerseBounds(citation) {
 
 // ---- The psalm's response --------------------------------------------------------------------------------------------------------------
 
-// A response line written into the text: "R. ...", "℟ ...", "R/ ..." or "Response: ...".
-const RESPONSE_LINE = /^\s*(?:R\s*[./:]|℟\.?|Response\s*:)\s*(\S.*)$/i;
+// A response line written into the text: "R. ...", "℟ ...", "R/. ...", "R: ...", "Response: ...", "Refrain: ..." or "Antiphon: ...".
+const RESPONSE_MARK = String.raw`(?:R\s*[./:]+|℟\s*[./:]*|(?:Response|Refrain|Antiphon)\s*:)`;
+const RESPONSE_LINE = new RegExp(String.raw`^\s*${RESPONSE_MARK}\s*(\S.*)$`, 'i');
+// The mark on a line of its own, with the response on the line below.
+const MARK_ALONE = new RegExp(String.raw`^\s*${RESPONSE_MARK}\s*$`, 'i');
 
 /** A response without the mark in front of it ("R. ", the response sign, "Response: "), trimmed. */
 export const stripResponseMark = (text) => {
@@ -299,9 +376,14 @@ export const stripResponseMark = (text) => {
 export function psalmResponseOf({ response, rawText } = {}) {
   const own = stripResponseMark(response);
   if (own) return own;
-  for (const line of String(rawText ?? '').replace(/\r\n?/g, '\n').split('\n')) {
-    const m = RESPONSE_LINE.exec(line);
+  const lines = String(rawText ?? '').replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = RESPONSE_LINE.exec(lines[i]);
     if (m) return m[1].trim();
+    if (!MARK_ALONE.test(lines[i])) continue;
+    // A numbered line below a bare mark is a verse, not the response.
+    const next = lines.slice(i + 1).find((line) => line.trim() !== '');
+    if (next && !VERSE_LINE.test(next)) return next.trim();
   }
   return '';
 }
@@ -317,7 +399,7 @@ export const responseCardText = (reference, response) => [String(reference ?? ''
  */
 export function readingView({ readingType, citation, rawText, display, response }) {
   const choice = takesDisplay(readingType) ? normalizeReadingDisplay(display, readingType) : { displayMode: 'fullText' };
-  const reference = String(citation ?? '').trim();
+  const reference = expandReference(String(citation ?? '').trim());
   if (choice.displayMode === 'reference') return { mode: 'reference', reference };
   if (choice.displayMode === 'response') return { mode: 'response', reference, response: psalmResponseOf({ response, rawText }) };
   const parsed = readingUnits(rawText);

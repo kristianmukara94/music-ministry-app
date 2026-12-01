@@ -19,6 +19,8 @@ import { OVERLAP_TRANSITIONS, aspectRatioOf, type ProjectorSettings } from '../.
 import { NoteCallout } from './NoteCallout';
 import { WelcomeFrame } from './WelcomeScreen';
 import { SlideCanvas } from '../whiteboard/SlideCanvas';
+import { KeepReferences } from './KeepReferences';
+import { takesDisplay } from '../../shared/reading-display.js';
 import type { NoteOverlay } from '../../shared/live.js';
 import type { TextStyle } from '../../shared/text-style';
 import { PwSlideFace } from '../praise-worship/PwSlideFace';
@@ -220,6 +222,50 @@ function HeadedText({ headline, body, style = null, place = null }: { headline: 
       {after > 0 && <div aria-hidden style={{ flex: `0 1 ${after}cqh` }} />}
       {!audience && overflow && <TextFitBadge />}
     </div>
+  );
+}
+
+/** A Holy Mass reading's short card (its reference, or the psalm's reference and response), told from the other headed text slides by its key. */
+const isReadingCard = (frame: Extract<Frame, { kind: 'text' }>): boolean => Boolean(frame.key?.startsWith('lectionary:') && takesDisplay(frame.key.split('|')[1] ?? ''));
+
+/** A reference with each verse range ("72:1–2,") kept whole, so the line breaks between ranges and never after a dash. */
+function keepRanges(reference: string): ReactNode {
+  // Split on a captured pattern: the ranges are the odd parts.
+  return reference.split(/(\S*\d[a-z]*[-–—]\d\S*)/).map((part, i) => (i % 2 ? <span key={i} className="apcc-ref-range">{part}</span> : part));
+}
+
+/**
+ * The short card: `eyebrow` (the liturgical slot; empty when slot titles are hidden) over the reference, the first line of `body`, and any
+ * lines after it (the psalm's "R. ..." response). Fitted in the safe box like other text. See .apcc-ref-card in src/styles.css.
+ */
+function ReadingCard({ eyebrow, body, style = null }: { eyebrow: string; body: string; style?: TextStyle | null }) {
+  const slideFont = useSlideFont();
+  const slideScale = useSlideScale();
+  const sizes = customSizes(style);
+  const chars = charsPerLine(0.8, sizes ? sizes.body : 3.6 * 19.2);
+  const naturalSize = scaledSize(sizes ? `${sizes.body / 19.2}cqw` : 'min(3.6cqw,80px)', slideScale);
+  const [reference, ...response] = body.split('\n');
+  // A card with no citation says only its slot's name, which is not then repeated above itself.
+  const showEyebrow = eyebrow !== '' && eyebrow.toLowerCase() !== body.trim().toLowerCase();
+  return (
+    <SafeFit
+      header={false}
+      naturalSize={naturalSize}
+      deps={[eyebrow, body, style, slideFont]}
+      render={(textRef) => (
+        <div
+          ref={textRef}
+          className="apcc-ref-card apcc-prose relative flex max-w-[86cqw] shrink-0 flex-col items-center text-center text-white"
+          style={{ color: style?.textColor, fontFamily: fontCss(style) ?? slideFont, textAlign: slideTextAlign(style?.textAlign), fontSize: naturalSize }}
+        >
+          {showEyebrow && <div className={`apcc-ref-eyebrow ${LEGIBLE}`}>{eyebrow}</div>}
+          <div data-slide-words className="w-full">
+            <p className={`apcc-ref-citation ${LEGIBLE}`}>{keepRanges(slideLine(reference, chars))}</p>
+            {response.length > 0 && <p className={`apcc-ref-response ${LEGIBLE}`}>{withBreaks(slideText(response.join('\n'), chars))}</p>}
+          </div>
+        </div>
+      )}
+    />
   );
 }
 
@@ -501,7 +547,9 @@ function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Fram
           {/* A Holy Mass reading card's own backdrop, over the slide's colour. */}
           {frame.cardBackdrop && <CardBackdropLayer backdrop={frame.cardBackdrop} />}
           {/* A prayer's page (a Notes & Prayers slide) starts at its top, the same rule as the lineup: a shared top, or centred when short. All text is fitted in the safe box. */}
-          {frame.headline ? (
+          {frame.headline && isReadingCard(frame) ? (
+            <ReadingCard eyebrow={headingHidden ? '' : frame.headline} body={frame.text} style={frame.style} />
+          ) : frame.headline ? (
             <HeadedText headline={headingHidden ? '' : frame.headline} body={frame.text} style={frame.style} place={prayerPlace} />
           ) : (
             <TextLines safe lines={frame.text.split('\n')} style={frame.style} />
@@ -577,7 +625,7 @@ function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Fram
         <>
           {frame.style?.bgColor && <div className="absolute inset-0" style={{ backgroundColor: frame.style.bgColor }} />}
           {frame.cardBackdrops?.[frame.index] && <CardBackdropLayer backdrop={frame.cardBackdrops[frame.index]!} />}
-          {showSlotTitle && <div className={`absolute top-[4cqh] right-[12cqw] left-[4cqw] truncate ${SLOT_TITLE} text-white/45`}>{frame.labels?.[frame.index] ?? frame.title}</div>}
+          {showSlotTitle && <div className={`absolute top-[4cqh] right-[12cqw] left-[4cqw] truncate ${SLOT_TITLE} text-white/45`}><KeepReferences text={frame.labels?.[frame.index] ?? frame.title} /></div>}
           <Slide safe header={showSlotTitle} lines={lines} style={frame.style} />
           {frame.slides.length > 1 && (
             <div data-slide-counter className="pointer-events-none absolute right-[4cqw] bottom-[4cqh] z-20 font-mono text-[1cqw] text-white/40">
@@ -926,7 +974,7 @@ function CalibrationGrid() {
  * that is on air, which stays as it was at the pause until the projector resumes. The mirror draws the working look, so the operator sees
  * every change as it is made. `ignoreBlackout` (mirror only) keeps the slide drawn while Blackout is up, for the floating Live preview.
  */
-export function ProjectorView(props: { mirror?: boolean; embedded?: boolean; ignoreBlackout?: boolean }) {
+export function ProjectorView(props: { mirror?: boolean; embedded?: boolean; ignoreBlackout?: boolean; /** Mirror only: draw what is on air, never the staged slide (the PREVIEW panel's Live view). */ forceLive?: boolean }) {
   return (
     <OnAirLook.Provider value={!props.mirror}>
       <ProjectorViewBody {...props} />
@@ -984,7 +1032,7 @@ function FramePreviewBody({ shown, counter, background }: { shown: Frame; counte
   );
 }
 
-function ProjectorViewBody({ mirror = false, embedded = false, ignoreBlackout = false }: { mirror?: boolean; embedded?: boolean; ignoreBlackout?: boolean }) {
+function ProjectorViewBody({ mirror = false, embedded = false, ignoreBlackout = false, forceLive = false }: { mirror?: boolean; embedded?: boolean; ignoreBlackout?: boolean; forceLive?: boolean }) {
   const projector = useOutput((s) => s.projector);
   const projectorOn = useOutput((s) => s.outputs.projector);
   const tvCasting = useOutput((s) => s.tvCasting === true);
@@ -1002,7 +1050,7 @@ function ProjectorViewBody({ mirror = false, embedded = false, ignoreBlackout = 
   const introSlideMode = useOutput((s) => s.introSlideMode);
   // The same goes for a row the operator has just staged from the planner: the mirror shows it until something else goes live.
   const stagePeek = useUi((s) => s.stagePeek);
-  const picture = presentedFrame(mirrorSource(projector, { mirror, peek: stagePeek, ignoreBlackout }), introSlideMode);
+  const picture = presentedFrame(mirrorSource(projector, { mirror, peek: stagePeek, ignoreBlackout, forceLive }), introSlideMode);
   const overlap = (OVERLAP_TRANSITIONS as readonly string[]).includes(settings.transitionStyle);
   const { frame, fading, serial, leaving } = useFadedFrame(picture, transitionMs, overlap);
   const textLook = advancedTextLook(settings);
@@ -1018,7 +1066,9 @@ function ProjectorViewBody({ mirror = false, embedded = false, ignoreBlackout = 
   // The operator mirror is a separate monitor with its own toggle, so it is not gated by this switch.
   // Nearby TV Cast draws this view in its own hidden window (route `cast-projector`): it shows while TVs cast, with the projector off.
   const outputShowing = mirror || projectorOn || (isCastWindow && tvCasting);
-  const liveBackground = blackedOut || !outputShowing ? null : projector.background?.live ?? null;
+  // A slide a module staged for the PREVIEW panel is drawn over the background staged with it (its default rosary background, say), not the one on air.
+  const stagedBackground = mirror && !forceLive && stagePeek;
+  const liveBackground = blackedOut || !outputShowing ? null : (stagedBackground ? projector.background?.staged ?? projector.background?.live : projector.background?.live) ?? null;
   // A "play once" clip that has played to its end is off the screen, as after a clear: the idle screen or the slide's own colour shows again,
   // and its shade and dimmer go with it. A new take of the clip carries a new cue, so it is a new showing and plays.
   const [endedShowing, setEndedShowing] = useState<string | null>(null);

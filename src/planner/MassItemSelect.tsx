@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { FileText, Music, PenLine, Search } from 'lucide-react';
+import { BookOpen, FileText, Music, PenLine, Search, X } from 'lucide-react';
 import { bridge } from '../live/bridge';
 import { allMassParts, massPartName } from '../liturgy/massOrder';
 import { useMassOrderTexts } from '../liturgy/massOrderStore';
@@ -7,15 +7,22 @@ import { responseChoices } from './slotChoices';
 import { autoSplitText } from '../utils/textOptimizer';
 import type { MassSlot } from '../../shared/mass-slots.js';
 import { textResponseFrame } from '../../shared/stage-plan-row.js';
+import { READING_SLOTS, readingItem } from '../../shared/daily-readings.js';
+import { expandReference } from '../../shared/reading-display.js';
+import { dayReadingsFor } from './dayReadings';
+import { useUi } from '../state/ui';
+import type { ReadingRow } from '../lectionary/types';
 import { slotLabel } from '../../shared/mass-language.js';
 import type { HymnSummary } from '../lyrics/types';
 import type { Note } from '../notes/types';
 import type { PlannerT } from './strings';
 import type { SourceModule } from './types';
 
-type Tab = 'songs' | 'prayers' | 'custom';
+type Tab = 'songs' | 'lectionary' | 'prayers' | 'custom';
 type Filter = 'slot' | 'mass' | 'pw' | 'all';
 const SEARCH_DELAY_MS = 150;
+/** The slots that open on the day's readings. */
+const LECTIONARY_SLOTS = ['first-reading', 'psalm', 'second-reading', 'gospel'];
 /** The longest typed text a plan row holds (the database's limit for a 'custom' item). */
 const MAX_TEXT = 300;
 /** The longest label a plan row keeps: a custom note is named by its first line. */
@@ -32,8 +39,8 @@ export interface PickedItem {
 
 interface Option extends PickedItem {
   key: string;
-  group: 'songs' | 'slot' | 'massOrder' | 'notes';
-  icon: 'song' | 'text';
+  group: 'songs' | 'lectionary' | 'slot' | 'massOrder' | 'notes';
+  icon: 'song' | 'reading' | 'text';
   sub: string;
 }
 
@@ -61,9 +68,11 @@ const matches = (query: string, ...fields: (string | null | undefined)[]) => {
 };
 
 /**
- * The picker that opens under a Holy Mass slot. Every slot offers the same three tabs, so any slot can take a song or a text:
+ * The picker that opens under a Holy Mass slot. Every slot offers the same four tabs, so any slot can take a song, a reading or a text. The
+ * First Reading, psalm, Second Reading and Gospel open on Lectionary, the other song slots on Songs, the rest on Prayer Notes & Passages.
  * - Songs: the songs that suit the slot (its own song category by default), widened by the chips to every Holy Mass song, the Praise &
  *   Worship songs, or all songs.
+ * - Lectionary: the readings and psalm saved in the Lectionary for the plan's date, the slot's own first.
  * - Prayer Notes & Passages: the slot's ready-made texts first, then every Holy Mass Order part and the prayers saved in Notes & Prayers.
  *   Anything typed in the search can also be used as the slot's own text.
  * - Create Custom Note: a text box for a prayer, response or note written on the spot. A blank line starts a new slide, and long text is
@@ -76,12 +85,15 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
   const listId = useId();
   const tabsId = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<Tab>(slot.kind === 'song' ? 'songs' : 'prayers');
+  const [tab, setTab] = useState<Tab>(LECTIONARY_SLOTS.includes(slot.id) ? 'lectionary' : slot.kind === 'song' ? 'songs' : 'prayers');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>(slot.songCategory ? 'slot' : 'mass');
   const [songs, setSongs] = useState<HymnSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
+  // The day's saved readings; null while they are being read.
+  const [readings, setReadings] = useState<ReadingRow[] | null>(null);
+  const lectionaryRevision = useUi((s) => s.lectionaryRevision);
   const [draft, setDraft] = useState('');
   // A note from Auto-Format: the text was too long to split within the slot's limit. Cleared by the next change to the text.
   const [formatNote, setFormatNote] = useState<string | null>(null);
@@ -125,6 +137,18 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
     };
   }, []);
 
+  // The readings saved for the plan's date, read again when the Lectionary changes.
+  useEffect(() => {
+    let cancelled = false;
+    setReadings(null);
+    (date ? dayReadingsFor(date) : Promise.resolve([]))
+      .then((rows) => !cancelled && setReadings(rows))
+      .catch(() => !cancelled && setReadings([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [date, lectionaryRevision]);
+
   // A click outside closes the picker.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -145,6 +169,22 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
         label: h.title,
         sub: [h.composer, h.songCategory, h.language].filter(Boolean).join(' · '),
       }));
+    }
+    if (tab === 'lectionary') {
+      if (!date) return [];
+      const ownType = READING_SLOTS.find((s) => s.slot === slot.id)?.readingType;
+      return [...(readings ?? [])]
+        .sort((a, b) => Number(b.readingType === ownType) - Number(a.readingType === ownType))
+        .filter((r) => matches(query, r.readingType, r.citation, expandReference(r.citation)))
+        .map((r): Option => ({
+          key: `reading-${r.readingType}`,
+          group: 'lectionary',
+          icon: 'reading',
+          module: 'lectionary',
+          sourceId: readingItem(date, r.readingType).sourceId,
+          label: r.readingType,
+          sub: expandReference(r.citation),
+        }));
     }
     if (tab !== 'prayers') return [];
     const list: Option[] = [];
@@ -175,10 +215,10 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
       });
     }
     return list;
-  }, [tab, songs, notes, slot, query, lang, date, t]);
+  }, [tab, songs, readings, notes, slot, query, lang, date, t]);
 
   // The marked option follows the list: back to the first when the results change.
-  useEffect(() => setActive(0), [tab, query, filter, songs]);
+  useEffect(() => setActive(0), [tab, query, filter, songs, readings]);
   const activeId = options[active] ? `${listId}-${options[active].key}` : undefined;
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
@@ -217,6 +257,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
   // Left and Right move between the tabs, as a tab list does.
   const TABS: { id: Tab; text: string; icon: typeof Music }[] = [
     { id: 'songs', text: t('pickerTabSongs'), icon: Music },
+    { id: 'lectionary', text: t('tab_lectionary'), icon: BookOpen },
     { id: 'prayers', text: t('pickerTabPrayers'), icon: FileText },
     { id: 'custom', text: t('pickerTabCustom'), icon: PenLine },
   ];
@@ -237,6 +278,21 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
     { id: 'all', text: t('pickerFilterAll') },
   ];
 
+  const searchLabel = t(tab === 'songs' ? 'pickerSearch' : tab === 'lectionary' ? 'pickerSearchLectionary' : 'pickerSearchPrayers');
+  const listLabel = t(tab === 'songs' ? 'pickerSongs' : tab === 'lectionary' ? 'tab_lectionary' : 'pickerTabPrayers');
+  // The empty song list's own buttons, which widen the chips. Mouse down is held back so the search box keeps focus.
+  const broaden = (id: Filter, text: string) =>
+    filter !== id && (
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setFilter(id)}
+        className="h-7 rounded-full border border-fg/20 px-2.5 text-[11px] font-bold text-fg/85 transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      >
+        {text}
+      </button>
+    );
+
   const row = (option: Option) => {
     const index = options.indexOf(option);
     const on = index === active;
@@ -252,7 +308,13 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
         onClick={() => pick(option)}
         className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ${on ? 'bg-accent/15 text-fg' : 'text-fg/90'}`}
       >
-        {option.icon === 'song' ? <Music size={14} className="shrink-0 text-ok" aria-hidden /> : <FileText size={14} className="shrink-0 text-muted" aria-hidden />}
+        {option.icon === 'song' ? (
+          <Music size={14} className="shrink-0 text-ok" aria-hidden />
+        ) : option.icon === 'reading' ? (
+          <BookOpen size={14} className="shrink-0 text-accent" aria-hidden />
+        ) : (
+          <FileText size={14} className="shrink-0 text-muted" aria-hidden />
+        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{option.label}</span>
           <span className="block truncate text-[11px] text-muted">{option.sub}</span>
@@ -294,9 +356,9 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
       ref={box}
       role="dialog"
       aria-label={t('pickerLabel', { slot: slotName })}
-      className="absolute top-full right-0 left-0 z-30 mt-1 flex max-h-[28rem] flex-col overflow-hidden rounded-lg border border-line-strong bg-surface shadow-2xl shadow-black/50"
+      className="absolute top-full right-0 left-0 z-30 mt-1 flex max-h-[28rem] flex-col overflow-hidden rounded-lg border border-line-strong bg-surface normal-case shadow-2xl shadow-black/50"
     >
-      <div className="flex items-center gap-1 border-b border-line px-2 pt-2">
+      <div className="flex items-center gap-2 border-b border-line px-2 pt-2">
         <div role="tablist" aria-label={t('pickerTabsLabel')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {TABS.map(({ id, text, icon: Icon }) => (
             <button
@@ -317,7 +379,12 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
             </button>
           ))}
         </div>
-        <button type="button" onClick={onClose} className="h-7 shrink-0 rounded-md px-2 text-[11px] font-bold text-muted hover:text-fg">
+        <button
+          type="button"
+          onClick={onClose}
+          className="mb-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-fg/20 px-2.5 text-[11px] font-bold text-muted transition hover:border-fg/40 hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <X size={11} aria-hidden />
           {t('pickerClose')}
         </button>
       </div>
@@ -388,7 +455,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
           <>
             <div className="flex flex-col gap-2 border-b border-line p-2">
               <label className="relative">
-                <span className="sr-only">{tab === 'songs' ? t('pickerSearch') : t('pickerSearchPrayers')}</span>
+                <span className="sr-only">{searchLabel}</span>
                 <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" aria-hidden />
                 <input
                   autoFocus
@@ -401,7 +468,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={onKey}
-                  placeholder={tab === 'songs' ? t('pickerSearch') : t('pickerSearchPrayers')}
+                  placeholder={searchLabel}
                   className="h-9 w-full rounded-md border border-fg/15 bg-panel-2 pr-3 pl-8 text-sm outline-none focus:border-accent"
                 />
               </label>
@@ -430,13 +497,28 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
               )}
             </div>
 
-            <ul id={listId} role="listbox" aria-label={tab === 'songs' ? t('pickerSongs') : t('pickerTabPrayers')} className="min-h-0 flex-1 overflow-y-auto p-1">
+            <ul id={listId} role="listbox" aria-label={listLabel} className="min-h-0 flex-1 overflow-y-auto p-1">
               {tab === 'songs' ? (
                 <>
                   {options.map(row)}
                   {loaded && options.length === 0 && (
                     <li role="presentation" className="px-2 py-3 text-xs text-muted">
-                      {filter === 'slot' && slot.songCategory ? t('pickerNoneSlot', { category: slot.songCategory }) : t('pickerNone')}
+                      <p>{filter === 'slot' && slot.songCategory ? t('pickerNoneSlot', { category: slot.songCategory }) : t('pickerNone')}</p>
+                      {filter !== 'all' && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {broaden('mass', t('pickerShowMass'))}
+                          {broaden('all', t('pickerShowAll'))}
+                        </div>
+                      )}
+                    </li>
+                  )}
+                </>
+              ) : tab === 'lectionary' ? (
+                <>
+                  {options.map(row)}
+                  {readings !== null && options.length === 0 && (
+                    <li role="presentation" className="px-2 py-3 text-xs text-muted">
+                      {t(readings.length > 0 ? 'pickerLectionaryNoMatch' : 'pickerLectionaryNone')}
                     </li>
                   )}
                 </>

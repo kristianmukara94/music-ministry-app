@@ -21,6 +21,7 @@ export function ColorField({
   onChange,
   prefix,
   clearLabel,
+  hint,
 }: {
   label: string;
   value: string | undefined;
@@ -28,6 +29,8 @@ export function ColorField({
   onChange: (hex: string | undefined) => void;
   prefix?: string;
   clearLabel?: string;
+  /** A muted note beside the label, e.g. why the colour is not visible. */
+  hint?: string;
 }) {
   const wheel = useRef<HTMLInputElement>(null);
   // The text as typed. It can be incomplete while the operator types, so it is kept apart from the colour itself.
@@ -52,6 +55,7 @@ export function ColorField({
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
       {prefix && <span className="mr-1 text-[11px] font-semibold tracking-wider uppercase text-muted">{prefix}</span>}
+      {hint && <span className="mr-1 text-[11px] text-muted italic">{hint}</span>}
       {presets.map((p) => (
         <button
           key={p.hex}
@@ -70,7 +74,7 @@ export function ColorField({
         title="Choose any colour"
         onClick={() => wheel.current?.click()}
         className={swatchClass(custom)}
-        style={{ background: value ?? 'conic-gradient(#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)' }}
+        style={{ background: custom && value ? value : 'conic-gradient(#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)' }}
       />
       {/* The native colour wheel opens from the swatch above. The input itself is hidden. */}
       <input
@@ -86,7 +90,7 @@ export function ColorField({
         type="text"
         aria-label={`${label} hex code`}
         aria-invalid={invalid}
-        placeholder="#FFFFFF"
+        placeholder={clearLabel ?? 'None'}
         maxLength={7}
         spellCheck={false}
         value={draft}
@@ -95,7 +99,7 @@ export function ColorField({
       />
       {invalid && <span className="text-xs text-danger">Use #RGB or #RRGGBB</span>}
       {clearLabel && value && (
-        <button type="button" onClick={() => onChange(undefined)} className="ml-1 text-xs text-muted hover:text-fg">
+        <button type="button" onClick={() => onChange(undefined)} className="ml-1 rounded-full border border-fg/15 bg-fg/5 px-2.5 py-0.5 text-xs font-medium text-muted transition hover:bg-fg/10 hover:text-fg">
           {clearLabel}
         </button>
       )}
@@ -134,24 +138,29 @@ function SizeInput({ value, onChange }: { value: number | undefined; onChange: (
   };
 
   return (
-    <input
-      type="number"
-      inputMode="numeric"
-      aria-label="Custom font size in pixels"
-      min={SIZE_MIN}
-      max={SIZE_MAX}
-      placeholder="px"
-      value={draft}
-      onChange={(e) => change(e.target.value)}
-      // Typing in the box must not trigger the operator's global shortcuts (arrows, space, numbers).
-      onKeyDown={(e) => e.stopPropagation()}
-      onBlur={() => {
-        // Leaves an out-of-range entry without applying it: the box goes back to the size in use.
-        const px = Number(draft);
-        if (draft.trim() !== '' && !(Number.isInteger(px) && px >= SIZE_MIN && px <= SIZE_MAX)) setDraft(value ? String(value) : '');
-      }}
-      className="h-8 w-20 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs text-fg outline-none focus:border-accent"
-    />
+    <span className="relative inline-flex shrink-0 items-center">
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label="Custom font size in pixels"
+        title="Custom size in pixels (20 to 200)"
+        min={SIZE_MIN}
+        max={SIZE_MAX}
+        placeholder="Auto"
+        value={draft}
+        onChange={(e) => change(e.target.value)}
+        // Typing in the box must not trigger the operator's global shortcuts (arrows, space, numbers).
+        onKeyDown={(e) => e.stopPropagation()}
+        onBlur={() => {
+          // Leaves an out-of-range entry without applying it: the box goes back to the size in use.
+          const px = Number(draft);
+          if (draft.trim() !== '' && !(Number.isInteger(px) && px >= SIZE_MIN && px <= SIZE_MAX)) setDraft(value ? String(value) : '');
+        }}
+        className="h-8 w-24 rounded-md border border-fg/15 bg-panel-2 pr-8 pl-3 text-xs text-fg outline-none focus:border-accent"
+      />
+      {/* The unit, so the number reads as a size on the 1920 slide and not as a percentage. */}
+      <span aria-hidden className="pointer-events-none absolute right-2.5 text-[11px] font-medium text-muted">px</span>
+    </span>
   );
 }
 

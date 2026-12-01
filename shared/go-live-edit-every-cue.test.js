@@ -175,7 +175,7 @@ test('typing on the preview hides the slide’s own words and lays one text box 
 
   // Every renderer marks its words, so the box finds them on any kind of slide.
   const projector = read('src/output/ProjectorView.tsx');
-  assert.equal(projector.split('data-slide-words').length - 1, 6, 'lyrics, text lines, headed body, deck lines, psalm response, rosary prayer');
+  assert.equal(projector.split('data-slide-words').length - 1, 7, 'lyrics, text lines, headed body, reading card, deck lines, psalm response, rosary prayer');
   const face = read('src/praise-worship/PwSlideFace.tsx');
   assert.equal(face.split('data-slide-words').length - 1, 3, 'title, prayer or lyric page, edge-to-edge page');
 });

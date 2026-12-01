@@ -231,7 +231,7 @@ test('the setlist running time is a rough guide from the stanza count', () => {
 
 test('Song Lyrics GO LIVE NOW reads the session copy and never writes the library', () => {
   const view = read('src/lyrics/SongLyrics.tsx');
-  const body = /const handleGoLiveNow = async[\s\S]*?\n  \};\n/.exec(view)?.[0] ?? '';
+  const body = /const handleGoLiveNow = async[\s\S]*?\r?\n  \};\r?\n/.exec(view)?.[0] ?? '';
   assert.ok(body, 'the handler is there');
   assert.match(body, /liveLyrics\.getHymn\(summary\.id\)/, 'the song is read through the session copy');
   assert.match(body, /goLiveNowActions\(/, 'it goes out through the shared actions');

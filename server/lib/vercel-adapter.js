@@ -3,6 +3,7 @@
 // Only the names in LOADERS are served; any other name gets 404.
 
 const LOADERS = {
+  'api-bible': () => import('../functions/api-bible.js'),
   'admin-create-from-app': () => import('../functions/admin-create-from-app.js'),
   'change-password': () => import('../functions/change-password.js'),
   'day-notes': () => import('../functions/day-notes.js'),

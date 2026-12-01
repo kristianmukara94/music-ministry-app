@@ -16,6 +16,7 @@ import {
 } from '../../shared/reading-display.js';
 import { describeCardBackground, type CardBackground } from '../../shared/card-background.js';
 import { CardBackgroundPicker } from './CardBackgroundPicker';
+import { PsalmResponseNotice } from './PsalmResponseNotice';
 import type { PlannerT } from './strings';
 
 interface Props {
@@ -170,6 +171,9 @@ export function ReadingDisplayControl({ t, sourceId, name, display, disabled = f
           </span>
         </>
       )}
+
+      {/* The psalm's response has the row under the controls to itself. */}
+      {!full && defaultDisplayMode(readingType) === 'response' && <PsalmResponseNotice t={t} date={date} readingType={readingType} display={choice} disabled={disabled} />}
     </div>
   );
 }

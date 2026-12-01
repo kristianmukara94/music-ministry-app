@@ -19,8 +19,8 @@ import { WEB_HUB_MIGRATIONS } from './web-hub-notes.js';
 import { NOTES_COPY_MIGRATIONS, NOTES_SLOT_MIGRATIONS, PRAYER_NOTES_MIGRATIONS, PRAYER_NOTES_SPLIT_MIGRATIONS, setupNotes } from './notes.js';
 import { DB_CRYPTO_MIGRATIONS } from './db-vault.js';
 import { CALENDAR_DAY_NOTE_MIGRATIONS } from './calendar-notes.js';
-import { ROSARY_LITANY_MIGRATIONS, ROSARY_ST_MICHAEL_MIGRATIONS } from './rosary.js';
-import { BIBLE_MIGRATIONS } from './bible-seed.js';
+import { ROSARY_CONCLUDING_MIGRATIONS, ROSARY_LITANY_MIGRATIONS, ROSARY_ST_MICHAEL_MIGRATIONS } from './rosary.js';
+import { BIBLE_MIGRATIONS, BIBLE_NABRE_MIGRATIONS } from './bible-seed.js';
 import { ROSARY_MIGRATIONS } from './rosary.js';
 import { PW_MIGRATIONS } from './pw-sessions.js';
 import { SONG_CATEGORY_MIGRATIONS, SONG_CATEGORY_MODE_MIGRATIONS, SONG_SCOPE_MIGRATIONS } from './song-categories.js';
@@ -166,6 +166,8 @@ const ALL_MIGRATIONS = [
   ...HYMN_DEFAULT_SLIDES_MIGRATIONS,
   ...PLAN_APPEARANCE_MIGRATIONS,
   ...READING_DISPLAY_MIGRATIONS,
+  ...ROSARY_CONCLUDING_MIGRATIONS,
+  ...BIBLE_NABRE_MIGRATIONS,
 ];
 
 const SLIDE_SELECT = `

@@ -5,6 +5,8 @@ import { bibleT } from '../../shared/bible-i18n.js';
 import { bridge } from '../live/bridge';
 import { liveLyrics } from '../live/liveSongEdits';
 import { readingPagesOf } from '../lectionary/pages';
+import { refrainMode } from '../lectionary/refrainMode';
+import { psalmSlideTexts } from '../../shared/psalm-slides.js';
 import { hasResponse } from '../../shared/daily-readings.js';
 import { normalizeReadingDisplay, readingView, responseCardText, type ReadingDisplay } from '../../shared/reading-display.js';
 import { loadPassage, scriptureSlides } from '../bible/projection';
@@ -54,7 +56,9 @@ export async function previewFor(module: SourceModule, sourceId: string, lang: L
       const text = view?.mode === 'fullText' ? view.text : row.rawText;
       // The response of the psalm and of the Prayer of the Faithful stays on every page, as it does on the projector.
       const response = row.congregationResponse.trim();
-      const pages = readingPagesOf(readingType, text).map((page) => (hasResponse(readingType) && response ? `${response}\n\n${page}` : page));
+      const stanzas = readingPagesOf(readingType, text);
+      if (readingType === 'Responsorial Psalm' && response && refrainMode() === 'separate') return { pages: psalmSlideTexts(stanzas, response, 'separate'), style: row.style ?? null };
+      const pages = stanzas.map((page) => (hasResponse(readingType) && response ? `${response}\n\n${page}` : page));
       return { pages, style: row.style ?? null };
     }
 

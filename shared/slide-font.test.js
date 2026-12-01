@@ -51,5 +51,5 @@ test('the projector, the praise and worship face, the TV and the settings panel 
 test('a slide\'s own font still wins: every styled text face falls back to the slide font, not over it', () => {
   const view = read('src/output/ProjectorView.tsx');
   const uses = view.match(/fontCss\((style|frame\.style)\) \?\? slideFont/g) ?? [];
-  assert.equal(uses.length, 5, 'TextLines, HeadedText, Slide, FittedPrayer and the song text');
+  assert.equal(uses.length, 6, 'TextLines, HeadedText, ReadingCard, Slide, FittedPrayer and the song text');
 });

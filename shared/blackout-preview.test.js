@@ -94,9 +94,9 @@ test('a black frame with nothing held behind it stays black in the preview', () 
 
 test('only the floating Live preview asks for the exemption, and its header shows the BLACKOUT badge', () => {
   const panel = read('src/operator/PreviewPanel.tsx');
-  assert.match(panel, /<ProjectorView mirror embedded ignoreBlackout \/>/);
+  assert.match(panel, /<ProjectorView mirror embedded forceLive=\{!staging\} ignoreBlackout=\{staging\} \/>/);
   assert.match(panel, /const blackout = useLive\(\(s\) => s\.state\.projector\.live\.kind === 'blackout'\);/);
-  assert.match(panel, /\{badge\.label\}\s*<\/span>\s*\{blackout && \(\s*<span\s+role="status"[\s\S]*?>\s*Blackout\s*<\/span>/, 'the badge sits next to the output pill');
+  assert.match(panel, /\{badge\.label\}\s*<\/span>[\s\S]*?\{blackout && !staging && \(\s*<span\s+role="status"[\s\S]*?>\s*Blackout\s*<\/span>/, 'the badge sits next to the output pill');
   for (const file of ['src/App.tsx', 'src/output/MirrorWindow.tsx', 'src/golive/console/OutputsCard.tsx', 'src/praise-worship/GoLiveTakeover.tsx']) {
     assert.doesNotMatch(read(file), /ignoreBlackout/, file);
   }

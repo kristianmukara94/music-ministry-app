@@ -20,6 +20,7 @@ import { useLive } from '../live/store';
 import { useUi } from '../state/ui';
 import { SlideThumb } from './SlideThumb';
 import { livePosition, visibleSlideIndexes } from '../../shared/pw.js';
+import { expandReference } from '../../shared/reading-display.js';
 import { resolvedFor, setPwState, updateSegment, usePw } from './store';
 import { usePwT } from './strings';
 
@@ -372,7 +373,7 @@ export function SegmentEditor() {
             icon={<BookOpen size={24} aria-hidden />}
             kicker={t('fromLectionary')}
             title={t('lectionaryCard', { reading: c.readingType, date: session.liturgicalDate })}
-            sub={reading?.rawText ? [reading.citation, t('lectionaryFilled')].filter(Boolean).join(' · ') : t('lectionaryEmpty')}
+            sub={reading?.rawText ? [expandReference(reading.citation), t('lectionaryFilled')].filter(Boolean).join(' · ') : t('lectionaryEmpty')}
           >
             <button type="button" className={BTN} onClick={() => setPreviewing(true)}>{t('preview')}</button>
             <button

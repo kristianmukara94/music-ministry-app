@@ -12,6 +12,7 @@ import { useProjectorTextAutoFit } from '../output/useProjectorTextAutoFit';
 import { useTextAutoFit } from '../output/useTextAutoFit';
 import { EDGE_TO_EDGE, TITLE_CARD_BOX, edgeToEdgeBox } from '../../shared/text-fit.js';
 import { slideTextAlign } from '../../shared/slide-look.js';
+import { isScriptureReference } from '../../shared/reading-display.js';
 
 const TYPE_ICON = { prayer: Cross, song: Music, scripture: BookOpen } as const;
 /** The title card's box, in cqw only (see the note on PwSlideFace): below the segment name, above the footer and the page count. */
@@ -108,7 +109,7 @@ export function PwSlideFace({
         {layers}
         {/* The panel tint lifts a prayer off a plain background; a picture or a video is shown as it is, without it. */}
         {!background?.media && <div className="absolute inset-0 bg-panel" />}
-        {!hideTitle && <div className="absolute top-[3.938cqw] left-[6cqw] text-[1.6cqw] font-bold tracking-[0.2em] text-gold uppercase">{slideLine(slide.label, charsPerLine(0.88, 1.6 * 19.2))}</div>}
+        {!hideTitle && <div className={`absolute top-[3.938cqw] left-[6cqw] text-[1.6cqw] font-bold tracking-[0.2em] text-gold ${isScriptureReference(slide.label) ? '' : 'uppercase'}`}>{slideLine(slide.label, charsPerLine(0.88, 1.6 * 19.2))}</div>}
         {/* Full size, at the slide's top: the shared top for normal slides, the centred top for a short one (see shared/text-area.js). */}
         <FittedFaceText
           className={`font-serif text-[5cqw] whitespace-pre-line ${slide.placeholder ? 'text-muted italic' : 'font-semibold'}`}
@@ -127,7 +128,7 @@ export function PwSlideFace({
   return (
     <div data-theme="default" className={rootClass} style={colorStyle}>
       {layers}
-      {!hideTitle && <div className="absolute top-[3.938cqw] left-[6cqw] text-[1.6cqw] font-bold tracking-[0.2em] text-gold uppercase">{slideLine(slide.label, charsPerLine(0.88, 1.6 * 19.2))}</div>}
+      {!hideTitle && <div className={`absolute top-[3.938cqw] left-[6cqw] text-[1.6cqw] font-bold tracking-[0.2em] text-gold ${isScriptureReference(slide.label) ? '' : 'uppercase'}`}>{slideLine(slide.label, charsPerLine(0.88, 1.6 * 19.2))}</div>}
       {!hideTitle && <div className="absolute top-[3.938cqw] right-[6cqw] text-[1.6cqw] text-muted">{segmentName}</div>}
       {/* Lyrics: the same rule as the prayer, at the slide's top. Edge-to-edge fills the slide instead, clear of the label, footer and band. */}
       {edgeToEdge ? (

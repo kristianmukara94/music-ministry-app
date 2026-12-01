@@ -26,6 +26,7 @@ import { assetFrame } from './frame';
 import { bridge } from '../live/bridge';
 import { dispatch, useLive } from '../live/store';
 import { setUi, useUi } from '../state/ui';
+import { SHOW_STAGED_UI } from '../../shared/stage-plan-row.js';
 import { addToQueue } from '../planner/plan-api';
 import { BackgroundEverywhereToggle } from '../operator/BackgroundEverywhereToggle';
 import { useMediaT } from './strings';
@@ -409,7 +410,10 @@ export function MediaView() {
 
   const stage = (m: MediaAsset, withLook: Look = look) => {
     const frame = toFrame(m, withLook);
-    if (frame) dispatch({ type: 'background/stage', media: frame });
+    if (!frame) return;
+    dispatch({ type: 'background/stage', media: frame });
+    // The floating PREVIEW panel shows the staged background behind the staged slide; with no slide staged it opens on the live mirror.
+    setUi({ ...SHOW_STAGED_UI });
   };
   const takeLive = (m: MediaAsset, withLook: Look = look) => {
     const frame = toFrame(m, withLook);

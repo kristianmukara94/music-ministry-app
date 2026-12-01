@@ -9,8 +9,8 @@ export function mysteryTypeFor(date) {
 }
 
 /**
- * The optional prayers in the deck. The Fatima prayer ends each decade; the Litany of Loreto and the St. Michael prayer
- * follow the Hail Holy Queen. The defaults keep the sequence the deck has always had: Fatima and the Litany in, St. Michael out.
+ * The optional prayers in the deck. The Fatima prayer ends each decade; the St. Michael prayer and the Litany of Loreto
+ * come between the Hail Holy Queen and the Concluding Prayer. The defaults keep the sequence the deck has always had: Fatima and the Litany in, St. Michael out.
  */
 export const SEQUENCE_DEFAULTS = Object.freeze({ fatima: true, litany: true, stMichael: false });
 
@@ -29,10 +29,21 @@ export function stepsPerDecade(options) {
   return withDefaults(options).fatima ? 14 : 13;
 }
 
-/** The closing prayers, in order: Hail Holy Queen, then the Litany and St. Michael when they are on. */
+/** The closing prayers, in order: Hail Holy Queen, then St. Michael and the Litany when they are on, and always last the Concluding Prayer. */
 export function closingPrayers(options) {
   const o = withDefaults(options);
-  return ['hail_holy_queen', ...(o.litany ? ['litany_loreto'] : []), ...(o.stMichael ? ['st_michael'] : [])];
+  return ['hail_holy_queen', ...(o.stMichael ? ['st_michael'] : []), ...(o.litany ? ['litany_loreto'] : []), 'concluding'];
+}
+
+/**
+ * The options the deck can actually pray in a language: the Litany of Loreto drops out while it has no text to show
+ * (its own language, or the English it falls back to), so the rosary never steps onto an empty slide.
+ */
+export function playableOptions(options, prayers, lang) {
+  const o = withDefaults(options);
+  const row = prayers.find((p) => p.key === 'litany_loreto');
+  const own = lang === 'tl' ? row?.textTl : lang === 'ceb' ? row?.textCeb : '';
+  return { ...o, litany: o.litany && Boolean((own || row?.textEn || '').trim()) };
 }
 
 const INTRO_END = INTRO.length;
@@ -93,6 +104,45 @@ export function positionOfDecade(decade, options) {
 export function positionOfClosing(kind, options) {
   const at = closingPrayers(options).indexOf(kind);
   return at < 0 ? -1 : closingStart(options) + at;
+}
+
+/**
+ * One press of Next (delta 1) or Previous (delta -1) from a step and the part of its prayer that is showing (0-based).
+ * Parts come first, then the neighbouring step: its first part going forward, its last going back. `partsAt(position)`
+ * is how many parts the prayer at a step has. Null at either end of the rosary, where there is nowhere to go.
+ */
+export function advance({ position, chunk }, delta, total, partsAt) {
+  const part = chunk + delta;
+  if (part >= 0 && part < partsAt(position)) return { position, chunk: part };
+  const next = position + delta;
+  if (next < 0 || next >= total) return null;
+  return { position: next, chunk: delta > 0 ? 0 : partsAt(next) - 1 };
+}
+
+/**
+ * The same place in a rosary with other options, so a prayer switched on or off mid-devotion does not move the operator.
+ * A step that was just removed gives way to the step before it.
+ */
+export function remapPosition(position, from, to) {
+  const target = rosarySequence(to);
+  for (let p = Math.min(position, totalPositions(from) - 1); p > 0; p -= 1) {
+    const step = stepAt(p, from);
+    const found = target.findIndex((s) => s.section === step.section && s.decade === step.decade && s.kind === step.kind && s.bead === step.bead);
+    if (found >= 0) return found;
+  }
+  return 0;
+}
+
+/** The beads of one decade in order, for the tracker: Our Father, ten Hail Marys, Glory Be, then Fatima when it is on. */
+export function decadeTracker(decade, options) {
+  const start = positionOfDecade(decade, options);
+  // The decade opens with the announcement, which is not a bead.
+  return Array.from({ length: stepsPerDecade(options) - 1 }, (_, i) => {
+    const position = start + 1 + i;
+    const { kind, bead } = stepAt(position, options);
+    const label = kind === 'our_father' ? 'OF' : kind === 'glory_be' ? 'GB' : kind === 'fatima' ? 'Fatima' : String(bead);
+    return { position, kind, label };
+  });
 }
 
 /**

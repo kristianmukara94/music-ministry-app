@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Check, ChevronRight, FileUp, Folder, Image as ImageIcon, Inbox, Layers, ListPlus, Megaphone, Monitor, Pause, Play, Plus, Presentation, Type, X } from 'lucide-react';
 import type { Frame } from '../../shared/live.js';
+import { revealStaged } from '../live/previewChannel';
 import { SLIDE_DRAG_TYPE, parseGridColumns, selectionKey, type GridColumns } from '../../shared/slide-selection.js';
 import { ANN_SLIDE_DRAG_TYPE, DECK_PRESETS, activePreset, applyPreset, dragItemKeys, type DeckPresetId } from '../../shared/deck-presets.js';
 import {
@@ -327,7 +328,9 @@ export function UnifiedDeckView() {
     const frame = frameOf(key);
     if (!frame) return;
     setActiveKey(key);
-    dispatch({ type: 'projector/stage', frame });
+    // Staged, it shows in the floating PREVIEW panel; taken, it goes straight to the screen.
+    if (take) dispatch({ type: 'projector/stage', frame });
+    else revealStaged(frame);
     if (take) dispatch({ type: 'projector/take' });
   };
   const showIndex = (index: number, take: boolean) => {

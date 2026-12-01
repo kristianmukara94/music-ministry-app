@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, Save, Scissors, Sparkles, Trash2, Zap } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eraser, Loader2, Play, Plus, Save, Scissors, Sparkles, Trash2, Zap } from 'lucide-react';
 import { bridge } from '../live/bridge';
+import { usePreviewSeat } from '../live/previewChannel';
 import { dispatch, useLive } from '../live/store';
 import { runOnAir } from '../golive/onAir';
 import type { Frame, LowerThird } from '../../shared/live.js';
@@ -14,19 +15,39 @@ import { BACKGROUND_COLORS, sanitizeTextStyle } from '../../shared/text-style.js
 import type { TextStyle } from '../../shared/text-style';
 import { fontCss } from '../../shared/text-style.js';
 import { autoPaginateText, BREAK, withFitter } from '../announcements/paginate';
+import { cbcpAutoOutcome, cbcpSourceBadge } from '../../shared/cbcp-readings.js';
 import { SLOT_KEY, useLectT, type LectT } from './strings';
 import { READING_TYPES, type LectionaryDay, type ReadingType } from './types';
-import { readingKey, readingSlides, RESPONSE_HEIGHT_SHARE } from './pages';
+import { lectionarySlides, readingKey, RESPONSE_HEIGHT_SHARE, useSlideFontReady } from './pages';
 import { hasResponse } from '../../shared/daily-readings.js';
+import { REFRAIN_MODES, refrainLine, responseFrame } from '../../shared/psalm-slides.js';
+import { readingLanguage } from '../../shared/reading-language.js';
+import { setRefrainMode, useRefrainMode } from './refrainMode';
+import { expandReference, stripResponseMark } from '../../shared/reading-display.js';
+import { translationForLang } from '../../shared/bible-default.js';
+import { stripVerseNumbers } from '../../shared/bible-draft.js';
+import { lectT } from '../../shared/lectionary-i18n.js';
 import { citationFor, notifyLectionaryChanged, ordoDay, resolveDrafts } from '../services/lectionaryService';
-import { FullReadings } from './FullReadings';
-import { fromScripture, resolveCitationToText, TRANSLATION_FOR_LANG, type ResolvedScripture } from '../services/citationResolver';
+import { ApplyAllReadings, FullReadings } from './FullReadings';
+import { fromScripture, resolveCitationToText, type ResolvedScripture } from '../services/citationResolver';
 import { getTranslations } from '../services/bibleService';
 import type { Translation } from '../bible/types';
 
 const api = bridge.lectionary;
 const PSALM: ReadingType = 'Responsorial Psalm';
 const DATE_LOCALE = { en: 'en-PH', tl: 'fil-PH', ceb: 'en-PH' } as const;
+const LANGUAGE_NAME = { en: 'English', tl: 'Tagalog', ceb: 'Cebuano' } as const;
+
+/**
+ * The citation the editor opens with. One filled in for the operator (the Ordo's, saved or not) names its book in full; one they typed
+ * stays as typed.
+ */
+const editorCitation = (day: LectionaryDay, type: ReadingType) => {
+  const cite = citationFor(day, type);
+  const typed = day.readings.find((r) => r.readingType === type)?.citation.trim();
+  const fromOrdo = ordoDay(day.date).citations[type as keyof ReturnType<typeof ordoDay>['citations']];
+  return !typed || typed === fromOrdo ? expandReference(cite) : cite;
+};
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Local calendar date as YYYY-MM-DD. */
@@ -78,14 +99,22 @@ export function LectionaryDeck() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
-  // The offline Bible the readings are fetched from, following the sidebar language until the operator picks one.
-  const [translationId, setTranslationId] = useState(() => TRANSLATION_FOR_LANG[useUi.getState().lang] ?? 'WEB');
+  const editorCard = useRef<HTMLElement>(null);
+  const responseField = useRef<HTMLInputElement>(null);
+  // A card's Edit asks for the editor: scrolled to and focused once the chosen part is on screen.
+  const [editRequest, setEditRequest] = useState<{ response: boolean } | null>(null);
+  // The offline Bible the readings are fetched from: the app language's installed one, until the operator picks another.
+  const [pickedBible, setTranslationId] = useState<string | null>(null);
   const [translations, setTranslations] = useState<Translation[]>([]);
+  const translationId = pickedBible ?? translationForLang(lang, translations);
   const nameOf = (id: string) => translations.find((tr) => tr.id === id)?.name ?? id;
   // Bible text for each part that has a citation but no saved text, fetched again on every date. Nothing is saved until the operator saves.
   const [drafts, setDrafts] = useState<Partial<Record<ReadingType, ResolvedScripture>>>({});
   const [resolving, setResolving] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [fetchingCbcp, setFetchingCbcp] = useState(false);
+  /** Where the readings on screen came from after the last Sync CBCP: fetched now, kept offline, or neither (the local fallback). */
+  const [cbcpSource, setCbcpSource] = useState<'live' | 'cached' | 'fallback' | null>(null);
   // The translation the editor's text was fetched from, while it is not saved. Save stays on for it, but moving away does not ask.
   const [bibleSource, setBibleSource] = useState<string | null>(null);
   const editorKey = useRef('');
@@ -94,9 +123,12 @@ export function LectionaryDeck() {
   const isPsalm = slot === PSALM;
   // The psalm and the Prayer of the Faithful have a congregation response, pinned above a slide per stanza or intention.
   const withResponse = hasResponse(slot);
-  // The same slides the Holy Mass shows when it plays this reading from a plan.
-  const pages = useMemo(() => readingSlides(slot, master), [slot, master]);
-  const current = Math.min(pageIndex, Math.max(pages.length - 1, 0));
+  const isPrayers = slot === 'Prayer of the Faithful';
+  const refrain = useRefrainMode();
+  const fontReady = useSlideFontReady();
+  // `pages` are the slides the Holy Mass shows when it plays this reading from a plan; `slides` is what is stepped through and counted.
+  const { pages, slides } = useMemo(() => lectionarySlides(slot, master, response, refrain), [slot, master, response, refrain, fontReady]);
+  const current = Math.min(pageIndex, Math.max(slides.length - 1, 0));
   const fail = (err: unknown) => setError(errorText(err));
 
   // This reading on the projector: the frame on air, or the one waiting behind a blackout, when it carries this date and slot's key. It got
@@ -146,6 +178,24 @@ export function LectionaryDeck() {
     }).catch(fail);
   }, [date]);
 
+  // Automatic CBCP sync: a date the CBCP's readings are not saved for is fetched (or read from the offline cache) and applied by itself,
+  // with the week after it cached. The Sync CBCP button stays as the manual refresh.
+  useEffect(() => {
+    let live = true;
+    api.ensureCbcp(date, 7).then((results) => {
+      if (!live) return;
+      const { changed, badge } = cbcpAutoOutcome(results);
+      setCbcpSource(badge);
+      if (changed) {
+        reloadDay();
+        notifyLectionaryChanged();
+      }
+    }).catch(() => live && setCbcpSource('fallback'));
+    return () => {
+      live = false;
+    };
+  }, [date]);
+
   // A loaded day (or another translation): fetch the text of every scripture part with nothing saved, from the offline Bible, by its saved
   // citation or the built-in Ordo's.
   useEffect(() => {
@@ -172,7 +222,7 @@ export function LectionaryDeck() {
     const row = day?.readings.find((r) => r.readingType === slot);
     const draft = row?.rawText ? undefined : drafts[slot];
     if (fresh) {
-      setCitation(day ? citationFor(day, slot) : '');
+      setCitation(day ? editorCitation(day, slot) : '');
       setResponse(row?.congregationResponse ?? '');
       setReadingStyle(row?.style ?? {});
       setDirty(false);
@@ -188,8 +238,23 @@ export function LectionaryDeck() {
     if (confirmDiscard()) setDate(next);
   };
   const changeSlot = (next: ReadingType) => {
-    if (next !== slot && confirmDiscard()) setSlot(next);
+    if (next === slot) return true;
+    if (!confirmDiscard()) return false;
+    setSlot(next);
+    return true;
   };
+  /** A card's Edit: shows its part in the editor, then focuses the response where one is still missing, else the text. */
+  const editFromCard = (type: ReadingType) => {
+    if (!changeSlot(type)) return;
+    const current = type === slot ? response : day?.readings.find((r) => r.readingType === type)?.congregationResponse;
+    setEditRequest({ response: hasResponse(type) && !current?.trim() });
+  };
+  useEffect(() => {
+    if (!editRequest) return;
+    editorCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // preventScroll, or focusing would cut the smooth scroll short.
+    (editRequest.response ? responseField : editor).current?.focus({ preventScroll: true });
+  }, [editRequest]);
 
   const edit = (apply: () => void) => {
     apply();
@@ -204,6 +269,30 @@ export function LectionaryDeck() {
     edit(() => setMaster(withFitter((fits) => autoPaginateText(master, fits), withResponse ? RESPONSE_HEIGHT_SHARE : 0.8, 'serif')));
   };
 
+  /** Sync CBCP: saves this date's readings from cbcp.ph (NABRE) into the empty slots and caches the next six days for offline use. */
+  const fetchFromCbcp = async () => {
+    setError(null);
+    setNotice(null);
+    setFetchingCbcp(true);
+    try {
+      const results = await api.syncCbcp(date, 7);
+      await reloadDay();
+      const first = results[0];
+      setCbcpSource(first?.ok ? cbcpSourceBadge({ fromCache: first.fromCache }) : cbcpSourceBadge({ failed: true }));
+      const okDays = results.filter((r) => r.ok);
+      if (!okDays.length) {
+        setError(first?.message ?? '');
+      } else {
+        setNotice(t('cbcpSynced', { ok: String(okDays.length), total: String(results.length), cached: okDays.every((r) => r.fromCache) ? t('cbcpCached') : '' }));
+      }
+    } catch (err) {
+      setCbcpSource('fallback');
+      fail(err);
+    } finally {
+      setFetchingCbcp(false);
+    }
+  };
+
   /** ⚡ Fetch from Bible DB: fills the editor with the citation's verses, asking first before it replaces text that differs. */
   const fetchFromBible = async () => {
     setError(null);
@@ -212,7 +301,7 @@ export function LectionaryDeck() {
     const key = editorKey.current;
     setFetching(true);
     try {
-      const out = await resolveCitationToText(cite, slot, translationId);
+      const out = await resolveCitationToText(cite, slot, translationId, date);
       if (key !== editorKey.current) return;
       if (out.status === 'unreadable') return setError(t('citationUnreadable', { citation: cite }));
       if (out.status === 'notFound') return setError(t('citationNotFound', { citation: cite, translation: nameOf(translationId) }));
@@ -228,9 +317,15 @@ export function LectionaryDeck() {
     }
   };
 
+  // Drafts can lag a save by a moment, so a part with saved text is never counted or written over.
+  const unsavedDrafts =
+    day?.date === date
+      ? READING_TYPES.filter((type) => drafts[type] && !day.readings.find((r) => r.readingType === type)?.rawText && !(dirty && type === slot))
+      : [];
+
   /** Saves every part still showing fetched Bible text, so ⚡ Apply All carries it to the Holy Mass plan. Typed edits in the editor are left for Save. */
   const saveDrafts = async () => {
-    const pending = READING_TYPES.filter((type) => drafts[type] && !(dirty && type === slot));
+    const pending = unsavedDrafts;
     if (pending.length === 0) return;
     for (const type of pending) {
       const row = day?.readings.find((r) => r.readingType === type);
@@ -238,7 +333,7 @@ export function LectionaryDeck() {
         date,
         readingType: type,
         seasonInfo: dayLabel,
-        citation: row?.citation ?? drafts[type]!.citation,
+        citation: row?.citation || expandReference(drafts[type]!.citation),
         congregationResponse: hasResponse(type) ? (row?.congregationResponse ?? '') : '',
         rawText: drafts[type]!.text,
         style: row?.style ?? null,
@@ -258,7 +353,31 @@ export function LectionaryDeck() {
     edit(() => setMaster(`${before}\n${BREAK}\n${after}`));
   };
 
-  /** Removes the break before page `index`, joining it onto the previous page. */
+  /** Drops the verse numbers that start lines, for text saved or pasted with them. */
+  const unnumbered = stripVerseNumbers(master);
+  const stripNumbers = () => {
+    edit(() => setMaster(unnumbered));
+    setPageIndex(0);
+  };
+
+  /**
+   * Ends the intention at the cursor with the congregation response: the one typed above, or else the usual one in the readings' language,
+   * which then fills the empty response field too.
+   */
+  const insertResponseEnding = () => {
+    const el = editor.current;
+    if (!el) return;
+    const ending = response.trim() || lectT(savedLanguage ?? bibleLanguage ?? lang, 'responsePrayersPlaceholder');
+    const lineEnd = master.indexOf('\n', el.selectionEnd);
+    const cut = lineEnd < 0 ? master.length : lineEnd;
+    const before = master.slice(0, cut).trimEnd();
+    const after = master.slice(cut).trimStart();
+    edit(() => {
+      setMaster([before ? `${before}\n${ending}` : ending, after].filter(Boolean).join('\n\n'));
+      if (!response.trim()) setResponse(ending);
+    });
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -268,10 +387,11 @@ export function LectionaryDeck() {
         readingType: slot,
         seasonInfo: dayLabel,
         citation,
-        congregationResponse: withResponse ? response : '',
+        congregationResponse: isPsalm ? stripResponseMark(response) : withResponse ? response : '',
         rawText: master,
         style: checked,
       });
+      if (isPsalm) setResponse(stripResponseMark(response));
       setDirty(false);
       setBibleSource(null);
       setNotice(t('savedNotice'));
@@ -319,13 +439,14 @@ export function LectionaryDeck() {
     if (withResponse && !response.trim()) return setError(t(isPsalm ? 'responseFirst' : 'responseFirstPrayers'));
 
     await save();
-    dispatch({ type: 'projector/stage', frame: frameAt(0) });
+    setPageIndex(0);
+    reveal(frameAt(0));
   };
 
   /** The reading as the projector shows it, built from what is in the editor now (saved or not), on page `index`. */
   const frameAt = (index: number): Frame => {
     const title = [dayLabel, t(SLOT_KEY[slot] as Parameters<LectT>[0]), citation].map((s) => s.trim()).filter(Boolean).join(' · ');
-    if (withResponse) return { kind: 'psalm', key, title, response: response.trim(), pages, index, style: checked };
+    if (withResponse) return responseFrame({ key, title, response, pages, index, style: checked, mode: isPsalm ? refrain : 'header' });
     // Blank lines stay in as empty reader lines, so the projector keeps the paragraph spacing.
     const slides = pages.map((page) => page.split('\n').map((text) => ({ role: 'reader' as const, text })));
     return { kind: 'deck', key, title, slides, index, style: checked };
@@ -374,13 +495,26 @@ export function LectionaryDeck() {
    * changed, so text still being edited is not pushed and whoever has the screen (the Holy Mass queue or this deck) keeps it.
    */
   const goTo = (index: number) => {
-    const next = Math.min(Math.max(index, 0), Math.max(pages.length - 1, 0));
+    const next = Math.min(Math.max(index, 0), Math.max(slides.length - 1, 0));
     setPageIndex(next);
-    if (!liveFrame) return;
+    if (!liveFrame) {
+      // The reading is staged in the PREVIEW panel: the staged slide follows the page, so the panel and this deck agree.
+      const staged = useLive.getState().state.projector.staged;
+      if ((staged.kind === 'deck' || staged.kind === 'psalm') && staged.key === key) dispatch({ type: 'projector/stage', frame: frameAt(next) });
+      return;
+    }
     const count = liveFrame.kind === 'deck' ? liveFrame.slides.length : liveFrame.pages.length;
     const page = Math.min(next, count - 1);
     if (page !== liveFrame.index) dispatch({ type: 'projector/show', frame: { ...liveFrame, index: page } });
   };
+
+  // The staged reading shows in the floating PREVIEW panel, whose Prev / Next move this deck's page and whose Send Live takes it.
+  const reveal = usePreviewSeat('lectionary', {
+    step: (delta) => goTo(current + delta),
+    sendLive: () => takeLive(true),
+    owns: (f) => (f.kind === 'deck' || f.kind === 'psalm') && f.key === key,
+    style: () => <StyleToolbar style={readingStyle} onChange={(patch) => edit(() => setReadingStyle((s) => ({ ...s, ...patch })))} />,
+  });
 
   // A step from elsewhere (a clicker's Page Down, the Go Live console) moves the preview to the page on screen.
   const livePage = liveFrame?.index;
@@ -430,18 +564,24 @@ export function LectionaryDeck() {
   const savedCount = day?.readings.filter((r) => r.rawText).length ?? 0;
   const readyCount = READING_TYPES.filter((type) => drafts[type] && !day?.readings.find((r) => r.readingType === type)?.rawText).length;
   // The citation on screen is the built-in Ordo's, not one the operator saved.
-  const fromOrdo = Boolean(day && citation.trim() && !day.readings.find((r) => r.readingType === slot)?.citation.trim() && citation === citationFor(day, slot));
+  const fromOrdo = Boolean(day && citation.trim() && !day.readings.find((r) => r.readingType === slot)?.citation.trim() && citation === editorCitation(day, slot));
+  // The language of what is already saved for the day, said beside the Bible selector when that fetches another.
+  const savedLanguage = useMemo(() => (day?.date === date ? readingLanguage(day.readings.map((r) => r.rawText)) : null), [day, date]);
+  const bibleLanguage = translations.find((tr) => tr.id === translationId)?.language;
+  const otherLanguage = savedLanguage && bibleLanguage && savedLanguage !== bibleLanguage ? savedLanguage : null;
+  const matchingBible = translations.find((tr) => tr.language === otherLanguage)?.id;
   const region = useRegion();
   const dateLabel = `${formatIsoWeekday(date, DATE_LOCALE[lang])}, ${formatIsoDay(date, region)}`;
 
   return (
-    <div className="flex flex-1 flex-col gap-5 p-5 pb-6">
+    <div className="flex shrink-0 grow flex-col gap-5 p-5 pb-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">{t('eyebrow')}</div>
           <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg/70">{t('subtitle')}</p>
         </div>
+        <ApplyAllReadings key={date} date={date} dateLabel={dateLabel} day={day} drafts={drafts} onSaveDrafts={saveDrafts} unsaved={unsavedDrafts} />
       </header>
 
       {error && (
@@ -450,24 +590,24 @@ export function LectionaryDeck() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid shrink-0 grid-cols-1 items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* ── Left: calendar and slots ── */}
-        <section className={`${CARD} flex flex-col gap-5 p-5`}>
-          <div className="flex flex-col gap-2">
+        <section className={`${CARD} flex flex-col gap-3 p-4`}>
+          <div className="flex flex-col gap-1.5">
             <label htmlFor="lect-date" className={LABEL}>{t('dateHeading')}</label>
             <input id="lect-date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} className={input} />
             <p className="text-sm text-fg/70">{dateLabel}</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => changeDate(addDays(date, -1))} className={button}>
                 <ChevronLeft size={14} aria-hidden /> {t('previousDay')}
               </button>
               <button type="button" onClick={() => changeDate(addDays(date, 1))} className={button}>
                 {t('nextDay')} <ChevronRight size={14} aria-hidden />
               </button>
+              <button type="button" onClick={() => changeDate(upcomingSunday())} className={button}>
+                {t('upcomingSunday')}
+              </button>
             </div>
-            <button type="button" onClick={() => changeDate(upcomingSunday())} className={`${button} w-fit`}>
-              {t('upcomingSunday')}
-            </button>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -483,7 +623,7 @@ export function LectionaryDeck() {
             />
           </div>
 
-          <nav aria-label={t('readingsHeading')} className="flex flex-col gap-1.5">
+          <nav aria-label={t('readingsHeading')} className="flex flex-col gap-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className={LABEL}>{t('readingsHeading')}</span>
               <span className="text-xs text-muted tabular-nums">{readyCount > 0 ? t('progressReady', { n: savedCount, total: READING_TYPES.length, ready: readyCount }) : t('progress', { n: savedCount, total: READING_TYPES.length })}</span>
@@ -502,7 +642,7 @@ export function LectionaryDeck() {
                   type="button"
                   onClick={() => changeSlot(type)}
                   aria-current={active}
-                  className={`flex flex-col gap-0.5 rounded-lg border-l-[3px] px-3 py-2.5 text-left transition ${
+                  className={`flex flex-col gap-0.5 rounded-lg border-l-[3px] px-3 py-1.5 text-left transition ${
                     active ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5' : 'border-transparent hover:bg-fg/[0.06]'
                   }`}
                 >
@@ -513,7 +653,7 @@ export function LectionaryDeck() {
                     </span>
                   </span>
                   <span className="truncate text-xs text-muted">
-                    {(day && citationFor(day, type)) || (type === 'Second Reading' ? t('optional') : type === 'Prayer of the Faithful' ? t('prayersHint') : ' ')}
+                    {(day && expandReference(citationFor(day, type))) || (type === 'Second Reading' ? t('optional') : type === 'Prayer of the Faithful' ? t('prayersHint') : ' ')}
                   </span>
                 </button>
               );
@@ -522,7 +662,7 @@ export function LectionaryDeck() {
         </section>
 
         {/* ── Right: editor and cue ── */}
-        <section className={`${CARD} flex min-w-0 flex-col gap-4 p-5`}>
+        <section ref={editorCard} className={`${CARD} flex min-w-0 scroll-mt-5 flex-col gap-4 p-5`}>
           <div className="flex items-center gap-2.5 border-b border-line pb-3">
             <span className="grid size-8 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
               <BookOpen size={16} aria-hidden />
@@ -543,33 +683,71 @@ export function LectionaryDeck() {
             </span>
           </div>
 
-          {withResponse && (
+          {withResponse && !isPsalm && (
             <label className="flex flex-col gap-1.5">
               <span className={LABEL}>{t('responseLabel')}</span>
               <input
+                ref={responseField}
                 value={response}
                 maxLength={160}
-                placeholder={t(isPsalm ? 'responsePlaceholder' : 'responsePrayersPlaceholder')}
+                placeholder={t('responsePrayersPlaceholder')}
                 onChange={(e) => edit(() => setResponse(e.target.value))}
                 className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-[15px] font-semibold text-accent outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40"
               />
             </label>
           )}
 
-          <label className="flex flex-col gap-1.5">
+          {/* The intentions are the parish's own, so they have no citation to type. */}
+          {!isPrayers && <label className="flex flex-col gap-1.5">
             <span className={LABEL}>{t('citation')}</span>
             <input
               value={citation}
               maxLength={160}
-              placeholder={isPsalm ? t('citationPsalmPlaceholder') : withResponse ? t('citationPrayersPlaceholder') : t('citationReadingPlaceholder')}
+              placeholder={isPsalm ? t('citationPsalmPlaceholder') : t('citationReadingPlaceholder')}
               onChange={(e) => edit(() => setCitation(e.target.value))}
               className={input}
             />
             {fromOrdo && <span className="text-xs text-accent">{t('ordoCitation', { day: ordoDay(date).name })}</span>}
-          </label>
+          </label>}
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <div className="flex min-h-0 flex-col gap-3">
+          {isPsalm && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="lect-refrain" className={LABEL}>{t('refrainLabel')}</label>
+                <div role="group" aria-label={t('refrainModeAria')} title={t('refrainModeTip')} className="flex flex-wrap rounded-md border border-fg/15 bg-panel-2 p-0.5">
+                  {REFRAIN_MODES.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={refrain === mode}
+                      onClick={() => {
+                        setRefrainMode(mode);
+                        setPageIndex(0);
+                      }}
+                      className={`rounded px-2 py-1 text-[11px] font-semibold transition ${refrain === mode ? 'bg-accent text-on-accent' : 'text-muted hover:text-fg'}`}
+                    >
+                      {t(mode === 'header' ? 'refrainHeader' : 'refrainSeparate')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                id="lect-refrain"
+                ref={responseField}
+                value={response}
+                maxLength={160}
+                placeholder={t('responsePlaceholder')}
+                onChange={(e) => edit(() => setResponse(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && canSaveRef.current) void saveRef.current();
+                }}
+                className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-[15px] font-semibold text-accent normal-case outline-none placeholder:font-normal placeholder:text-faint placeholder:italic placeholder:opacity-70 focus:border-accent focus:ring-1 focus:ring-accent/40"
+              />
+            </div>
+          )}
+
+          <div className="grid flex-1 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="flex flex-col gap-3">
               <label htmlFor="lect-text" className={`${LABEL} flex items-center gap-2`}>
                 {isPsalm ? t('versesLabel') : withResponse ? t('intentionsLabel') : t('readingLabel')}
                 {(fetching || (resolving && !master && citation.trim())) && <Loader2 size={12} className="animate-spin text-accent" aria-label={t('fetchingBible')} />}
@@ -579,7 +757,8 @@ export function LectionaryDeck() {
                 ref={editor}
                 value={master}
                 onChange={(e) => edit(() => setMaster(e.target.value))}
-                rows={14}
+                // Shorter for the psalm: its refrain field is above, and the pagination row below must clear the sticky action bar.
+                rows={isPsalm ? 7 : 14}
                 spellCheck={false}
                 placeholder={
                   fetching || (resolving && citation.trim())
@@ -590,8 +769,27 @@ export function LectionaryDeck() {
                         ? t('intentionsPlaceholder')
                         : t('readingPlaceholder')
                 }
-                className="min-h-[240px] flex-1 resize-y rounded-lg border border-fg/15 bg-panel-2 p-3 font-mono text-sm leading-relaxed text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40"
+                className={`${isPsalm ? 'min-h-[150px]' : 'min-h-[240px] flex-1'} resize-y rounded-lg border border-fg/15 bg-panel-2 p-3 font-mono text-sm leading-relaxed text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40`}
               />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void fetchFromCbcp()}
+                  disabled={busy || fetchingCbcp}
+                  title={t('syncCbcpTip')}
+                  className={`${button} !border-accent/50 !text-accent`}
+                >
+                  {fetchingCbcp ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Zap size={14} aria-hidden />} {fetchingCbcp ? t('syncingCbcp') : t('syncCbcp')}
+                </button>
+                {cbcpSource && (
+                  <span
+                    title={cbcpSource === 'fallback' ? t('badgeFallbackTip') : t('badgeTip')}
+                    className="rounded-full border border-fg/15 bg-panel-2 px-2.5 py-1 text-[10px] font-bold uppercase text-muted"
+                  >
+                    {cbcpSource === 'live' ? t('badgeLive') : cbcpSource === 'cached' ? t('badgeCached') : t('badgeFallback')}
+                  </span>
+                )}
+              </div>
               {fromScripture(slot) && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -615,6 +813,16 @@ export function LectionaryDeck() {
                       ))}
                     </select>
                   </label>
+                  {otherLanguage && (
+                    <span className="text-xs text-warn">
+                      {t('savedLanguage', { language: LANGUAGE_NAME[otherLanguage] })}
+                      {matchingBible && (
+                        <button type="button" onClick={() => setTranslationId(matchingBible)} className="ml-2 inline-flex items-center rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent transition hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
+                          {t('switchBible', { language: LANGUAGE_NAME[otherLanguage] })}
+                        </button>
+                      )}
+                    </span>
+                  )}
                   {bibleSource && <span className="text-xs text-accent">{t('fetchedNotice', { translation: nameOf(bibleSource) })}</span>}
                 </div>
               )}
@@ -625,8 +833,16 @@ export function LectionaryDeck() {
                 <button type="button" onClick={insertBreak} disabled={!master.trim()} className={button}>
                   <Scissors size={14} aria-hidden /> {t('breakAtCursor')}
                 </button>
-                {pages.length > 0 && (
-                  <span className="ml-auto text-xs text-muted tabular-nums">{pages.length === 1 ? t('slideOne') : t('slideMany', { n: pages.length })}</span>
+                <button type="button" onClick={stripNumbers} disabled={unnumbered === master} className={button}>
+                  <Eraser size={14} aria-hidden /> {t('stripVerseNumbers')}
+                </button>
+                {isPrayers && (
+                  <button type="button" onClick={insertResponseEnding} className={button}>
+                    <Plus size={14} aria-hidden /> {t('insertResponseEnding')}
+                  </button>
+                )}
+                {slides.length > 0 && (
+                  <span className="ml-auto text-xs text-muted tabular-nums">{slides.length === 1 ? t('slideOne') : t('slideMany', { n: slides.length })}</span>
                 )}
               </div>
 
@@ -653,25 +869,32 @@ export function LectionaryDeck() {
             <div className="flex min-w-0 flex-col gap-3 2xl:sticky 2xl:top-5 2xl:self-start">
               <div className="flex items-center justify-between gap-2">
                 <span className={LABEL}>{t('preview')}</span>
-                {pages.length > 0 && <span className="font-mono text-xs text-muted tabular-nums">{current + 1} / {pages.length}</span>}
+                {slides.length > 0 && <span className="font-mono text-xs text-muted tabular-nums">{current + 1} / {slides.length}</span>}
               </div>
               <div className="relative">
                 {withResponse ? (
-                  <PsalmPreview response={response} text={pages[current] ?? ''} style={checked} />
+                  <PsalmPreview
+                    response={response}
+                    text={slides[current]?.text ?? ''}
+                    style={checked}
+                    refrainSlide={slides[current]?.refrain}
+                    header={!slides.some((s) => s.refrain)}
+                    missing={t('previewNoRefrain')}
+                  />
                 ) : (
-                  <SlidePreview text={pages[current] ?? ''} bgSrc={null} style={checked} className="aspect-video w-full rounded-[10px] border border-fg/15" />
+                  <SlidePreview text={slides[current]?.text ?? ''} bgSrc={null} style={checked} className="aspect-video w-full rounded-[10px] border border-fg/15" />
                 )}
                 {pages.length === 0 && (
                   <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center text-sm text-white/70">{t('previewEmpty')}</div>
                 )}
               </div>
-              {pages.length > 1 && (
+              {slides.length > 1 && (
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label={t('previous')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
                     <ChevronLeft size={14} aria-hidden />
                   </button>
                   <div role="group" aria-label={t('slidesAria')} className="flex flex-1 flex-wrap justify-center gap-1.5">
-                    {pages.map((_, i) => (
+                    {slides.map((_, i) => (
                       <button
                         key={i}
                         type="button"
@@ -685,7 +908,7 @@ export function LectionaryDeck() {
                       </button>
                     ))}
                   </div>
-                  <button type="button" onClick={() => goTo(current + 1)} disabled={current >= pages.length - 1} aria-label={t('next')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
+                  <button type="button" onClick={() => goTo(current + 1)} disabled={current >= slides.length - 1} aria-label={t('next')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
                     <ChevronRight size={14} aria-hidden />
                   </button>
                 </div>
@@ -698,7 +921,7 @@ export function LectionaryDeck() {
             <button type="button" onClick={clearSlot} disabled={busy || !day?.readings.find((r) => r.readingType === slot)?.rawText} className={`${button} mr-auto !text-danger`}>
               <Trash2 size={14} aria-hidden /> {t('clearSlot')}
             </button>
-            <button type="button" onClick={save} disabled={busy || (!dirty && !bibleSource)} title={`${t('save')} (Ctrl+S)`} className={button}>
+            <button type="button" onClick={save} disabled={busy || (!dirty && !bibleSource)} title={`${t('save')} (Ctrl+S)`} className={`${button} ${bibleSource ? '!border-[#e5a93c] !bg-[#e5a93c] !text-black hover:brightness-110' : ''}`}>
               <Save size={14} aria-hidden /> {t('save')}
             </button>
             <button
@@ -737,32 +960,36 @@ export function LectionaryDeck() {
         dateLabel={dateLabel}
         day={day}
         unsavedSlot={dirty ? slot : null}
+        draftText={dirty ? master : null}
         drafts={drafts}
+        draftResponse={dirty && isPsalm ? response : null}
         draftSource={nameOf(translationId)}
-        onSaveDrafts={saveDrafts}
-        onEdit={(type) => {
-          changeSlot(type);
-          editor.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }}
+        onEdit={editFromCard}
       />
     </div>
   );
 }
 
-/** Psalm preview: the response is pinned in gold above the verses, as on the projector. */
-function PsalmPreview({ response, text, style = null }: { response: string; text: string; style?: TextStyle | null }) {
+/**
+ * Psalm preview: the whole refrain in gold above the verses, wrapping onto as many lines as it needs, or alone on its own slide. The verses
+ * take the room that is left.
+ */
+function PsalmPreview({ response, text, style = null, refrainSlide = false, header = true, missing }: { response: string; text: string; style?: TextStyle | null; refrainSlide?: boolean; header?: boolean; missing: string }) {
+  const line = refrainLine(refrainSlide ? text : response);
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-[10px] border border-fg/15 bg-black" style={{ containerType: 'inline-size', backgroundColor: style?.bgColor }}>
-      <div className="absolute inset-x-0 top-[6%] px-[6%] text-center">
-        <p className="font-extrabold text-accent" style={{ fontSize: '3.6cqw' }}>
-          ℟ {response || '…'}
+    <div className="relative flex aspect-video w-full flex-col overflow-hidden rounded-[10px] border border-fg/15 bg-black px-[6%] py-[3%]" style={{ containerType: 'inline-size', backgroundColor: style?.bgColor }}>
+      {(header || refrainSlide) && (
+        <p className={`text-center leading-[1.2] font-extrabold break-words text-accent normal-case ${refrainSlide ? 'my-auto' : 'shrink-0'} ${line ? '' : 'opacity-50'}`} style={{ fontSize: '3.6cqw' }}>
+          {line || missing}
         </p>
-      </div>
-      <div className="absolute inset-x-[7%] top-[34%] bottom-[4%] flex items-center justify-center">
-        <p className="whitespace-pre-line text-center leading-[1.22] font-medium text-white" style={{ fontSize: '4.1cqw', color: style?.textColor, fontFamily: fontCss(style), textAlign: style?.textAlign }}>
-          {text}
-        </p>
-      </div>
+      )}
+      {!refrainSlide && (
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <p className="text-center leading-[1.22] font-medium whitespace-pre-line text-white" style={{ fontSize: '4.1cqw', color: style?.textColor, fontFamily: fontCss(style), textAlign: style?.textAlign }}>
+            {text}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

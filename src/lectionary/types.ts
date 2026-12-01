@@ -60,6 +60,8 @@ export interface LectionaryBackupResult {
 export interface LectionaryApi {
   getDay(date: string): Promise<LectionaryDay>;
   saveReading(input: SaveReadingInput): Promise<boolean>;
+  /** Fills the day's psalm reference and response where empty. Resolves true when something changed. */
+  ensurePsalm(input: { date: string; citation: string; seasonInfo: string }): Promise<boolean>;
   clearReading(date: string, readingType: ReadingType): Promise<boolean>;
   setSeasonInfo(date: string, seasonInfo: string): Promise<number>;
   /** Library totals, and the slots saved on each date from `from` to `to` (at most 400 days). Read only. */
@@ -68,4 +70,13 @@ export interface LectionaryApi {
   exportJSON(): Promise<LectionaryBackupResult | null>;
   /** Asks for a backup file and restores it. A file with any bad reading changes nothing. Null when cancelled. */
   importJSON(): Promise<LectionaryBackupResult | null>;
+  /**
+   * Fills a date from the CBCP's Daily Readings page and saves it. Slots with text are kept unless `overwrite`. Offline, the copy kept from
+   * an earlier fetch is used.
+   */
+  /** Sync CBCP: fetches `from` and the days after it into the Lectionary and the offline cache. */
+  syncCbcp(from: string, days?: number): Promise<{ ok: boolean; date: string; message?: string; fromCache?: boolean; saved?: ReadingType[]; kept?: ReadingType[] }[]>;
+  /** Automatic CBCP sync: cached days apply with no network, the rest are fetched; never rejects. */
+  ensureCbcp(from: string, days?: number): Promise<{ ok: boolean; date: string; message?: string; offline?: boolean; fromCache?: boolean; saved?: ReadingType[]; kept?: ReadingType[] }[]>;
+  fetchCbcpDay(date: string, options?: { overwrite?: boolean }): Promise<{ date: string; seasonInfo: string; fromCache: boolean; saved: ReadingType[]; kept: ReadingType[] }>;
 }

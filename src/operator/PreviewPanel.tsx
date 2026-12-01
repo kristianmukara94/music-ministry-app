@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { Eye, Lock, Minus, Unlock, X } from 'lucide-react';
-import { useLive } from '../live/store';
+import { AlertTriangle, ChevronLeft, ChevronRight, Eye, Lock, Minus, Send, SlidersHorizontal, Unlock, X } from 'lucide-react';
+import { dispatch, useLive } from '../live/store';
+import { liveLyrics } from '../live/liveSongEdits';
+import { turnOnProjectorAndGo } from '../live/startup';
 import { setUi, useUi } from '../state/ui';
 import { ProjectorView } from '../output/ProjectorView';
-import { frameKey, previewBadge } from '../../shared/stage-plan-row.js';
+import { frameKey, lyricsStanzaFrame, mirrorSource } from '../../shared/stage-plan-row.js';
+import { canSendLive, missingPsalmResponse, previewLabel, previewPosition, stagedSteps, steppedFrame } from '../../shared/preview-bar.js';
+import { choosePreviewMode, effectivePreviewMode, hasStagedItem, previewModeBadge, slideCounter, type PreviewMode } from '../../shared/preview-mode.js';
+import { usePreviewOwner } from '../live/previewChannel';
+import { stepLive } from '../praise-worship/live';
+import { isAnyOutputLive, type Frame } from '../../shared/live.js';
+import { slotById } from '../../shared/mass-slots.js';
 import { lyricsPositionLabel } from '../../shared/lyrics-live.js';
 
 const ICON = 'grid size-7 place-items-center rounded-lg p-1 text-muted transition hover:bg-fg/10 hover:text-fg';
@@ -14,9 +22,74 @@ const PINNED_ICON = 'grid size-7 place-items-center rounded-lg border border-acc
 /** Where the panel was last left, and how big it was, so it reopens exactly the same. */
 const POSITION_KEY = 'apcc_preview_position';
 const SIZE_KEY = 'apcc_preview_size';
-const DEFAULT_SIZE = { width: 480, height: 270 };
+const DEFAULT_SIZE = { width: 480, height: 310 };
 /** The gap kept between the panel and the edge of the screen, so it is never cut off. */
 const EDGE = 16;
+
+const STEP = 'inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[11px] font-bold text-fg transition hover:bg-fg/10 disabled:cursor-default disabled:opacity-40';
+
+/** The frame one step on or back. A song's stanzas are read from the library. */
+async function steppedTarget(frame: Frame, delta: 1 | -1): Promise<Frame | null> {
+  const hymnId = frame.kind === 'lyrics' ? frame.song?.hymnId : frame.kind === 'pw' ? frame.massSong?.hymnId : undefined;
+  if (hymnId == null) return steppedFrame(frame, delta);
+  const hymn = await liveLyrics.getHymn(hymnId);
+  const at = frame.kind === 'lyrics' ? (frame.song?.position ?? 0) + delta : 0;
+  return hymn ? lyricsStanzaFrame(hymn, at) : null;
+}
+
+/**
+ * Prev / Next. A module that owns the slide moves its own state (its step counter, its slide index), which restages and, when it has the screen,
+ * updates the projector. Otherwise the staged view moves the staged slide only, and the Live view moves the one on air.
+ */
+async function stepPreview(frame: Frame, delta: 1 | -1, mode: 'staged' | 'live') {
+  const owner = usePreviewOwner.getState().owner?.impl();
+  if (owner?.step && owner.owns?.(frame)) return owner.step(delta);
+  if (mode === 'live') {
+    if (useLive.getState().state.pw?.onAir) return void stepLive(delta);
+    const next = await steppedTarget(frame, delta);
+    if (!next) return;
+    dispatch({ type: 'projector/stage', frame: next });
+    dispatch({ type: 'projector/take' });
+    return;
+  }
+  const next = await steppedTarget(frame, delta);
+  if (next) dispatch({ type: 'projector/stage', frame: next });
+}
+
+/** Takes the staged slide on air. With no output live it asks to turn the projector on first, as playing a queue row does. */
+function sendLive(label: string, shown: Frame) {
+  // A module that owns the slide sends it its own way (its own live state follows), and the panel then shows the live view.
+  const owner = usePreviewOwner.getState().owner?.impl();
+  if (owner?.sendLive && owner.owns?.(shown)) {
+    owner.sendLive();
+    setUi({ stagePeek: false });
+    return;
+  }
+  const state = useLive.getState().state;
+  const frame = state.projector.staged;
+  // A row staged from the Mass Queue is taken as the queue's, so the queue keeps its CURRENT row.
+  const source = state.queueCursor >= 0 ? 'MASS_QUEUE' : 'DIRECT_DECK';
+  const take = () => dispatch({ type: 'projector/take', source });
+  if (isAnyOutputLive(state) || useUi.getState().projectorPromptChoice === 'skip') return take();
+  // The startup screen of a projector just turned on replaces the staged slide, so it is staged again before the take.
+  const stageAndTake = () => {
+    dispatch({ type: 'projector/stage', frame });
+    take();
+  };
+  setUi({
+    projectorPrompt: {
+      label,
+      turnOnAndGo: () => {
+        setUi({ projectorPrompt: null });
+        turnOnProjectorAndGo(stageAndTake);
+      },
+      skip: () => {
+        setUi({ projectorPrompt: null, projectorPromptChoice: 'skip' });
+        stageAndTake();
+      },
+    },
+  });
+}
 
 function readJson(key: string): Record<string, unknown> | null {
   try {
@@ -138,8 +211,8 @@ function Grip({ corner, onDown, onMove, onUp }: {
 /**
  * The floating live preview: what the congregation screen shows, with no frame inside the panel. The picture is
  * always live. Blackout is the one exception: the audience screens go black, this window keeps drawing the slide, and a BLACKOUT badge in the
- * header says so. The header is an overlay across the top: the lock pins it open, and unpinned it shows while the
- * pointer is over the panel. The panel can be dragged by its header and resized from any corner.
+ * header says so. The header names the state, the slot and the slide; the footer steps a staged slide and sends it live. The
+ * panel can be dragged by its header and resized from any corner.
  */
 export function PreviewPanel() {
   const projectorOn = useLive((s) => s.state.outputs.projector);
@@ -148,14 +221,43 @@ export function PreviewPanel() {
   // The live frame's content, as text: the state arrives as new objects on every update, so only a real change of picture may end a staged peek.
   const liveKey = useLive((s) => frameKey(s.state.projector.live));
   const stagePeek = useUi((s) => s.stagePeek);
-  const badge = previewBadge({ projectorOn, paused, stagePeek });
+  const requested = useUi((s) => s.previewMode);
+  const projector = useLive((s) => s.state.projector);
+  // STAGED shows what a module staged; LIVE mirrors the projector. With nothing separate staged the panel falls back to LIVE, so it is never blank.
+  const mode = effectivePreviewMode({ requested, stagePeek, paused, projector });
+  const staging = mode === 'staged';
+  const badge = previewModeBadge(mode, { projectorOn, paused });
   const songPosition = useLive((s) => lyricsPositionLabel(s.state.projector));
+  // The frame the picture below is drawing: the staged one while it is being previewed, else the one on air.
+  const shown = mirrorSource(projector, { mirror: true, peek: stagePeek, ignoreBlackout: staging, forceLive: !staging });
+  const rowName = useLive((s) => {
+    const row = s.state.queue[s.state.queueCursor];
+    return row ? slotById(row.slot)?.name ?? row.label : '';
+  });
+  const slotLabel = previewLabel(shown, rowName);
+  const position = previewPosition(shown);
+  const counter = (!staging && songPosition) || slideCounter(position);
+  const owner = usePreviewOwner((s) => s.owner);
+  const ownerImpl = owner?.impl();
+  const owned = Boolean(ownerImpl?.owns?.(shown));
+  const styleControls = owned ? ownerImpl?.style?.() : null;
+  const [styleOpen, setStyleOpen] = useState(false);
+  // Prev and Next step the staged slide in the STAGED view, and the one on air in the LIVE view. A module that owns the slide steps itself.
+  const lineupOnAir = useLive((s) => Boolean(s.state.pw?.onAir));
+  const steps =
+    owned && ownerImpl?.step
+      ? { back: position ? position.index > 0 : true, next: position ? position.index < position.total - 1 : true }
+      : lineupOnAir && !staging
+        ? { back: true, next: true }
+        : stagedSteps(shown);
+  const sendable = staging && canSendLive(projector);
   // A row staged from the planner shows here until something else goes live, so it never lingers as a stale preview.
   const firstKey = useRef(liveKey);
   useEffect(() => {
     if (liveKey !== firstKey.current) setUi({ stagePeek: false });
     firstKey.current = liveKey;
   }, [liveKey]);
+  const pickMode = (next: PreviewMode) => setUi(choosePreviewMode(next, useLive.getState().state.projector));
   // The lock pins the header open. It does not freeze the picture, which keeps following the output.
   const [headerPinned, setHeaderPinned] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -229,7 +331,7 @@ export function PreviewPanel() {
     <section
       aria-label="Live preview"
       style={frame}
-      className="group fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line/80 bg-surface shadow-2xl shadow-black/40"
+      className="group fixed z-50 flex flex-col overflow-hidden rounded-xl border border-[rgba(255,255,255,0.12)] bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.78)]"
     >
       {/* The header is a band of its own, above the picture, so the picture (and its text) never sits under it. */}
       <header
@@ -241,59 +343,74 @@ export function PreviewPanel() {
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <Eye size={16} className="shrink-0 text-accent" aria-hidden />
-          {/* In a narrow panel the title gives its room to the BLACKOUT badge. Screen readers still hear it. */}
-          <div className={`flex min-w-0 flex-col ${!blackout ? '' : songPosition ? '@max-[520px]:sr-only' : '@max-[400px]:sr-only'}`}>
+          {/* In a narrow panel the title gives its room to the badges and the slot. Screen readers still hear it. */}
+          <div className="flex min-w-0 flex-col @max-[640px]:sr-only">
             <h2 className="text-[11px] font-semibold tracking-wider text-fg/70 uppercase">Preview</h2>
-            <span className="text-[11px] text-muted">Live preview</span>
+            <span className="text-[11px] text-muted">{staging ? 'Staged' : 'Live'}</span>
           </div>
-          {/* While the projector is paused, the audience keeps the frame on air. Edits show here only, until the projector resumes. */}
-          {stagePeek && !paused && (
-            <span role="status" className={`${blackout ? 'min-w-0 truncate' : 'shrink-0'} rounded-md border border-info/50 bg-info/15 px-2 py-1 text-[10px] font-extrabold tracking-wider text-info uppercase`}>
-              Staged · not live
-            </span>
-          )}
-          {paused && (
-            <span role="status" className={`${blackout ? 'min-w-0 truncate' : 'shrink-0'} rounded-md border border-accent bg-accent/15 px-2 py-1 text-[10px] font-extrabold tracking-wider text-accent uppercase`}>
-              Projector paused · editing staged
-            </span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* The song and stanza on air, from the same live frame Song Lyrics reads, so the preview and the cue panel always agree. */}
-          {songPosition && (
-            <span className={`rounded-full border border-line bg-panel-2/80 px-2 py-0.5 font-mono text-[11px] font-bold text-fg/80 tabular-nums ${blackout ? '@max-[400px]:hidden' : ''}`} title="Song and stanza on the projector">
-              {songPosition}
-            </span>
-          )}
-          {/* The status: a breathing gold badge while the output is live, a steady one while it is paused, a muted one while it is off. */}
+          {/* The status: a breathing gold badge while the output is live, a steady one while staged or paused, a muted one while it is off.
+              While the projector is paused, the audience keeps the frame on air; edits show here only, until it resumes. */}
           <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+            role="status"
+            title={badge.label}
+            className={`inline-flex min-w-0 items-center truncate rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider uppercase ${
               badge.id === 'live'
                 ? 'live-breathe border-accent/50 bg-accent/20 text-accent shadow-lg shadow-black/50'
                 : badge.id === 'off'
                   ? 'border-line bg-panel-2/80 text-faint'
-                  : 'border-info/50 bg-info/15 text-info'
+                  : badge.id === 'paused'
+                    ? 'border-accent bg-accent/15 text-accent'
+                    : 'border-info/50 bg-info/15 text-info'
             }`}
           >
             {badge.id === 'live' && (
-              <span className="relative mr-1.5 inline-flex size-2 items-center justify-center" aria-hidden>
+              <span className="relative mr-1.5 inline-flex size-2 shrink-0 items-center justify-center" aria-hidden>
                 <span className="absolute size-2 animate-ping rounded-full bg-accent" />
                 <span className="relative size-2 rounded-full bg-accent" />
               </span>
             )}
             {badge.label}
           </span>
-          {blackout && (
+          {/* STAGED shows what a module staged; LIVE mirrors the projector. Staged is unavailable while nothing is staged. */}
+          <div role="group" aria-label="Preview view" className="inline-flex shrink-0 overflow-hidden rounded-md border border-line text-[10px] font-extrabold tracking-wider uppercase">
+            <button
+              type="button"
+              aria-pressed={staging}
+              disabled={!hasStagedItem(projector)}
+              onClick={() => pickMode('staged')}
+              title={hasStagedItem(projector) ? 'Show the staged slides' : 'Nothing is staged'}
+              className={`px-2 py-1 transition disabled:cursor-default disabled:opacity-40 ${staging ? 'bg-info/20 text-info' : 'text-muted hover:bg-fg/10'}`}
+            >
+              Staged
+            </button>
+            <button
+              type="button"
+              aria-pressed={!staging}
+              onClick={() => pickMode('live')}
+              title="Mirror the live projector"
+              className={`border-l border-line px-2 py-1 transition ${!staging ? 'bg-accent/20 text-accent' : 'text-muted hover:bg-fg/10'}`}
+            >
+              Live
+            </button>
+          </div>
+          {blackout && !staging && (
             <span
               role="status"
-              title="The audience screens are black. This preview still shows the slide."
-              className="inline-flex items-center rounded-full border border-white/70 bg-crimson px-2.5 py-0.5 text-xs font-extrabold tracking-wider text-white uppercase"
+              title="The audience screens are black."
+              className="inline-flex shrink-0 items-center rounded-full border border-white/70 bg-crimson px-2.5 py-0.5 text-xs font-extrabold tracking-wider text-white uppercase"
             >
               Blackout
             </span>
           )}
+        </div>
 
+        <div className="flex min-w-0 items-center gap-2">
+          {/* The slot or item the picture belongs to, and where it is in its slides. */}
+          {slotLabel && (
+            <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold text-fg/80" title={slotLabel}>
+              <span className="truncate">{slotLabel}</span>
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setHeaderPinned((pinned) => !pinned)}
@@ -318,9 +435,56 @@ export function PreviewPanel() {
       {!collapsed && (
         <div className="relative flex min-h-0 flex-1 items-center justify-center [container-type:size]">
           <div className="relative overflow-hidden" style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))', height: 'min(100cqh, calc(100cqw * 9 / 16))' }}>
-            <ProjectorView mirror embedded ignoreBlackout />
+            <ProjectorView mirror embedded forceLive={!staging} ignoreBlackout={staging} />
+            {/* Hairlines over the stage's top and bottom, so a dark slide stands apart from the window. Laid over it, so the picture keeps its size. */}
+            <span aria-hidden className="pointer-events-none absolute inset-0 z-30 border-y border-[rgba(255,255,255,0.12)]" />
           </div>
         </div>
+      )}
+
+      {!collapsed && (
+        <footer className="flex h-10 shrink-0 items-center justify-between gap-2 border-t border-line bg-panel px-6">
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => void stepPreview(shown, -1, mode)} disabled={!steps.back} title={staging ? 'Previous staged slide' : 'Previous live slide'} className={STEP}>
+              <ChevronLeft size={13} aria-hidden />
+              Prev
+            </button>
+            <button type="button" onClick={() => void stepPreview(shown, 1, mode)} disabled={!steps.next} title={staging ? 'Next staged slide' : 'Next live slide'} className={STEP}>
+              Next
+              <ChevronRight size={13} aria-hidden />
+            </button>
+          </div>
+          <span role="status" className="min-w-0 truncate font-mono text-[11px] text-muted tabular-nums">{counter}</span>
+          <div className="flex items-center gap-1.5">
+            {styleControls && (
+              <button type="button" onClick={() => setStyleOpen((open) => !open)} aria-expanded={styleOpen} title="Slide style" className={STEP}>
+                <SlidersHorizontal size={13} aria-hidden />
+                Style
+              </button>
+            )}
+          <button
+            type="button"
+            onClick={() => sendLive(slotLabel, shown)}
+            disabled={!sendable}
+            title={paused ? 'The projector is paused' : staging ? 'Put the staged slide on air' : 'Already live'}
+            className={`${STEP} border-accent/50 bg-accent/20`}
+          >
+            <Send size={13} aria-hidden />
+            Send Live
+          </button>
+          </div>
+        </footer>
+      )}
+      {!collapsed && styleOpen && styleControls && (
+        <div className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto border-t border-line bg-panel p-3">{styleControls}</div>
+      )}
+
+      {/* For the operator only: this panel is not part of any audience output. */}
+      {!collapsed && missingPsalmResponse(shown) && (
+        <p role="status" className="flex shrink-0 items-center justify-center gap-1.5 border-t border-warn/40 bg-warn/10 px-6 py-1 text-[11px] font-bold text-warn">
+          <AlertTriangle size={12} aria-hidden className="shrink-0" />
+          <span className="truncate">No R. response saved — add in Planner card</span>
+        </p>
       )}
 
       {/* One grip per corner: each resizes from that corner, with the edges opposite it held in place. */}

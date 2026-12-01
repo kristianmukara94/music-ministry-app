@@ -15,7 +15,7 @@ import { HUB_CATEGORIES, HUB_TYPES, MAX_HUB_ITEMS, MAX_HUB_TEXT, MAX_HUB_TITLE, 
 import { PRAYER_CATALOG, filterPrayers, kindBadgeHtml, prayerEntry } from './prayer-scripture.js';
 import { dayReadingsFor, withReading } from './day-readings.js';
 import { MASS_TEMPLATES, itemCount, readiness, readingRangeOf } from './mass-workspace.js';
-import { normalizeReadingDisplay, rangeReference } from './reading-display.js';
+import { expandReference, normalizeReadingDisplay, rangeReference } from './reading-display.js';
 import { massProgress, liturgicalDay } from './planner-calendar.js';
 import {
   CUSTOM_KINDS,
@@ -601,7 +601,7 @@ export function mountMobile(host) {
         const { day, readings } = dayReadingsFor(plan.date);
         return readings
           .map((r) => ({ r, title: host.readingLabel(r.type) }))
-          .filter(({ r, title }) => !q || `${title} ${r.citation}`.toLowerCase().includes(q))
+          .filter(({ r, title }) => !q || `${title} ${r.citation}`.toLowerCase().includes(q) || r.citation.toLowerCase().includes(expandReference(q).toLowerCase()))
           .map(({ r, title }) => ({
             id: r.type,
             kind: 'reading',

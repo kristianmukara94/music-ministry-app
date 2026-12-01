@@ -37,3 +37,14 @@ export function dividedText(body: string, split: PrayerSplit | null | undefined)
 export function noteSourceId(id: number, slides?: readonly number[] | null): string;
 export function noteSource(sourceId: string | number | null | undefined): { id: number; slides: number[] | null } | null;
 export function pickSlides<T>(pages: readonly T[], slides: readonly number[] | null | undefined): T[];
+export const NOTE_LANGUAGES: readonly ['EN', 'TL', 'CEB'];
+export type NoteLanguage = 'EN' | 'TL' | 'CEB';
+export function noteLanguage(title: string): NoteLanguage | null;
+export function stripLanguage(title: string): string;
+export function withLanguage(title: string, language: string | null | undefined): string;
+export function matchesLanguage(title: string, filter: string): boolean;
+export function duplicateInput(
+  note: { title: string; category: string; body: string; display: 'operator' | 'full' | 'lower'; style: TextStyle | null; split: PrayerSplit | null },
+  suffix?: string,
+): { title: string; category: string; body: string; display: 'operator' | 'full' | 'lower'; style: TextStyle | null; split: PrayerSplit | null; slot: null };
+export function planItemOfNote<B extends string>(note: { id: number; title: string }, block: B): { block: B; module: 'notes'; sourceId: string; label: string };

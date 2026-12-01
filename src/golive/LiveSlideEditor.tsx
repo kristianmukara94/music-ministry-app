@@ -407,7 +407,7 @@ export function LiveSlideEditor({
   return (
     <aside
       aria-label={t('editorHeading')}
-      className="fixed top-[var(--topbar-h,48px)] right-0 z-[35] flex h-[calc(100vh-var(--topbar-h,48px))] w-[min(580px,100vw)] flex-col border-l border-line bg-canvas shadow-2xl shadow-black/60"
+      className="fixed top-[var(--topbar-h,46px)] right-0 z-[35] flex h-[calc(100vh-var(--topbar-h,46px))] w-[min(580px,100vw)] flex-col border-l border-line bg-canvas shadow-2xl shadow-black/60"
     >
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex min-w-0 flex-col gap-1">

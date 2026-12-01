@@ -874,6 +874,7 @@ test('printSheet fills the print section, marks the page and puts both back when
 
 // ---- PLAN APPEARANCE on the web ----
 
+const { expandReference } = await load('shared', 'reading-display.js');
 const lookUi = await load('web', 'js', 'plan-appearance-ui.js');
 
 test('the web\'s Plan Appearance schema is the laptop\'s: byte-for-byte copies of shared/', () => {
@@ -1024,7 +1025,7 @@ test('the web finds the same readings as the laptop for every day of a year, wit
     const iso = d.toISOString().slice(0, 10);
     const laptop = laptopDay.ordoDayOf(ORDO_JSON, iso).citations;
     const web = dayReadings.dayReadingsFor(iso).readings;
-    assert.deepEqual(web.map((r) => [r.type, r.citation]), READING_TYPES_OF_PLAN.filter((t) => laptop[t]).map((t) => [t, laptop[t]]), iso);
+    assert.deepEqual(web.map((r) => [r.type, r.citation]), READING_TYPES_OF_PLAN.filter((t) => laptop[t]).map((t) => [t, expandReference(laptop[t])]), iso);
     if (d.getUTCDay() === 0) sundays += 1; else weekdays += 1;
   }
   assert.ok(sundays > 50 && weekdays > 300);
@@ -1120,7 +1121,7 @@ test('the Lectionary tab: Populate, Search, the DATE picker, and READING cards w
   assert.match(html, /<input type="search" data-lect-search[^>]*placeholder="Search"/);
   assert.match(html, /<span>Date<\/span>\s*<input type="date" data-lect-date[^>]*value="2026-11-08"/);
   assert.equal(html.match(/<span class="lp-reading-badge">Reading<\/span>/g).length, 4);
-  assert.match(html, /<strong>First Reading<\/strong><span>32nd Sunday in Ordinary Time · Wis 6:12-16<\/span>/);
+  assert.match(html, /<strong>First Reading<\/strong><span>32nd Sunday in Ordinary Time · Wisdom 6:12–16<\/span>/);
   assert.match(html, /data-lib-reading="Gospel" aria-pressed="true"[^>]*>✓</);
   assert.match(html, /data-lib-reading="First Reading" aria-pressed="false"[^>]*>\+</);
   assert.doesNotMatch(html, /data-lect-today/, 'on the plan\'s own date');

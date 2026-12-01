@@ -1,5 +1,5 @@
 // The day's readings as the Lectionary shows them and as they go to the Holy Mass: all six parts for a date, each with its full text and the
-// slides it plays as, and the three ways a reading leaves the Lectionary (Go Live now, the Service Queue, a Mass plan).
+// slides it plays as, and the two ways a reading leaves the Lectionary (Go Live now, a Mass plan).
 //
 // The texts come from the operator's own Lectionary library and nowhere else: they are copyrighted and vary by region, so the app never
 // ships or downloads them (see electron/lectionary.js). A part with nothing saved is resolved as empty, for the operator to paste in, or
@@ -8,12 +8,13 @@ import { bridge } from '../live/bridge';
 import { dispatch, useLive } from '../live/store';
 import { setUi } from '../state/ui';
 import { readingSlides } from '../lectionary/pages';
-import { GOSPEL_ACCLAMATION, READING_TYPES, type LectionaryDay, type ReadingRow, type ReadingType } from '../lectionary/types';
-import { GOSPEL, hasResponse, intoReadingSlots, readingItem, readingSlotOf, withAllReadings } from '../../shared/daily-readings.js';
-import { indexOfSlot, placeInSlot } from '../../shared/mass-slots.js';
+import { READING_TYPES, type LectionaryDay, type ReadingRow, type ReadingType } from '../lectionary/types';
+import { GOSPEL, hasResponse, PSALM, withAllReadings } from '../../shared/daily-readings.js';
+import { indexOfSlot } from '../../shared/mass-slots.js';
 import { stageReading } from '../planner/routing';
-import { loadPlanToQueue, queuePlanOrQuick, syncQueueIfLoaded } from '../planner/plan-api';
+import { syncQueueIfLoaded } from '../planner/plan-api';
 import { fromScripture, resolveCitationToText, type ResolvedScripture } from './citationResolver';
+import { comparableDraft } from '../../shared/bible-draft.js';
 import { ordoDayOf, type Ordo, type OrdoDay } from '../../shared/liturgical-day.js';
 import ordo from '../data/lectionary_ordo.json';
 
@@ -26,8 +27,6 @@ export interface ResolvedReading extends ReadingRow {
   /** The slides it plays as, the same ones Mass Live steps through with its numbered chips. */
   slides: string[];
   ending: ReadingEnding;
-  /** Whether a Holy Mass plan can hold it. The Gospel Acclamation is for Praise & Worship, so it cannot. */
-  forMass: boolean;
 }
 
 export interface ResolvedDay {
@@ -54,7 +53,6 @@ export function resolveReadings(day: LectionaryDay): ResolvedDay {
       saved: Boolean(rawText.trim()),
       slides: rawText.trim() ? readingSlides(readingType, rawText) : [],
       ending: endingOf(readingType),
-      forMass: readingType !== GOSPEL_ACCLAMATION,
     };
   });
   return { date: day.date, seasonInfo: day.seasonInfo, readings };
@@ -79,13 +77,11 @@ export function citationFor(day: LectionaryDay, readingType: ReadingType): strin
  */
 export async function resolveDrafts(day: LectionaryDay, translationId: string): Promise<Partial<Record<ReadingType, ResolvedScripture>>> {
   const wanted = READING_TYPES.filter((type) => fromScripture(type) && !day.readings.find((r) => r.readingType === type)?.rawText.trim() && citationFor(day, type));
-  const results = await Promise.all(wanted.map(async (type) => [type, await resolveCitationToText(citationFor(day, type), type, translationId).catch(() => null)] as const));
+  const results = await Promise.all(wanted.map(async (type) => [type, await resolveCitationToText(citationFor(day, type), type, translationId, day.date).catch(() => null)] as const));
   const drafts: Partial<Record<ReadingType, ResolvedScripture>> = {};
   for (const [type, out] of results) if (out?.status === 'ok') drafts[type] = out.scripture;
   return drafts;
 }
-
-const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 
 /**
  * Whether a saved part's text is exactly what the offline Bible gives for its citation in one of `translationIds`: a draft the operator
@@ -94,7 +90,7 @@ const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.r
 async function isBibleDraft(row: ReadingRow, citation: string, translationIds: string[]): Promise<boolean> {
   for (const id of translationIds) {
     const out = await resolveCitationToText(citation, row.readingType, id).catch(() => null);
-    if (out?.status === 'ok' && sameText(out.scripture.text, row.rawText)) return true;
+    if (out?.status === 'ok' && comparableDraft(out.scripture.text) === comparableDraft(row.rawText)) return true;
   }
   return false;
 }
@@ -104,20 +100,23 @@ export interface BibleFillResult {
   saved: ReadingType[];
   /** The parts with text the operator saved themselves, left as they are. */
   own: ReadingType[];
-  /** The parts with no citation, or one the Bible cannot answer, left empty. */
+  /** The parts with no citation, or one the Bible cannot answer, left with no text. */
   unresolved: ReadingType[];
+  /** The psalm was given its reference or response (see ensurePsalm), with or without text. */
+  psalmFilled: boolean;
 }
 
 /**
  * Drafts the day's scripture parts from the offline Bible in `translationId` (the built-in Ordo's citations, or the ones saved for the date)
  * and saves them to the Lectionary, so a Holy Mass plan can point at them: every part with no text saved, and with `redraft` every part whose
  * text is a Bible draft from one of `redraftFrom` (another language's translation). Text the operator pasted or edited is never replaced.
- * The Prayer of the Faithful is the parish's own and is never drafted.
+ * The Prayer of the Faithful is the parish's own and is never drafted. The psalm also gets its reference and response where it has none,
+ * even when the Bible cannot answer its citation.
  */
 export async function fillDayFromBible(date: string, translationId: string, { redraftFrom = [] as string[] } = {}): Promise<BibleFillResult> {
   const day = await bridge.lectionary.getDay(date);
   const seasonInfo = day.seasonInfo || ordoDay(date).name;
-  const result: BibleFillResult = { saved: [], own: [], unresolved: [] };
+  const result: BibleFillResult = { saved: [], own: [], unresolved: [], psalmFilled: false };
   for (const type of READING_TYPES.filter(fromScripture)) {
     const row = day.readings.find((r) => r.readingType === type);
     const citation = citationFor(day, type);
@@ -125,7 +124,7 @@ export async function fillDayFromBible(date: string, translationId: string, { re
       result.own.push(type);
       continue;
     }
-    const out = citation ? await resolveCitationToText(citation, type, translationId).catch(() => null) : null;
+    const out = citation ? await resolveCitationToText(citation, type, translationId, date).catch(() => null) : null;
     if (out?.status !== 'ok') {
       result.unresolved.push(type);
       continue;
@@ -141,6 +140,7 @@ export async function fillDayFromBible(date: string, translationId: string, { re
     });
     result.saved.push(type);
   }
+  result.psalmFilled = await bridge.lectionary.ensurePsalm({ date, seasonInfo, citation: citationFor(day, PSALM) });
   return result;
 }
 
@@ -154,36 +154,6 @@ export async function goLiveReading(date: string, readingType: ReadingType): Pro
   if (!(await stageReading(date, readingType))) return false;
   dispatch({ type: 'projector/take' });
   return true;
-}
-
-export type QueueAddResult =
-  | { status: 'added'; planId: number }
-  | { status: 'already'; planId: number }
-  /** The reading's slot holds the operator's own choice, `label`. Ask before calling again with `replace`. */
-  | { status: 'occupied'; planId: number; label: string };
-
-/**
- * + Add to Service Queue: puts one saved reading in the plan loaded in the Service Queue (or a new "Quick passages" plan), in its slot in
- * the Mass. A slot holding something
- * else (a sung psalm) is only replaced with `replace`. The queue is reloaded with CURRENT kept on its row, so nothing on air moves.
- */
-export async function addReadingToQueue(date: string, readingType: ReadingType, { replace = false } = {}): Promise<QueueAddResult> {
-  if (readingType === GOSPEL_ACCLAMATION) throw new Error('The Gospel Acclamation is for Praise & Worship. It cannot be added to a Holy Mass plan.');
-  const planId = await queuePlanOrQuick();
-  const plan = await bridge.plans.get(planId);
-  const wanted = readingItem(date, readingType);
-  if (plan.items.some((it) => it.module === wanted.module && it.sourceId === wanted.sourceId && !it.stale)) return { status: 'already', planId };
-
-  // Every reading has its slot. One holding the operator's own choice (a sung psalm, a note) is replaced only when asked.
-  const slot = readingSlotOf(readingType);
-  if (!slot) throw new Error(`${readingType} has no place in a Holy Mass plan.`);
-  const current = intoReadingSlots(plan.items).items;
-  const existing = current[indexOfSlot(current, slot)];
-  if (existing && !existing.stale && existing.module !== 'lectionary' && !replace) return { status: 'occupied', planId, label: existing.label };
-  const items = placeInSlot(current, slot, wanted);
-  await bridge.plans.save(planId, items);
-  await loadPlanToQueue(planId);
-  return { status: 'added', planId };
 }
 
 export type ApplyAllResult =

@@ -360,6 +360,63 @@
   filter: none !important;
   -webkit-text-stroke: 0 transparent !important;
 }
+/* The Holy Mass Planner's saved psalm response: a quiet bordered row with a gold "R.". Light themes need darker values to be seen. */
+.psalm-response-callout {
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.03);
+}
+.psalm-response-mark {
+  color: #e5a93c;
+}
+:is([data-theme="light"], [data-theme="ice-blue"], [data-theme="mint"], [data-theme="sage"], [data-theme="linen"], [data-theme="shell"]) {
+  .psalm-response-callout {
+    border-color: var(--color-line);
+    background: rgb(0 0 0 / 0.03);
+  }
+  .psalm-response-mark {
+    color: var(--color-accent);
+  }
+}
+
+/*
+ * A Holy Mass reading's short card (ReadingCard in src/output/ProjectorView.tsx): the liturgical slot as a gold eyebrow, the Scripture
+ * reference, and the psalm's response under it, in one framed pill. The pill's font size is the fitted reference size, so its padding grows and
+ * shrinks with the reference; the eyebrow keeps its own size. Sizes are shares of the stage (cqw), so previews match the projector.
+ */
+.apcc-ref-card {
+  padding: 0.55em 1.15em;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.35);
+}
+.apcc-ref-eyebrow {
+  margin-bottom: 0.4em;
+  color: #e5a93c;
+  font-size: clamp(12px, 1.3cqw, 18px);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.apcc-ref-citation {
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.apcc-ref-range {
+  white-space: nowrap;
+}
+.apcc-ref-response {
+  max-width: 42ch;
+  margin: 18px auto 0;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: balance;
+}
 @keyframes apcc-enter-zoom {
   from { opacity: 0; transform: scale(0.9); }
   to { opacity: 1; transform: none; }
@@ -391,6 +448,9 @@
   --cal-on-gold: #121212;
   --cal-text: #f2f2f2;
   --cal-muted: #b8b8b8;
+  --cal-done: #34d399;
+  --cal-solemnity: rgb(229 169 60 / 0.06);
+  --cal-solemnity-hover: rgb(229 169 60 / 0.11);
 }
 :is([data-theme="light"], [data-theme="ice-blue"], [data-theme="mint"], [data-theme="sage"], [data-theme="linen"], [data-theme="shell"]) .planner-cal {
   --cal-surface: #ffffff;
@@ -404,6 +464,7 @@
   --cal-on-gold: #ffffff;
   --cal-text: #1a1a1a;
   --cal-muted: #4a4a4a;
+  --cal-done: #046c4e;
 }
 
 /* The Planner's switch between its calendar and its plan editor. */

@@ -1,0 +1,46 @@
+export const API_BIBLE_BASE: string;
+export const NOT_CACHED_MESSAGE: string;
+export const NO_BIBLES_MESSAGE: string;
+export const STALE_AFTER_MS: number;
+export const CATHOLIC_EDITIONS: { apiId: string; id: string; name: string; language: 'en' | 'tl' | 'ceb'; openAccess: boolean }[];
+export const RESERVED_IDS: string[];
+export const DEFAULT_CHAPTER_COUNTS: number[];
+export interface ParsedBible {
+  apiId: string;
+  dblId: string;
+  id: string;
+  abbreviation: string;
+  name: string;
+  language: 'en' | 'tl' | 'ceb';
+  /** The API's own language id (eng, tgl, ceb, fra, …). */
+  languageId: string;
+  languageName: string;
+  license: string;
+  copyright: string;
+  openAccess: boolean;
+  known: boolean;
+  catholic: boolean;
+}
+export function dedupeByDblId<T extends { id?: unknown; dblId?: unknown }>(rows: T[]): T[];
+export function isCatholicOrPhilippine(bible: { known?: boolean; catholic?: boolean; languageId?: string }): boolean;
+export function enabledByDefault(bible: { known?: boolean; openAccess?: boolean; copyright?: string; license?: string }): boolean;
+export function translationLabel(id: string, name?: string): string;
+export function sortByLabel<T>(items: T[], label?: (item: T) => string): T[];
+export function isPrunableLegacy(row: { known?: boolean; touched?: boolean; cachedChapters?: number; openAccess?: boolean; copyright?: string; license?: string }): boolean;
+export function appLanguage(language: { id?: string } | null | undefined): 'en' | 'tl' | 'ceb';
+export function parseBibles(body: unknown): ParsedBible[];
+export function describeDiscovery(bibles: unknown[], enabled?: number | null):{ kind: 'empty' | 'ok'; message: string };
+export function describeHttpError(status: number): string;
+export function usfmFor(bookNumber: number): string | null;
+export function chapterId(bookNumber: number, chapter: number): string | null;
+export function parseChapterId(id: string): { bookNumber: number; code: string; chapter: number } | null;
+export function biblesUrl(): string;
+export function chapterUrl(apiBibleId: string, chapterId: string): string;
+export function bookChaptersUrl(apiBibleId: string, code: string): string;
+export function parseChapterList(body: unknown): number[];
+export function cleanVerseText(text: string): string;
+export function parseChapterContent(body: unknown): { verse: number; text: string }[];
+export function chapterCopyright(body: unknown, fallback?: string): string;
+export function needsRefresh(input: { fetchedAt?: string | null; openAccess?: boolean }, now?: Date): boolean;
+export function apiBibleFooter(copyright: string | null | undefined, translationName?: string): string;
+export function defaultChapterCount(bookNumber: number): number;

@@ -10,7 +10,7 @@
 //   palm, holy-1, easter, ascension, pentecost, trinity, corpus, sacred-heart, christ-king, holy-family, epiphany, baptism, santo-nino ...
 //
 // Pure, so it runs in the renderer and under node:test. Run with: node --test shared/liturgical-day.test.js
-import { baptismOfTheLord, easterSunday, firstSundayOfAdvent } from './liturgical-season.js';
+import { baptismOfTheLord, easterSunday, firstSundayOfAdvent, seasonOf } from './liturgical-season.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const pad = (n) => String(n).padStart(2, '0');
@@ -137,12 +137,40 @@ function numberedName(code) {
   return `${WEEKDAY[Number(dow)]} of the ${ORDINAL(Number(week))} Week ${SEASON[season]}`;
 }
 
+/** A common Responsorial Psalm for each season, used when the Ordo has none for a day. References only. */
+export const COMMON_PSALMS = {
+  advent: 'Ps 25:4-5, 8-9, 10, 14',
+  christmas: 'Ps 98:1, 2-3ab, 3cd-4, 5-6',
+  'ordinary-time': 'Ps 103:1-2, 3-4, 8, 10, 12-13',
+  lent: 'Ps 51:3-4, 5-6ab, 12-13, 14, 17',
+  'holy-week': 'Ps 22:8-9, 17-18a, 19-20, 23-24',
+  easter: 'Ps 118:1-2, 16-17, 22-23',
+  pentecost: 'Ps 104:1, 24, 29-30, 31, 34',
+};
+
+/**
+ * Philippine observances of a date that do not change its readings: memorials take the weekday's texts, and Simbang Gabi is a novena kept
+ * over the days of Advent. The solemnities and feasts that do (the Santo Nino, the Immaculate Conception ...) are day codes of their own.
+ * A memorial is not kept on a Sunday, in Holy Week or in the Octave of Easter.
+ */
+export function observancesOf(date) {
+  const day = typeof date === 'string' ? dateOfIso(date) : date;
+  const md = monthDay(day);
+  const fromEaster = daysBetween(easterSunday(day.getFullYear()), day);
+  const memorialKept = day.getDay() !== 0 && !(fromEaster >= -7 && fromEaster <= 7);
+  const out = [];
+  if (md === '04-02' && memorialKept) out.push({ id: 'san-pedro-calungsod', name: 'Saint Pedro Calungsod' });
+  if (md === '09-28' && memorialKept) out.push({ id: 'san-lorenzo-ruiz', name: 'Saint Lorenzo Ruiz and Companions' });
+  if (md >= '12-16' && md <= '12-24') out.push({ id: 'simbang-gabi', name: 'Simbang Gabi (Misa de Gallo)' });
+  return out;
+}
+
 /** Ordo fields, and the reading each fills. */
 export const ORDO_FIELDS = { r1: 'First Reading', ps: 'Responsorial Psalm', r2: 'Second Reading', acc: 'Gospel Acclamation', gos: 'Gospel' };
 
 /**
  * The liturgical day of `date` (a Date, or "YYYY-MM-DD") and its citations from `ordo`, the parsed lectionary_ordo.json. A day the Ordo
- * has no entry for returns no citations. The Prayer of the Faithful is never in it: the parish writes its own.
+ * has no entry for returns only the season's common Responsorial Psalm. The Prayer of the Faithful is never in it: the parish writes its own.
  */
 export function ordoDayOf(ordo, date) {
   const day = typeof date === 'string' ? dateOfIso(date) : date;
@@ -153,5 +181,6 @@ export function ordoDayOf(ordo, date) {
   const fields = entry ? { ...entry, ...entry[sundayCycle], ...entry[weekdayCycle] } : {};
   const citations = {};
   for (const [field, readingType] of Object.entries(ORDO_FIELDS)) if (typeof fields[field] === 'string' && fields[field].trim()) citations[readingType] = fields[field];
+  citations['Responsorial Psalm'] ??= COMMON_PSALMS[seasonOf(day)];
   return { code, name: entry?.name ?? numberedName(code) ?? code, sundayCycle, weekdayCycle, citations };
 }

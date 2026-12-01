@@ -122,7 +122,7 @@ test('staging a row changes only the stage, the cursor and the operator preview,
 });
 
 test('the operator-window state ▷ sets is the staged peek and the floating panel, and nothing else', () => {
-  assert.deepEqual({ ...SHOW_STAGED_UI }, { stagePeek: true, previewOpen: true });
+  assert.deepEqual({ ...SHOW_STAGED_UI }, { stagePeek: true, previewMode: 'auto' });
 });
 
 test('a staged slide shows the STAGED badge even while the projector is off', () => {

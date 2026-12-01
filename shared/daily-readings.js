@@ -39,6 +39,16 @@ export const readingSlotOf = (readingType) => READING_SLOTS.find((r) => r.readin
 /** A plan item for one of the day's readings. */
 export const readingItem = (date, readingType) => ({ module: 'lectionary', sourceId: `${date}|${readingType}`, label: readingType });
 
+/**
+ * Whether the Lectionary day has something to put on screen for a reading: its text, or for the psalm, whose short card is its reference and
+ * response, either of those alone.
+ */
+const hasEntry = (day, readingType) => {
+  const row = day?.readings?.find((r) => r.readingType === readingType);
+  const fields = readingType === PSALM ? [row?.rawText, row?.citation, row?.congregationResponse] : [row?.rawText];
+  return fields.some((value) => String(value ?? '').trim());
+};
+
 const readingTypeOf = (item) => (item?.module === 'lectionary' ? String(item.sourceId).split('|')[1] : null);
 
 /**
@@ -67,7 +77,7 @@ export function intoReadingSlots(items) {
 
 /**
  * The plan's items with the day's readings in their slots: by default the psalm and the prayers (`slots`: which ones). `day` is the
- * Lectionary's day for `date` (see getDay): a reading with no text is not saved, and its slot is left as it is. A spoken reading saved before
+ * Lectionary's day for `date` (see getDay): a reading with nothing saved (see hasEntry) leaves its slot as it is. A spoken reading saved before
  * the readings had slots is first moved into its slot (see intoReadingSlots).
  *
  * By default only a slot with nothing usable in it takes the day's reading: an empty slot, an item whose source is gone (stale), or the same
@@ -84,8 +94,7 @@ export function withDailyReadings(items, date, day, { replace = false, slots = D
     const at = indexOfSlot(outcome.items, slot);
     const existing = at >= 0 ? outcome.items[at] : null;
     const wanted = readingItem(date, readingType);
-    const saved = Boolean(day?.readings?.some((r) => r.readingType === readingType && String(r.rawText ?? '').trim()));
-    if (!saved) outcome.missing.push(slot);
+    if (!hasEntry(day, readingType)) outcome.missing.push(slot);
     else if (existing && !existing.stale && existing.module === wanted.module && existing.sourceId === wanted.sourceId) outcome.current.push(slot);
     else if (existing && !existing.stale && !replace && readingTypeOf(existing) !== readingType) outcome.kept.push(slot);
     else {

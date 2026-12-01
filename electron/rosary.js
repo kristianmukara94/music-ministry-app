@@ -93,6 +93,25 @@ export const ROSARY_ST_MICHAEL_MIGRATIONS = [
   `,
 ];
 
+/** Adds the Concluding Rosary Prayer key, said after the Hail Holy Queen. The same table copy as the two migrations above. */
+export const ROSARY_CONCLUDING_MIGRATIONS = [
+  `
+  CREATE TABLE rosary_prayers_new (
+    key       TEXT PRIMARY KEY CHECK (key IN ('creed', 'our_father', 'hail_mary', 'glory_be', 'fatima', 'hail_holy_queen', 'litany_loreto', 'st_michael', 'concluding')),
+    text_en   TEXT NOT NULL,
+    text_tl   TEXT NOT NULL DEFAULT '',
+    text_ceb  TEXT NOT NULL DEFAULT '',
+    approved_en  INTEGER NOT NULL DEFAULT 0 CHECK (approved_en IN (0, 1)),
+    approved_tl  INTEGER NOT NULL DEFAULT 0 CHECK (approved_tl IN (0, 1)),
+    approved_ceb INTEGER NOT NULL DEFAULT 0 CHECK (approved_ceb IN (0, 1))
+  );
+  INSERT INTO rosary_prayers_new (key, text_en, text_tl, text_ceb, approved_en, approved_tl, approved_ceb)
+    SELECT key, text_en, text_tl, text_ceb, approved_en, approved_tl, approved_ceb FROM rosary_prayers;
+  DROP TABLE rosary_prayers;
+  ALTER TABLE rosary_prayers_new RENAME TO rosary_prayers;
+  `,
+];
+
 // Traditional English wording of the prayers (public-domain forms). Check the wording against the
 // parish's approved text before the first public use.
 const PRAYERS = [
@@ -117,6 +136,10 @@ const PRAYERS = [
   {
     key: 'fatima',
     en: `O my Jesus, forgive us our sins, save us from the fires of hell, lead all souls to heaven, especially those in most need of thy mercy. Amen.`,
+  },
+  {
+    key: 'concluding',
+    en: `Let us pray. O God, whose only begotten Son, by his life, death, and resurrection, has purchased for us the rewards of eternal life, grant, we beseech thee, that meditating upon these mysteries of the most holy Rosary of the Blessed Virgin Mary, we may imitate what they contain and obtain what they promise, through the same Christ our Lord. Amen.`,
   },
   {
     key: 'st_michael',
@@ -187,8 +210,8 @@ const MYSTERY_TRANSLATIONS = {
   "luminous:5": { titleTl: "Ang Pagtatag ng Banal na Eukaristiya", titleCeb: "Ang Pagtukod sa Eukaristiya", meditationTl: "Ibinibigay ni Hesus ang sarili niya sa atin sa Eukaristiya. Hilingin ang mas malalim na pagmamahal sa Misa.", meditationCeb: "Gihatag ni Jesus ang iyang kaugalingon kanato sa Eukaristiya. Pangayo ang mas lawom nga gugma sa Misa." },
 };
 
-// Prayer bodies are not added here. The prayer names are in rosary-i18n.js, and the bodies follow
-// the parish's approved wording.
+// The prayer names are in rosary-i18n.js. The Tagalog Fatima prayer and both translations of the Concluding Prayer
+// are drafts in traditional usage, not copied from an approved booklet: they stay unapproved until the parish checks them.
 // Cebuano prayers, entered from the screenshots of the Basilica Minore del Sto. Nino de Cebu prayer pages
 // that the parish provided. The Basilica has given permission for their use in this app. Text is as published,
 // except the stray "l" after the first line of O Jesus Ko, which was left out.
@@ -196,7 +219,11 @@ const PRAYER_TRANSLATIONS = {
   our_father: { ceb: "Amahan namo nga anaa sa mga langit\nPagdaygon ang imong ngalan\nUmabot kanamo ang imong gingharian\nMatuman ang imong pagbuot\nDinhi sa yuta maingon sa langit\nAng kalan-on namo sa matag adlaw\nIhatag kanamo karon adlawa\nUg pasayloa kami sa among mga sala\nIngon nga nagapasaylo kami sa mga nakasala kanamo\nUg dili mo kami itugyan sa panulay\nHinunua luwasa kami sa dautan.\nAmen." },
   hail_mary: { ceb: "Maghimaya ka Maria, puno ka sa grasya.\nAng Ginoong Dios maanaa kanimo.\nBulahan ikaw sa babaeng tanan,\nug bulahan man usab ang bunga sa tiyan mo nga si Hesus.\n\nSanta Maria Inahan ka sa Dios,\nig-ampo mo kaming makasasala. Karon\nug sa oras sa among igkamatay.\nAmen." },
   glory_be: { ceb: "Himaya sa Amahan,\nug sa Anak,\nug sa Espiritu Santo.\n\nMaingon sa sinugdan, karon ug sa gihapon,\nug sa mga katuigan nga walay katapusan.\nAmen." },
-  fatima: { ceb: "Oh! Hesus ko pasaylo-a kami sa among mga sala,\nuwasa kami sa kalayo sa impyerno\nog dad-a ang tanang mga kalag sa purgatoryo ngadto sa langit\nhilabi na gayud kadtong mga nanginahanglan sa imong kalo-oy ug panabang.\nAmen." },
+  concluding: {
+    tl: "Manalangin tayo.\nO Diyos, na ang iyong bugtong na Anak, sa pamamagitan ng kanyang buhay, kamatayan at muling pagkabuhay, ay ipinagkamit kami ng mga gantimpala ng buhay na walang hanggan; ipagkaloob mo, isinasamo namin, na sa pagninilay namin sa mga misteryong ito ng kabanal-banalang Rosaryo ng Mahal na Birheng Maria, ay matularan namin ang kanilang nilalaman at makamtan ang kanilang ipinangangako. Alang-alang kay Kristong aming Panginoon. Amen.",
+    ceb: "Mag-ampo kita.\nO Dios, ang imong bugtong nga Anak, pinaagi sa iyang kinabuhi, kamatayon ug pagkabanhaw, nakaangkon alang kanamo sa mga ganti sa kinabuhing dayon; itugot, nangaliyupo kami kanimo, nga sa among pagpamalandong niining mga misteryo sa labing balaang Rosaryo sa Bulahang Birhen Maria, masundog namo ang ilang gisudlan ug maangkon ang ilang gisaad. Pinaagi sa mao gihapong Kristo nga among Ginoo. Amen.",
+  },
+  fatima: { tl: "O Hesus ko, patawarin mo ang aming mga sala. Iligtas mo kami sa apoy ng impiyerno. Hanguin mo ang mga kaluluwa sa Purgatoryo, lalung-lalo na yaong mga walang nakakaalaala. Amen.", ceb: "Oh! Hesus ko pasaylo-a kami sa among mga sala,\nuwasa kami sa kalayo sa impyerno\nog dad-a ang tanang mga kalag sa purgatoryo ngadto sa langit\nhilabi na gayud kadtong mga nanginahanglan sa imong kalo-oy ug panabang.\nAmen." },
   hail_holy_queen: { ceb: "Maghimaya ka Rayna, Inahan sa kaluoy ug kinabuhi,\nKinatam-is ikaw ang gi-lauman namo, Maghimaya Ka!\nNagapanawag kami kanimo,\nKaming mga hininginlang anak ni Eba,\nNagapanghupaw kami, Nanag-agulou, nanagpanghilak,\nDinhi niining walog nga luhaan.\nDad-a ang among mag-alampo,\nipakita mo kanamo kanang imong ga mata nga maloloy-on\nKon tapos na kining paghingilin ipakita mo kanamo\nAng imong Anak nga si Hesus,\nAng Mahal nga Bunga sa tiyan mo.\nAy maaghop!, Ay maluluy-on,\nAy matam-is nga Birhen Maria!" },
   creed: { ceb: "Nagatoo ako sa Dios nga Amahan,\nMakagagahum sa tanan.\nMagbubuhat sa Langit og sa Yuta.\nNagatoo ako kang Jesukristo\niyang bugtong anak nga atong Ginoo,\ngipanamkon siya sa lalang sa\nEspiritu Santo, Ug Natawo gikan ni Maria nga\nUlay, Gisakit siya sa sugo ni Poncio Pilato,\nGilansang sa krus, Namatay ug Gilubong. Miadto\nsiya sa mga Nangamatay ug sa ikatolo ka adlaw\nnabanhaw siya. Misaka sa Langit, ug nagalingkod\nsa too sa Dios Amahan, Makagagahum sa tanan.\nGikan Didto Mobalik siya aron Paghukom sa mga\nBuhi ug sa mga Minatay. Nagatoo ako sa Espiritu\nSanto. Sa santos ug Katoliko nga Simbahan, sa\nPanag-ambit sa mga Santos, sa Kapasayloan sa\nmga sala, ug sa Pagkabanhaw sa Lawas ug sa\nKinabuhing Walay Katapusan.\n\nAmen." },
 };

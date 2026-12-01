@@ -11,7 +11,7 @@ export function readingItem(date: string, readingType: string): { module: 'lecti
 
 /** The part of a Lectionary day the rules read. */
 export interface DailyReadingDay {
-  readings: readonly { readingType: string; rawText: string }[];
+  readings: readonly { readingType: string; rawText: string; citation?: string; congregationResponse?: string }[];
 }
 
 export interface DailyReadingsOutcome<T> {

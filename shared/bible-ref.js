@@ -6,6 +6,9 @@
 
 export const BIBLE_TRANSLATION_IDS = ['WEB', 'TGL', 'CEB'];
 
+/** The translations a plan item may name: the three above, which the website also offers, and NABRE, which the operator imports on the laptop. */
+export const PLAN_TRANSLATION_IDS = [...BIBLE_TRANSLATION_IDS, 'NABRE'];
+
 const RANGE = /^(\d+)(?:-(\d+))?$/;
 
 /** Builds a source id. `verses` is a range string such as "16" or "16-17". */
@@ -20,7 +23,7 @@ export function parseSourceId(sourceId) {
   const [translationId, bookName, chapterText, verses] = parts;
   const range = RANGE.exec(verses);
   const chapter = Number(chapterText);
-  if (!BIBLE_TRANSLATION_IDS.includes(translationId) || !bookName.trim()) return null;
+  if (!PLAN_TRANSLATION_IDS.includes(translationId) || !bookName.trim()) return null;
   if (!/^\d+$/.test(chapterText) || chapter < 1 || !range) return null;
   const from = Number(range[1]);
   const to = range[2] === undefined ? from : Number(range[2]);

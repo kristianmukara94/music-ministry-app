@@ -20,4 +20,4 @@ export const DRAG = { WebkitAppRegion: 'drag' } as CSSProperties;
  * shared/title-bar.js (checked by shared/print-lineup-dialog.test.js). Full-window studios start below it so none of their controls sit
  * under the caption buttons.
  */
-export const TITLE_BAR_CLEARANCE = 48;
+export const TITLE_BAR_CLEARANCE = 46;

@@ -74,3 +74,10 @@ export function sliceReadingText(rawText: string, range: unknown): string;
 export function rangeReference(citation: string, range: unknown, kind?: 'verse' | 'part'): string;
 export function citationVerseBounds(citation: string): VerseBounds | null;
 export function readingView(input: { readingType: string; citation: string; rawText: string; display?: unknown; response?: string }): ReadingView;
+
+/** The full names of the 73 books of the Catholic Bible. */
+export const CATHOLIC_BOOKS: readonly string[];
+export function bookNameOf(text: unknown): string | null;
+/** A reference as it is shown, its book named in full. Anything else comes back unchanged. */
+export function expandReference(citation: unknown): string;
+export function isScriptureReference(line: unknown): boolean;

@@ -266,10 +266,10 @@ const has = (text, needle, message) => assert.ok(text.includes(needle), message 
 const lacks = (text, needle, message) => assert.ok(!text.includes(needle), message ?? `unexpected: ${needle}`);
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 
-test('the Studio clears the 48px title bar and keeps Close in an unshrinking header group', () => {
+test('the Studio clears the 46px title bar and keeps Close in an unshrinking header group', () => {
   const studio = read('src/media/MediaStudioModal.tsx');
   has(studio, "import { DRAG, NO_DRAG, TITLE_BAR_CLEARANCE } from '../components/appRegion';");
-  has(read('src/components/appRegion.ts'), 'export const TITLE_BAR_CLEARANCE = 48;');
+  has(read('src/components/appRegion.ts'), 'export const TITLE_BAR_CLEARANCE = 46;');
   const dialog = between(studio, 'role="dialog"', '{/* Header');
   has(dialog, 'style={{ top: TITLE_BAR_CLEARANCE, ...NO_DRAG }}', 'the dialog starts below the title bar and is never a window drag handle');
   lacks(dialog, 'inset-0', 'the dialog itself is not pinned to the window top');

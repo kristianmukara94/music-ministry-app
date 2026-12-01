@@ -112,8 +112,8 @@ export function songRowActions(row, index, hymn) {
  * Blackout off puts back. With nothing held (a lineup's own fade-to-black step) the black frame is the slide, and stays. Without `mirror` the
  * option does nothing, so an audience screen can never use it.
  */
-export function mirrorSource(projector, { mirror = false, peek = false, ignoreBlackout = false } = {}) {
-  if (mirror && (projector.paused || peek)) return projector.staged;
+export function mirrorSource(projector, { mirror = false, peek = false, ignoreBlackout = false, forceLive = false } = {}) {
+  if (mirror && !forceLive && (projector.paused || peek)) return projector.staged;
   const { live } = projector;
   return mirror && ignoreBlackout && live.kind === 'blackout' ? projector.beforeBlackout ?? live : live;
 }
@@ -123,7 +123,7 @@ export function mirrorSource(projector, { mirror = false, peek = false, ignoreBl
  * `outputs`: the Preview output is an operating-system window (the confidence monitor), and the projector is the congregation's screen. Both open only when
  * the operator turns them on, never from staging a row.
  */
-export const SHOW_STAGED_UI = Object.freeze({ stagePeek: true, previewOpen: true });
+export const SHOW_STAGED_UI = Object.freeze({ stagePeek: true, previewMode: 'auto' });
 
 /**
  * A key for a frame that stays the same while its content does. The state arrives from the main process as new objects on every update, so
@@ -138,4 +138,11 @@ export function previewBadge({ projectorOn, paused, stagePeek }) {
   if (stagePeek) return { id: 'staged', label: 'STAGED' };
   if (!projectorOn) return { id: 'off', label: 'OFF' };
   return paused ? { id: 'paused', label: 'Projector paused' } : { id: 'live', label: 'LIVE' };
+}
+
+/** Whether a row's title only says its slot's name again (any case or spacing), where `names` are the names the slot goes by. */
+export function titleRepeatsSlot(label, names) {
+  const plain = (text) => String(text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const title = plain(label);
+  return title !== '' && names.some((name) => plain(name) === title);
 }

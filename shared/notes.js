@@ -216,3 +216,42 @@ export function pickSlides(pages, slides) {
   const kept = slides.filter((k) => k < pages.length).map((k) => pages[k]);
   return kept.length > 0 ? kept : pages;
 }
+
+/** The language tags a Hub entry can carry. The tag lives at the end of the title, so no column or migration is needed and a saved title keeps working. */
+export const NOTE_LANGUAGES = Object.freeze(['EN', 'TL', 'CEB']);
+
+const LANGUAGE_TAIL = /\s*[[(](EN|TL|CEB)[\])]\s*$/i;
+
+/** The language tag at the end of a title ("Our Father [TL]"), or null for an untagged one. */
+export function noteLanguage(title) {
+  const match = LANGUAGE_TAIL.exec(String(title ?? ''));
+  return match ? match[1].toUpperCase() : null;
+}
+
+/** The title without its language tag. */
+export const stripLanguage = (title) => String(title ?? '').replace(LANGUAGE_TAIL, '').trim();
+
+/** The title carrying `language` ('EN' | 'TL' | 'CEB'), or untagged for anything else. A title that would pass the length limit is cut before the tag. */
+export function withLanguage(title, language) {
+  const base = stripLanguage(title);
+  if (!NOTE_LANGUAGES.includes(language)) return base;
+  const tag = ` [${language}]`;
+  return `${base.slice(0, MAX_NOTE_TITLE - tag.length).trim()}${tag}`;
+}
+
+/** Whether a title passes the Hub's language filter: '' (All) or one of the tags. */
+export const matchesLanguage = (title, filter) => !filter || noteLanguage(title) === filter;
+
+/**
+ * The input that saves a copy of an entry: the same category, where it shows, style, slide breaks and text, under a new title. It has no id (so it
+ * is a new entry) and no Holy Mass slot (the copy is not the one a Go Live slot was written for). `suffix` ends the title, e.g. " (copy)".
+ */
+export function duplicateInput(note, suffix = ' (copy)') {
+  const tag = noteLanguage(note.title);
+  const base = stripLanguage(note.title);
+  const title = `${base.slice(0, Math.max(1, MAX_NOTE_TITLE - suffix.length - 6)).trim()}${suffix}${tag ? ` [${tag}]` : ''}`;
+  return { title, category: note.category, body: note.body, display: note.display, style: note.style ?? null, split: note.split ?? null, slot: null };
+}
+
+/** The plan row ADD TO PLAN appends for an entry, in the chosen block. The id is the whole entry; read it back with noteSource(). */
+export const planItemOfNote = (note, block) => ({ block, module: 'notes', sourceId: noteSourceId(note.id), label: note.title });

@@ -11,6 +11,7 @@ import { PraiseWorship } from '../praise-worship/PraiseWorship';
 import { createSession, errorText, flushSave, openSession, readSession, refreshSessions, setPwState, usePw } from '../praise-worship/store';
 import { MassPlanner, createMassPlan, templateFor, todayIn } from './MassPlanner';
 import { PlannerCalendarView, type CalendarMonth, type PlanKind, type PlanRef, type PwProgress } from './PlannerCalendarView';
+import { PlannerSyncPill } from './PlannerSyncPill';
 import { usePlannerT } from './strings';
 import { PlanAppearanceButton } from './PlanAppearance';
 import { AnnualCleanupBanner, PlannerCleanupDialog, cleanupNotice } from './PlannerCleanup';
@@ -66,6 +67,8 @@ export function PlannerView() {
   const [dayNotes, setDayNotes] = useState<DayNotes>({});
   const [pwProgress, setPwProgress] = useState<ReadonlyMap<number, PwProgress>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  // Bumped when Cloud Sync has changed plans, so the Mass editor kept behind the calendar reads its plan again instead of saving over it.
+  const [pulled, setPulled] = useState(0);
   // Annual Planner Cleanup: the dialog (opened on a year), the once-a-year reminder's dismissal, and the line shown after a cleanup.
   const [cleanup, setCleanup] = useState<{ year: number | null } | null>(null);
   const [dismissedYear, setDismissedYear] = useState<number | null>(() => readDismissedYear(safeStorage()));
@@ -252,6 +255,23 @@ export function PlannerView() {
     setCleanupDone(cleanupNotice(t, lang, result));
   };
 
+  /**
+   * A Cloud Sync finished while a calendar shows: the calendars read again. When it changed plans on this laptop, the Mass editor starts
+   * afresh, and a Mass plan the website deleted is no longer the open one. Praise & Worship lineups are reloaded by their own listener.
+   */
+  const cloudSynced = (changed: boolean) => {
+    reloadLists();
+    if (!changed) return;
+    setPulled((n) => n + 1);
+    bridge.plans
+      .list()
+      .then((list) => {
+        const open = usePlannerNav.getState().active;
+        if (open?.kind === 'mass' && !list.some((p) => p.id === open.id)) setNav({ mode: 'calendar', active: null });
+      })
+      .catch((err) => setError(errorText(err)));
+  };
+
   // The open plan's name, for the Plan Appearance drawer's header.
   const pwSessionName = usePw((s) => s.session?.name);
   const activeName = active?.kind === 'mass' ? massPlans.find((p) => p.id === active.id)?.name : active?.kind === 'pw' ? pwSessionName : undefined;
@@ -270,7 +290,9 @@ export function PlannerView() {
   const subtitle = showMass ? t('subtitle') : editorOpen ? t('plannerSubtitle') : calendar === 'pw' ? t('plannerSubtitlePw') : t('plannerSubtitleMass');
   // Each calendar holds one kind of service only, so Holy Mass plans and Praise & Worship sessions never share a day cell.
   const shown = calendarPlans(calendar, massPlans, sessions);
-  const tab = 'inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-bold tracking-wide transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+  const tab = 'inline-flex h-10 items-center gap-2 rounded-full border px-5 text-sm font-bold tracking-wide transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+  // The open tab is a raised surface with a gold edge and icon, not a solid gold fill, so Go Live stays the strongest button on screen.
+  const tabTone = (on: boolean) => (on ? 'border-accent/70 bg-surface text-fg shadow-md [&>svg]:text-accent' : 'border-transparent text-fg/80 hover:bg-fg/10 hover:text-fg');
 
   return (
     <div className="flex flex-1 flex-col">
@@ -300,7 +322,8 @@ export function PlannerView() {
           )}
           {/* Clean Up Plans: only on a calendar, so the plan open in the editor is never the one that is deleted from under it. */}
           {!editorOpen && (
-            <div className="ml-auto flex items-center" style={NO_DRAG}>
+            <div className="ml-auto flex flex-wrap items-center gap-2" style={NO_DRAG}>
+              <PlannerSyncPill t={t} onSynced={cloudSynced} />
               <button
                 type="button"
                 onClick={() => setCleanup({ year: null })}
@@ -317,7 +340,7 @@ export function PlannerView() {
               type="button"
               aria-pressed={!editorOpen && calendar === 'mass'}
               onClick={() => showCalendar('mass')}
-              className={`${tab} ${!editorOpen && calendar === 'mass' ? 'bg-accent text-on-accent shadow' : 'text-fg/80 hover:bg-fg/10 hover:text-fg'}`}
+              className={`${tab} ${tabTone(!editorOpen && calendar === 'mass')}`}
             >
               <CalendarDays size={16} aria-hidden />
               {t('viewCalendar')}
@@ -326,7 +349,7 @@ export function PlannerView() {
               type="button"
               aria-pressed={!editorOpen && calendar === 'pw'}
               onClick={() => showCalendar('pw')}
-              className={`${tab} ${!editorOpen && calendar === 'pw' ? 'bg-accent text-on-accent shadow' : 'text-fg/80 hover:bg-fg/10 hover:text-fg'}`}
+              className={`${tab} ${tabTone(!editorOpen && calendar === 'pw')}`}
             >
               <Guitar size={16} aria-hidden />
               {t('viewPwCalendar')}
@@ -339,7 +362,7 @@ export function PlannerView() {
                 aria-pressed={editorOpen}
                 aria-describedby={active ? undefined : 'plan-editor-locked'}
                 onClick={() => active && void openPlan(active)}
-                className={`${tab} disabled:pointer-events-none disabled:opacity-45 ${editorOpen ? 'bg-accent text-on-accent shadow' : 'text-fg/80 hover:bg-fg/10 hover:text-fg'}`}
+                className={`${tab} disabled:pointer-events-none disabled:opacity-45 ${tabTone(editorOpen)}`}
               >
                 {active ? <ClipboardList size={16} aria-hidden /> : <Lock size={15} aria-hidden />}
                 {t('viewEditor')}
@@ -397,7 +420,7 @@ export function PlannerView() {
 
       {/* The Mass editor stays mounted behind the calendar while its plan is the open one, so its library search and tab are kept. */}
       {!showPw && active?.kind === 'mass' && (
-        <div key="mass-editor" className={showMass ? 'planner-view-in flex flex-1 flex-col pt-3' : 'hidden'}>
+        <div key={`mass-editor:${pulled}`} className={showMass ? 'planner-view-in flex flex-1 flex-col pt-3' : 'hidden'}>
           <MassPlanner
             planId={active.id}
             onPlanChange={(id) => {

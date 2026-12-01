@@ -199,7 +199,7 @@ export function OperatorApp() {
   // The top bar's real height. It is one row in a wide window and two in a narrower one, and the overlays below it (the queue drawer and
   // the edge tabs) start where it ends, so they read it from --topbar-h rather than assuming a row.
   const barRef = useRef<HTMLDivElement>(null);
-  const [barHeight, setBarHeight] = useState(48);
+  const [barHeight, setBarHeight] = useState(46);
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;

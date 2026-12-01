@@ -1,4 +1,5 @@
 import type { Frame, LowerThird, ProjectionSource } from '../../shared/live.js';
+import { revealStaged } from '../live/previewChannel';
 import { stanzaTarget } from '../../shared/live-song.js';
 import { screenPagesOf } from '../../shared/prayer-screen.js';
 import { noteSource, noteSourceId, pickSlides } from '../../shared/notes.js';
@@ -60,7 +61,7 @@ export function slideFrameOf(note: Note, index = 0, slides?: readonly number[] |
  * An operator-only note does nothing here, so it cannot leak to the congregation screen.
  */
 export function stagePrayer(note: Note, index = 0, slides?: readonly number[] | null) {
-  if (note.display === 'full') dispatch({ type: 'projector/stage', frame: slideFrameOf(note, index, slides) });
+  if (note.display === 'full') revealStaged(slideFrameOf(note, index, slides));
   else if (note.display === 'lower') dispatch({ type: 'lowerThird/stage', value: lowerThirdOf(note) });
 }
 

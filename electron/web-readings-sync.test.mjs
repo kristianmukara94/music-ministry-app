@@ -12,6 +12,7 @@ import { ordoDayOf } from '../shared/liturgical-day.js';
 import { readFileSync } from 'node:fs';
 import { dayReadingItems, dayReadingsFor, READING_SLOT_NUMBER } from '../web/js/day-readings.js';
 import { READING_NAMES } from '../web/js/plan-model.js';
+import { expandReference } from '../shared/reading-display.js';
 
 const ORDO = JSON.parse(readFileSync(new URL('../src/data/lectionary_ordo.json', import.meta.url), 'utf8'));
 const SUNDAY = '2026-11-08';
@@ -47,7 +48,7 @@ test('the references the website shows are the ones the laptop\'s own Ordo gives
   for (const date of [SUNDAY, WEEKDAY, '2026-12-08']) {
     const laptop = ordoDayOf(ORDO, date).citations;
     for (const { type, citation, slot } of dayReadingsFor(date).readings) {
-      assert.equal(citation, laptop[type], `${date} ${type}`);
+      assert.equal(citation, expandReference(laptop[type]), `${date} ${type}`);
       assert.ok(MASS_SLOTS.some((s) => s.number === slot));
     }
   }

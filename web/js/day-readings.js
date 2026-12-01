@@ -11,6 +11,7 @@ import { ORDO_NAMES } from './ordo-names.js';
 import { ordoDayOf } from './liturgical-day.js';
 import { MASS_PLAN } from './sample-data.js';
 import { READING_NAMES, massRows, massToItems, slotEntries, withEntry, withEntryMoved, withoutEntry } from './plan-model.js';
+import { expandReference } from './reading-display.js';
 
 /** The Ordo the web reads: names and citations, joined by day code. */
 const ORDO = {
@@ -35,7 +36,7 @@ export const readingRowId = (type) => rowOfSlot(READING_SLOT_NUMBER[type])?.id ?
 export function dayReadingsFor(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? ''))) return { day: { name: '', code: '', sundayCycle: '', weekdayCycle: '' }, readings: [] };
   const day = ordoDayOf(ORDO, date);
-  const readings = READING_NAMES.filter((type) => day.citations[type]).map((type) => ({ type, slot: READING_SLOT_NUMBER[type], rowId: readingRowId(type), citation: day.citations[type] }));
+  const readings = READING_NAMES.filter((type) => day.citations[type]).map((type) => ({ type, slot: READING_SLOT_NUMBER[type], rowId: readingRowId(type), citation: expandReference(day.citations[type]) }));
   return { day: { name: day.name, code: day.code, sundayCycle: day.sundayCycle, weekdayCycle: day.weekdayCycle }, readings };
 }
 

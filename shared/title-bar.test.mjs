@@ -51,8 +51,8 @@ test('the symbols are readable on every theme (WCAG contrast of at least 4.5 to 
 });
 
 test('the overlay for a theme takes its canvas as the colour and its foreground as the symbol colour', () => {
-  assert.deepEqual(titleBarOverlayFor('light'), { color: '#faf6f4', symbolColor: '#2a0f17', height: 48 });
-  assert.deepEqual(titleBarOverlayFor('wine'), { color: '#15070f', symbolColor: '#f6eef5', height: 48 });
+  assert.deepEqual(titleBarOverlayFor('light'), { color: '#faf6f4', symbolColor: '#2a0f17', height: 46 });
+  assert.deepEqual(titleBarOverlayFor('wine'), { color: '#15070f', symbolColor: '#f6eef5', height: 46 });
 });
 
 test('an unknown theme falls back to the default overlay', () => {

@@ -4,6 +4,7 @@ import { LINEUP_PRAYER_FIT, prayerPages } from './prayer-fit.js';
 import { lyricPagesFor } from './lyric-area.js';
 import { clampFontScale } from './song-filing.js';
 import { PW_LINEUP } from './lineup-templates.js';
+import { expandReference } from './reading-display.js';
 
 // Praise & Worship: the lineup model, shared by the main process (validation, seeding) and the renderer
 // (planner, live console). Plain JS with no React, so both sides run the same rules. Types live in pw.d.ts.
@@ -493,9 +494,9 @@ function prayerSlides(segment, prayer, scale, titleSlide) {
 /** One reading's slides. Nothing entered for the day yet: a title slide with the citation stands in. */
 function readingSlides(segment, reading, titleFirst) {
   const title = { kind: 'title', label: segment.name, subtitle: '' };
-  if (!reading?.rawText?.trim()) return [{ ...title, subtitle: reading?.citation ?? '' }];
-  const slides = titleFirst ? [{ ...title, subtitle: reading.citation }] : [];
-  pagesOf(reading.rawText).forEach((text) => slides.push({ kind: 'prayer', label: reading.citation || segment.name, text }));
+  if (!reading?.rawText?.trim()) return [{ ...title, subtitle: expandReference(reading?.citation) }];
+  const slides = titleFirst ? [{ ...title, subtitle: expandReference(reading.citation) }] : [];
+  pagesOf(reading.rawText).forEach((text) => slides.push({ kind: 'prayer', label: expandReference(reading.citation) || segment.name, text }));
   return slides;
 }
 

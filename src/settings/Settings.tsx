@@ -21,6 +21,7 @@ import { bridge } from '../live/bridge';
 import { setUi, useUi } from '../state/ui';
 import { RosarySettings } from './RosarySettings';
 import { LectionarySettings } from './LectionarySettings';
+import { ApiBibleSettings } from './ApiBibleSettings';
 import { LyricsSettings } from './LyricsSettings';
 import { ProjectorSettingsPanel } from './ProjectorSettings';
 import { LowerThirdSettings } from './LowerThirdSettings';
@@ -47,7 +48,7 @@ type SectionKey =
   | 'profile'
   | 'theme' | 'language' | 'region'
   | 'projector' | 'lower3rd' | 'cast' | 'welcome'
-  | 'rosary' | 'lectionary' | 'lyrics'
+  | 'rosary' | 'lectionary' | 'apibible' | 'lyrics'
   | 'remote'
   | 'cloud'
   | 'backup' | 'updates' | 'about';
@@ -90,6 +91,7 @@ const NAV: { title: string; icon: LucideIcon; items: NavItem[] }[] = [
     items: [
       { key: 'rosary', label: 'Rosary' },
       { key: 'lectionary', label: 'Lectionary' },
+      { key: 'apibible', label: 'API.Bible' },
       { key: 'lyrics', label: 'Song lyrics' },
     ],
   },
@@ -315,6 +317,9 @@ export function Settings() {
 
       case 'lectionary':
         return <LectionarySettings />;
+
+      case 'apibible':
+        return <ApiBibleSettings />;
 
       case 'lyrics':
         return <LyricsSettings />;

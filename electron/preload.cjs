@@ -112,9 +112,13 @@ contextBridge.exposeInMainWorld('apcc', {
   lectionary: {
     getDay: (date) => ipcRenderer.invoke('lectionary:getDay', date),
     saveReading: (input) => ipcRenderer.invoke('lectionary:saveReading', input),
+    ensurePsalm: (input) => ipcRenderer.invoke('lectionary:ensurePsalm', input),
     clearReading: (date, readingType) => ipcRenderer.invoke('lectionary:clearReading', date, readingType),
     setSeasonInfo: (date, seasonInfo) => ipcRenderer.invoke('lectionary:setSeasonInfo', date, seasonInfo),
     overview: (from, to) => ipcRenderer.invoke('lectionary:overview', from, to),
+    fetchCbcpDay: (date, options) => ipcRenderer.invoke('lectionary:fetchCbcpDay', date, options),
+    syncCbcp: (from, days) => ipcRenderer.invoke('lectionary:syncCbcp', from, days),
+    ensureCbcp: (from, days) => ipcRenderer.invoke('lectionary:ensureCbcp', from, days),
     exportJSON: () => ipcRenderer.invoke('lectionary:exportJSON'),
     importJSON: () => ipcRenderer.invoke('lectionary:importJSON'),
   },
@@ -141,6 +145,29 @@ contextBridge.exposeInMainWorld('apcc', {
     getChapters: (translationId, bookNumber) => ipcRenderer.invoke('bible:getChapters', translationId, bookNumber),
     getVerses: (translationId, bookNumber, chapter) => ipcRenderer.invoke('bible:getVerses', translationId, bookNumber, chapter),
     search: (input) => ipcRenderer.invoke('bible:search', input),
+    importPack: () => ipcRenderer.invoke('bible:importPack'),
+    removePack: () => ipcRenderer.invoke('bible:removePack'),
+    apiBible: {
+      status: () => ipcRenderer.invoke('apiBible:status'),
+      saveKey: (key) => ipcRenderer.invoke('apiBible:saveKey', key),
+      clearKey: () => ipcRenderer.invoke('apiBible:clearKey'),
+      sync: () => ipcRenderer.invoke('apiBible:sync'),
+      setEnabled: (translationId, enabled) => ipcRenderer.invoke('apiBible:setEnabled', translationId, enabled),
+      resetDefaults: () => ipcRenderer.invoke('apiBible:resetDefaults'),
+      info: (translationId) => ipcRenderer.invoke('apiBible:info', translationId),
+      copyright: (translationId, bookNumber, chapter) => ipcRenderer.invoke('apiBible:copyright', translationId, bookNumber, chapter),
+      startDownload: (translationId) => ipcRenderer.invoke('apiBible:startDownload', translationId),
+      pauseDownload: (translationId) => ipcRenderer.invoke('apiBible:pauseDownload', translationId),
+      resumeDownload: (translationId) => ipcRenderer.invoke('apiBible:resumeDownload', translationId),
+      cancelDownload: (translationId) => ipcRenderer.invoke('apiBible:cancelDownload', translationId),
+      clearCache: (translationId) => ipcRenderer.invoke('apiBible:clearCache', translationId),
+      /** Calls `callback(progress)` while a full-Bible download runs. Returns a function that stops listening. */
+      onProgress: (callback) => {
+        const handler = (_event, progress) => callback(progress);
+        ipcRenderer.on('apiBible:progress', handler);
+        return () => ipcRenderer.removeListener('apiBible:progress', handler);
+      },
+    },
   },
 
   plans: {

@@ -6,7 +6,7 @@
  * moves them to another laptop.
  */
 import { parseTextStyle, sanitizeTextStyle } from '../shared/text-style.js';
-import { hasResponse } from '../shared/daily-readings.js';
+import { hasResponse, PSALM } from '../shared/daily-readings.js';
 
 export const BACKUP_FORMAT = 'apccmma-lectionary';
 export const BACKUP_VERSION = 1;
@@ -52,13 +52,15 @@ export function normalizeReading(row, where = 'Reading') {
   if (!isCalendarDate(row.liturgical_date)) fail(where, '"liturgical_date" must be a real date written YYYY-MM-DD.');
   if (!READING_TYPES.includes(row.reading_type)) fail(where, `"reading_type" must be one of ${READING_TYPES.join(', ')}.`);
   const withResponse = hasResponse(row.reading_type);
+  // A psalm may be saved with no text: its reference and response alone.
+  const textless = row.reading_type === PSALM && row.raw_text === '' && [row.citation, row.congregation_response].some((v) => typeof v === 'string' && v.trim());
   return {
     liturgical_date: row.liturgical_date,
     reading_type: row.reading_type,
     liturgical_season_info: text(where, row, 'liturgical_season_info', { max: MAX_LABEL }),
     citation: text(where, row, 'citation', { max: MAX_LABEL }),
     congregation_response: withResponse ? text(where, row, 'congregation_response', { max: MAX_LABEL }) : '',
-    raw_text: text(where, row, 'raw_text', { required: true, max: MAX_TEXT }),
+    raw_text: textless ? '' : text(where, row, 'raw_text', { required: true, max: MAX_TEXT }),
     // The style is checked as the editor checks it: unknown or invalid parts fall away, and none at all means the default look.
     style: row.style && typeof row.style === 'object' ? sanitizeTextStyle(row.style) : null,
   };

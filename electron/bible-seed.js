@@ -45,6 +45,69 @@ export const BIBLE_MIGRATIONS = [
   `,
 ];
 
+/**
+ * Lets the translations table hold more than WEB, TGL and CEB: NABRE is imported by the operator from their own pack (see bible-pack.js).
+ * SQLite cannot change a CHECK, and the books and verses point at the table, so all of them are rebuilt, children first: the rows are kept in
+ * plain copies, the three tables are dropped and made again without the id list, and the rows go back with their ids. The search index is
+ * rebuilt from the verses. The whole migration is one transaction, and the database was copied before it ran.
+ */
+export const BIBLE_NABRE_MIGRATIONS = [
+  `
+  CREATE TABLE bible_translations_keep AS SELECT id, name, language, license, attribution FROM bible_translations ORDER BY rowid;
+  CREATE TABLE bible_books_keep AS SELECT translation_id, book_number, code, name, testament FROM bible_books;
+  CREATE TABLE bible_verses_keep AS SELECT id, translation_id, book_number, chapter, verse, text FROM bible_verses;
+
+  DROP TABLE bible_verses_fts;
+  DROP TABLE bible_verses;
+  DROP TABLE bible_books;
+  DROP TABLE bible_translations;
+
+  CREATE TABLE bible_translations (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    language     TEXT NOT NULL CHECK (language IN ('en', 'tl', 'ceb')),
+    license      TEXT NOT NULL,
+    attribution  TEXT NOT NULL
+  );
+
+  CREATE TABLE bible_books (
+    translation_id  TEXT NOT NULL REFERENCES bible_translations (id),
+    book_number     INTEGER NOT NULL CHECK (book_number BETWEEN 1 AND 73),
+    code            TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    testament       TEXT NOT NULL CHECK (testament IN ('OT', 'NT')),
+    PRIMARY KEY (translation_id, book_number)
+  );
+
+  CREATE TABLE bible_verses (
+    id              INTEGER PRIMARY KEY,
+    translation_id  TEXT NOT NULL REFERENCES bible_translations (id),
+    book_number     INTEGER NOT NULL,
+    chapter         INTEGER NOT NULL CHECK (chapter > 0),
+    verse           INTEGER NOT NULL CHECK (verse > 0),
+    text            TEXT NOT NULL,
+    UNIQUE (translation_id, book_number, chapter, verse),
+    FOREIGN KEY (translation_id, book_number) REFERENCES bible_books (translation_id, book_number)
+  );
+
+  CREATE VIRTUAL TABLE bible_verses_fts USING fts5 (
+    text,
+    content = 'bible_verses',
+    content_rowid = 'id',
+    tokenize = 'unicode61 remove_diacritics 2'
+  );
+
+  INSERT INTO bible_translations (id, name, language, license, attribution) SELECT id, name, language, license, attribution FROM bible_translations_keep;
+  INSERT INTO bible_books (translation_id, book_number, code, name, testament) SELECT translation_id, book_number, code, name, testament FROM bible_books_keep;
+  INSERT INTO bible_verses (id, translation_id, book_number, chapter, verse, text) SELECT id, translation_id, book_number, chapter, verse, text FROM bible_verses_keep;
+  INSERT INTO bible_verses_fts (bible_verses_fts) VALUES ('rebuild');
+
+  DROP TABLE bible_verses_keep;
+  DROP TABLE bible_books_keep;
+  DROP TABLE bible_translations_keep;
+  `,
+];
+
 /** Translations the app ships. Each has a JSON file in the bible data folder. */
 export const BIBLE_FILES = [
   { id: 'WEB', file: 'web.json' },

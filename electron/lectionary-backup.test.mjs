@@ -218,3 +218,34 @@ test('the Prayer of the Faithful migration keeps every saved reading and then ac
   after.saveReading({ date: '2026-03-08', readingType: 'Prayer of the Faithful', congregationResponse: 'Lord, hear our prayer.', rawText: 'Intention.' });
   assert.equal(count(db), 2);
 });
+
+test('ensurePsalm gives a date its reference and the response saved for the same psalm, and replaces nothing', () => {
+  const db = laptopDb();
+  const service = createLectionaryService(db);
+  const psalm = (date) => service.getDay(date).readings.find((r) => r.readingType === 'Responsorial Psalm');
+  const ask = (date, citation = 'Sample Psalm 1:1-4') => service.ensurePsalm({ date, citation, seasonInfo: 'Sample day' });
+  service.saveReading({ date: '2026-03-08', readingType: 'Responsorial Psalm', citation: 'Sample Psalm 1:1–4', congregationResponse: 'Sample psalm response line.', rawText: 'Sample verse.' });
+
+  assert.equal(ask('2026-12-06'), true);
+  assert.deepEqual([psalm('2026-12-06').citation, psalm('2026-12-06').congregationResponse, psalm('2026-12-06').rawText], ['Sample Psalm 1:1-4', 'Sample psalm response line.', '']);
+  assert.equal(ask('2026-12-06'), false, 'asking again changes nothing');
+
+  // A manual edit stays, even with no stanzas, and is not overwritten.
+  service.saveReading({ date: '2026-12-06', readingType: 'Responsorial Psalm', citation: 'Sample Psalm 1:1-4', congregationResponse: 'Sample localized response.', rawText: '' });
+  assert.equal(ask('2026-12-06', 'Sample Psalm 9:1'), false);
+  assert.equal(psalm('2026-12-06').congregationResponse, 'Sample localized response.');
+
+  // A response written into the text is the day's own; none is borrowed over it.
+  service.saveReading({ date: '2026-12-13', readingType: 'Responsorial Psalm', citation: 'Sample Psalm 1:1-4', rawText: 'R. Sample written response.' });
+  assert.equal(ask('2026-12-13'), false);
+
+  // A psalm no other date has keeps the reference alone.
+  assert.equal(ask('2026-12-20', 'Sample Psalm 2:1-4'), true);
+  assert.equal(psalm('2026-12-20').congregationResponse, '');
+
+  // Both text-less entries travel in a backup.
+  const target = laptopDb();
+  createLectionaryWriter(target).write(parseBackup(JSON.parse(JSON.stringify(readAllLectionary(db)))));
+  const restored = createLectionaryService(target);
+  for (const date of ['2026-12-06', '2026-12-20']) assert.deepEqual(restored.getDay(date), service.getDay(date), date);
+});

@@ -248,7 +248,7 @@ export function createMassPlanService(db) {
     slide: db.prepare('SELECT 1 FROM announcement_slides WHERE id = ?'),
     note: db.prepare('SELECT display FROM notes WHERE id = ?'),
     media: db.prepare('SELECT 1 FROM media_assets WHERE id = ?'),
-    reading: db.prepare("SELECT 1 FROM lectionary_readings WHERE liturgical_date = ? AND reading_type = ? AND raw_text <> ''"),
+    reading: db.prepare("SELECT 1 FROM lectionary_readings WHERE liturgical_date = ? AND reading_type = ?"),
     verse: db.prepare(`
       SELECT 1 FROM bible_verses v
       JOIN bible_books b ON b.translation_id = v.translation_id AND b.book_number = v.book_number

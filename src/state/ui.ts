@@ -5,6 +5,7 @@ import { ACTION_IDS, DEFAULT_SHORTCUTS, sanitizeShortcuts, shortcutsFromKeymap, 
 import { DEFAULT_DISPLAY_NAMES } from './shortcut-labels';
 import { DEFAULT_REGION_SETTINGS, type RegionSettings } from './region';
 import { sanitizeMassTimes, type MassTime } from '../../shared/service-schedule.js';
+import type { PreviewMode } from '../../shared/preview-mode.js';
 import type { PlannerTarget } from '../../shared/planner-target.js';
 
 /**
@@ -66,6 +67,8 @@ interface UiState {
   previewOpen: boolean;
   /** A row was just staged from the planner: the operator's preview shows the staged frame until something else goes live. */
   stagePeek: boolean;
+  /** Which view the floating PREVIEW panel was asked for: 'auto' follows what a module staged, 'staged' and 'live' are the toggle's choices. Not persisted. */
+  previewMode: PreviewMode;
   capturingHotkey: boolean;
   /** The keyboard shortcuts. One per action, each with the key combo that runs it. */
   shortcuts: Shortcut[];
@@ -153,6 +156,7 @@ export const useUi = create<UiState>()(
       remoteOpen: false,
       previewOpen: false,
       stagePeek: false,
+      previewMode: 'auto',
       capturingHotkey: false,
       shortcuts: DEFAULT_SHORTCUTS,
       launchpad: [],

@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Scissors, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eraser, Minus, MonitorOff, Plus, Scissors, Search, X } from 'lucide-react';
 import { bridge } from '../live/bridge';
 import { dispatch, useLive } from '../live/store';
-import type { Frame, PassageMark } from '../../shared/live.js';
+import type { Frame, PassageMark, SlideLine } from '../../shared/live.js';
 import { formatRuns, formatSourceId, parseCitation, resolveBookCode, runsOf } from '../../shared/bible-ref.js';
 import { BACKGROUND_COLORS, parseTextStyle, sanitizeTextStyle, type TextStyle } from '../../shared/text-style.js';
 import { ColorField, StyleToolbar } from '../announcements/StyleControls';
-import { SlidePreview } from '../announcements/TextSlideModal';
-import { appendToPlan, addToQueue } from '../planner/plan-api';
+import { appendToPlan } from '../planner/plan-api';
 import { BLOCKS, type LiturgicalBlock, type PlanItem, type PlanSummary } from '../planner/types';
 import { usePlannerT } from '../planner/strings';
+import { defaultPlanId, listedBooks, parsePlace, plansByDate, QUICK_PASSAGES } from '../../shared/bible-screen.js';
+import { translationForLang } from '../../shared/bible-default.js';
+import { isInstalled, translationFooter } from '../../shared/bible-translations.js';
+import { NOT_CACHED_MESSAGE, sortByLabel, translationLabel } from '../../shared/api-bible.js';
+import { ApiBibleBar } from './ApiBibleBar';
+import { scheduleLabel } from '../../shared/mass-schedule.js';
+import { useUi } from '../state/ui';
 import { scriptureSlides } from './projection';
 import { AddNoteOverlayModal } from './AddNoteOverlayModal';
+import { usePreviewSeat } from '../live/previewChannel';
 import { useBibleT } from './strings';
 import type { BibleBook, ChapterInfo, SearchHit, Testament, Translation, Verse } from './types';
 
@@ -44,16 +51,48 @@ function saveOperatorListFontSize(size: number) {
   }
 }
 const STYLE_KEY = 'apccmma.bible.style';
+const PLACE_KEY = 'apccmma.bible.place';
+/** Set only when the operator picks a translation; without it the Bible follows the app language. */
+const TRANSLATION_KEY = 'apccmma.bible.translation';
+
+function readSaved(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSaved(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable: the choice lasts for this session */
+  }
+}
+
+/** "6 Dec" for a plan this year, "6 Dec 2027" for another. */
+const planDay = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+};
+
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 type Scope = 'all' | 'ot' | 'nt' | 'book';
 type DeckFrame = Extract<Frame, { kind: 'deck' }>;
-/** The verse on the projector. It keeps the book and chapter it was sent from, so browsing does not change it. */
+/** The verses on the projector. It keeps the book and chapter it was sent from, so browsing does not change it. */
 interface Projection {
   translationId: string;
   bookNumber: number;
   bookName: string;
   chapter: number;
-  verse: Verse;
+  verses: Verse[];
+  /** Verse numbers that start a new slide, as set when the verses were sent. */
+  breaks: number[];
 }
 
 /** A reference typed in the search box, waiting for its chapter to load before its verses are selected. */
@@ -93,16 +132,24 @@ function LiveBadge({ children }: { children: string }) {
 
 /** Low-profile pill for every action. Primary actions take the gold gradient. */
 const PILL =
-  'flex h-9 shrink-0 items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-[11px] font-semibold uppercase tracking-wider text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-fg/15 bg-panel-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 /** Square icon-only control for the text-size buttons. Kept apart from PILL so no horizontal padding applies. */
 const ICON =
   'grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 /** The search button is the one solid accent button on the page. It has its own full set of classes: stacking it on PILL would leave two backgrounds and two text colours fighting, and the dark one wins. */
 const SEARCH_BUTTON =
   'flex h-9 shrink-0 items-center gap-2 rounded-md border border-accent bg-accent px-5 text-[11px] font-extrabold uppercase tracking-wider text-on-accent transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-40';
+/** The dock's clear controls: icon only below 1280px, icon and label from there up. */
+const CLEAR =
+  'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 text-[11px] font-semibold uppercase tracking-wider text-fg/80 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 xl:px-2.5';
+/** The one green button: it puts the selection on the live screen. */
+const GO_LIVE =
+  'flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-ok bg-ok px-4 text-[11px] font-extrabold uppercase tracking-wider text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok/60 disabled:cursor-not-allowed disabled:opacity-40';
 /** Inputs sit on dark glass so they stay legible over every theme. */
 const FIELD = 'h-9 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs text-fg outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/40';
 const GLASS = 'flex min-h-0 min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-panel p-4';
+/** A translation list in the reader header: its label sits above it, and it narrows before the title does. */
+const PICKER = 'flex w-56 min-w-[11rem] shrink flex-col gap-1 text-[10px] font-bold tracking-[0.12em] text-muted uppercase';
 /** Small section labels above each column, the same as the dashboard. */
 const LABEL = 'text-[11px] font-semibold tracking-wider text-fg/70 uppercase';
 /** The small control that marks a manual slide break, placed at the top-right of a selected verse. */
@@ -124,17 +171,38 @@ function Snippet({ text }: { text: string }) {
   );
 }
 
+/** The options of a translation dropdown: the bundled and imported Bibles first, then the API.Bible ones the user switched on. */
+function TranslationOptions({ translations, localLabel, apiLabel }: { translations: Translation[]; localLabel: string; apiLabel: string }) {
+  const labelled = (tr: Translation) => ({ id: tr.id, label: tr.source === 'api-bible' ? translationLabel(tr.id, tr.name) : tr.name });
+  const local = sortByLabel(translations.filter((tr) => tr.source !== 'api-bible').map(labelled));
+  const api = sortByLabel(translations.filter((tr) => tr.source === 'api-bible').map(labelled));
+  const option = (o: { id: string; label: string }) => <option key={o.id} value={o.id}>{o.label}</option>;
+  if (api.length === 0) return <>{local.map(option)}</>;
+  return (
+    <>
+      <optgroup label={localLabel}>{local.map(option)}</optgroup>
+      <optgroup label={apiLabel}>{api.map(option)}</optgroup>
+    </>
+  );
+}
+
 export function BibleDeck() {
   const t = useBibleT();
   const pt = usePlannerT();
   const [translations, setTranslations] = useState<Translation[] | null>(null);
-  const [translationId, setTranslationId] = useState('WEB');
-  const [compareId, setCompareId] = useState('');
+  const lang = useUi((s) => s.lang);
+  const [pickedBible, setPickedBible] = useState(() => readSaved(TRANSLATION_KEY));
+  const translationId =
+    pickedBible && (!translations || translations.some((tr) => tr.id === pickedBible)) ? pickedBible : translationForLang(lang, translations ?? []);
+  const [pickedCompare, setCompareId] = useState('');
+  const compareId = pickedCompare === translationId ? '' : pickedCompare;
   const [books, setBooks] = useState<BibleBook[]>([]);
   const [testament, setTestament] = useState<Testament>('OT');
-  const [bookNumber, setBookNumber] = useState<number | null>(null);
+  const [startPlace] = useState(() => parsePlace(readSaved(PLACE_KEY)));
+  const [bookNumber, setBookNumber] = useState<number | null>(startPlace.bookNumber);
+  const [bookFilter, setBookFilter] = useState('');
   const [chapters, setChapters] = useState<ChapterInfo[]>([]);
-  const [chapter, setChapter] = useState<number | null>(null);
+  const [chapter, setChapter] = useState<number | null>(startPlace.chapter);
   const [verses, setVerses] = useState<Verse[]>([]);
   /** The chapter the verses above belong to, so a pending reference is applied only to the right chapter. */
   const [loadedKey, setLoadedKey] = useState('');
@@ -142,10 +210,12 @@ export function BibleDeck() {
   const [selected, setSelected] = useState<number[]>([]);
   /** Verse numbers that start a new slide. Only selected verses after the first can be breaks. */
   const [breaks, setBreaks] = useState<number[]>([]);
-  // The one verse on the projector, or null when nothing is projected.
+  // What is on the projector, or null when nothing is projected.
   const [projection, setProjection] = useState<Projection | null>(null);
   // A single click on a live verse waits briefly, in case a second click makes it a double-click.
   const liveOffTimer = useRef<number | null>(null);
+  // The slide sent to the projector, and the slide the floating preview shows while its passage is not on the projector.
+  const [liveIndex, setLiveIndex] = useState(0);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [pendingRange, setPendingRange] = useState<PendingRange | null>(null);
   const [style, setStyle] = useState<TextStyle>(loadStyle);
@@ -158,8 +228,15 @@ export function BibleDeck() {
   const [flash, setFlash] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Shown in place of the verses when an API.Bible chapter is neither cached nor reachable. */
+  const [chapterNotice, setChapterNotice] = useState<string | null>(null);
+  /** Bumped after a NABRE pack is imported, so the books, chapters and verses are read again. */
+  const [packTick, setPackTick] = useState(0);
+  const [importing, setImporting] = useState(false);
   const [plans, setPlans] = useState<PlanSummary[]>([]);
-  const [planId, setPlanId] = useState<number | null>(null);
+  const [pickedPlan, setPlanId] = useState<number | null>(null);
+  const queuePlanId = useLive((s) => s.state.queuePlanId);
+  const planId = plans.some((p) => p.id === pickedPlan) ? pickedPlan : defaultPlanId(plans, localToday(), queuePlanId);
   const [block, setBlock] = useState<LiturgicalBlock>('word');
   const flashRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -179,17 +256,11 @@ export function BibleDeck() {
   useEffect(() => {
     api
       .getTranslations()
-      .then((list) => {
-        setTranslations(list);
-        setTranslationId((current) => (list.some((tr) => tr.id === current) || !list.length ? current : list[0].id));
-      })
+      .then(setTranslations)
       .catch((err) => setError(errorText(err)));
     bridge.plans
       .list()
-      .then((list) => {
-        setPlans(list);
-        setPlanId((current) => current ?? list[0]?.id ?? null);
-      })
+      .then((list) => setPlans(plansByDate(list)))
       .catch(() => undefined);
   }, []);
 
@@ -204,7 +275,7 @@ export function BibleDeck() {
     return () => {
       live = false;
     };
-  }, [translationId]);
+  }, [translationId, packTick]);
 
   useEffect(() => {
     if (bookNumber === null) {
@@ -221,7 +292,7 @@ export function BibleDeck() {
     return () => {
       live = false;
     };
-  }, [translationId, bookNumber]);
+  }, [translationId, bookNumber, packTick]);
 
   useEffect(() => {
     if (bookNumber === null || chapter === null) {
@@ -237,12 +308,21 @@ export function BibleDeck() {
         if (!live) return;
         setVerses(list);
         setLoadedKey(key);
+        setChapterNotice(null);
       })
-      .catch((err) => live && setError(errorText(err)));
+      .catch((err) => {
+        if (!live) return;
+        // An API.Bible chapter that is not cached and cannot be fetched is not a failure of the app: say so in the reader, not as an alert.
+        if (errorText(err).includes(NOT_CACHED_MESSAGE)) {
+          setVerses([]);
+          setLoadedKey(key);
+          setChapterNotice(NOT_CACHED_MESSAGE);
+        } else setError(errorText(err));
+      });
     return () => {
       live = false;
     };
-  }, [translationId, bookNumber, chapter]);
+  }, [translationId, bookNumber, chapter, packTick]);
 
   useEffect(() => {
     if (!compareId || bookNumber === null || chapter === null) {
@@ -261,13 +341,26 @@ export function BibleDeck() {
     };
   }, [compareId, bookNumber, chapter]);
 
+  // The chapter on screen is remembered, and is where the reader opens next time.
+  useEffect(() => {
+    if (bookNumber !== null && chapter !== null) writeSaved(PLACE_KEY, JSON.stringify({ bookNumber, chapter }));
+  }, [bookNumber, chapter]);
+
+  // The Testament tab follows the book the reader opened on.
+  const tabSynced = useRef(false);
+  useEffect(() => {
+    if (tabSynced.current || books.length === 0) return;
+    tabSynced.current = true;
+    const opened = books.find((b) => b.number === startPlace.bookNumber);
+    if (opened) setTestament(opened.testament);
+  }, [books, startPlace]);
+
   // A typed reference selects its verses once its chapter has loaded, so the old chapter's verses are never used.
   useEffect(() => {
     if (!pendingRange || pendingRange.key !== loadedKey) return;
     const numbers = verses.filter((v) => v.verse >= pendingRange.from && v.verse <= pendingRange.to).map((v) => v.verse);
     setSelected(numbers);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(pendingRange.from);
     setPendingRange(null);
   }, [pendingRange, loadedKey, verses]);
@@ -277,8 +370,40 @@ export function BibleDeck() {
     flashRef.current?.scrollIntoView({ block: 'center' });
   }, [flash, verses]);
 
+  /** Picks the operator's own nabre.json and imports it. The text stays on this computer. */
+  const importNabre = async () => {
+    setImporting(true);
+    setError(null);
+    try {
+      const result = await api.importPack();
+      if (result.canceled) return;
+      setTranslations(await api.getTranslations());
+      setPackTick((n) => n + 1);
+      setNotice(t('nabreImported', { count: result.verses ?? 0 }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  /** Removes the imported NABRE text from this computer, after asking. NABRE stays listed with its import banner. */
+  const removeNabre = async () => {
+    if (!window.confirm(t('nabreRemoveConfirm'))) return;
+    setError(null);
+    try {
+      await api.removePack();
+      setTranslations(await api.getTranslations());
+      setPackTick((n) => n + 1);
+      setNotice(t('nabreRemoved'));
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
   const changeTranslation = (id: string) => {
-    setTranslationId(id);
+    setPickedBible(id);
+    writeSaved(TRANSLATION_KEY, id);
     if (id === compareId) setCompareId('');
   };
 
@@ -287,7 +412,6 @@ export function BibleDeck() {
     setChapter(1);
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(null);
     setHits(null);
   };
@@ -296,7 +420,6 @@ export function BibleDeck() {
     setChapter(n);
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(null);
   };
 
@@ -319,7 +442,6 @@ export function BibleDeck() {
     setChapter(delta === 1 ? 1 : (neighbour.chapters ?? 1));
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(null);
     setHits(null);
   };
@@ -344,7 +466,6 @@ export function BibleDeck() {
     setChapter(citation.chapter);
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(null);
     if (citation.from !== undefined) {
       setPendingRange({
@@ -375,6 +496,26 @@ export function BibleDeck() {
     }
   };
 
+  const quickJump = (
+    <div role="group" aria-label={t('quickPassages')} className="flex flex-wrap items-center gap-1.5">
+      {QUICK_PASSAGES.map((passage) => {
+        const book = books.find((b) => b.code === resolveBookCode(passage.book));
+        const english = translations?.find((tr) => tr.id === translationId)?.language === 'en';
+        return (
+          <button
+            key={passage.label}
+            type="button"
+            disabled={!book}
+            onClick={() => goToCitation(passage)}
+            className="h-7 rounded-full border border-fg/15 bg-panel-2 px-3 text-xs font-semibold text-fg/80 transition hover:border-accent/50 hover:text-accent disabled:opacity-40"
+          >
+            {english || !book ? passage.label : `${book.name} ${passage.chapter}`}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const openHit = (hit: SearchHit) => {
     const hitTestament = books.find((b) => b.number === hit.bookNumber)?.testament;
     if (hitTestament) setTestament(hitTestament);
@@ -382,7 +523,6 @@ export function BibleDeck() {
     setChapter(hit.chapter);
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
     setFlash(hit.verse);
     setHits(null);
   };
@@ -418,7 +558,7 @@ export function BibleDeck() {
   })();
 
   /**
-   * The slide for the verse on the projector: that one verse, with its citation. It is built from the projection as it
+   * The slides for the verses on the projector, each with its citation. It is built from the projection as it
    * was sent, so browsing to another chapter does not change what is live.
    */
   const passageSlides = useMemo<DeckFrame | null>(() => {
@@ -427,15 +567,55 @@ export function BibleDeck() {
       kind: 'deck',
       title: '',
       index: 0,
-      slides: scriptureSlides([projection.verse], { bookName: projection.bookName, chapter: projection.chapter }, t('pageLabel')),
-      passage: { translationId: projection.translationId, bookNumber: projection.bookNumber, chapter: projection.chapter, verses: [projection.verse.verse] },
+      slides: scriptureSlides(projection.verses, { bookName: projection.bookName, chapter: projection.chapter }, t('pageLabel'), projection.breaks),
+      passage: { translationId: projection.translationId, bookNumber: projection.bookNumber, chapter: projection.chapter, verses: projection.verses.map((v) => v.verse) },
       style: sanitizeTextStyle(style),
     };
     // `t` is rebuilt each render; the projection and the style are the inputs that change.
   }, [projection, style]);
 
   const slideCount = passageSlides?.slides.length ?? 0;
-  const shownIndex = Math.min(previewIndex, Math.max(0, slideCount - 1));
+  const sentIndex = Math.min(liveIndex, Math.max(0, slideCount - 1));
+
+  // What the floating preview shows: the selection in the open chapter, else what was last sent to the projector. A
+  // chapter or translation still loading is not previewed with the old one's verses.
+  const draft: Projection | null =
+    canUseSelection && chapter !== null && bookNumber !== null && loadedKey === `${translationId}:${bookNumber}:${chapter}`
+      ? { translationId, bookNumber, bookName, chapter, verses: chosen, breaks: activeBreaks }
+      : null;
+  const target = draft ?? projection;
+  const targetKey = target
+    ? [target.translationId, target.bookName, target.chapter, target.verses.map((v) => v.verse).join(), target.breaks.join()].join('|')
+    : '';
+  const targetSlides = useMemo(
+    () => (target ? scriptureSlides(target.verses, { bookName: target.bookName, chapter: target.chapter }, t('pageLabel'), target.breaks) : []),
+    // `target` is rebuilt each render; its key says when the slides change.
+    [targetKey],
+  );
+
+  // On air means the projector holds these very slides, so a new selection or slide break offers GO LIVE again.
+  const slidesText = (slides: SlideLine[][]) => slides.map((lines) => lines.map((line) => line.text).join('\n')).join('\f');
+  const onAir =
+    target !== null &&
+    live.kind === 'deck' &&
+    live.passage?.translationId === target.translationId &&
+    live.passage.bookNumber === target.bookNumber &&
+    live.passage.chapter === target.chapter &&
+    slidesText(live.slides) === slidesText(targetSlides);
+  const shownIndex = Math.min(onAir && live.kind === 'deck' ? live.index : previewIndex, Math.max(0, targetSlides.length - 1));
+
+  /** Sends the previewed passage to the projector, starting at slide `index`. */
+  const sendPreview = (index: number) => {
+    if (!target) return;
+    setProjection(target);
+    setLiveIndex(index);
+  };
+
+  /** Previous and next in the preview. They move the projector too when it shows this passage. */
+  const stepPreview = (index: number) => {
+    setPreviewIndex(index);
+    if (onAir) sendPreview(index);
+  };
 
   /** Returns the live output to idle. The background is a separate layer, so it stays as it is. */
   const resetProjector = () => {
@@ -446,12 +626,46 @@ export function BibleDeck() {
   // Only what is projected, its style, or the slide shown goes live. Selecting a verse does not send it.
   useEffect(() => {
     if (!passageSlides) return;
-    dispatch({ type: 'projector/stage', frame: { ...passageSlides, index: shownIndex } });
+    dispatch({ type: 'projector/stage', frame: { ...passageSlides, index: sentIndex } });
     dispatch({ type: 'projector/take' });
-  }, [passageSlides, shownIndex]);
+  }, [passageSlides, sentIndex]);
+
+  // The passage being chosen (or last sent) shows in the floating PREVIEW panel, staged as the exact slides the projector would draw. Its Prev / Next
+  // move this deck's slide, and its Send Live sends the same slides the dock's GO LIVE does.
+  const reveal = usePreviewSeat('bible', {
+    step: (delta) => stepPreview(Math.min(Math.max(shownIndex + delta, 0), Math.max(0, targetSlides.length - 1))),
+    sendLive: () => sendPreview(shownIndex),
+    owns: (f) => f.kind === 'deck' && f.passage !== undefined,
+    style: () => (
+      <>
+        <StyleToolbar style={style} onChange={changeStyle} />
+        <ColorField
+          label={t('backgroundColor')}
+          prefix={t('backgroundColor')}
+          value={style.bgColor}
+          presets={BACKGROUND_COLORS}
+          onChange={(hex) => changeStyle({ bgColor: hex })}
+          clearLabel={t('noColor')}
+        />
+      </>
+    ),
+  });
+  useEffect(() => {
+    // Once the slides are on the projector they are the live ones, and the panel mirrors them.
+    if (!draft || onAir || targetSlides.length === 0) return;
+    reveal({
+      kind: 'deck',
+      title: '',
+      index: shownIndex,
+      slides: targetSlides,
+      passage: { translationId: draft.translationId, bookNumber: draft.bookNumber, chapter: draft.chapter, verses: draft.verses.map((v) => v.verse) },
+      style: sanitizeTextStyle(style),
+    });
+    // `draft` is rebuilt each render; its key (inside targetKey) says when the slides change.
+  }, [targetKey, shownIndex, onAir, style]);
 
   // ── Verse gestures. A key held while clicking chooses what the click does. ──
-  // P, Q and C are read from the keyboard, not the mouse event, so holding them is enough.
+  // P and C are read from the keyboard, not the mouse event, so holding them is enough.
   const heldKeys = useRef(new Set<string>());
   // The verse the last plain click chose. Shift+click extends from it.
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -463,7 +677,7 @@ export function BibleDeck() {
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return;
       const key = e.key.toLowerCase();
-      if (key === 'p' || key === 'q' || key === 'c') heldKeys.current.add(key);
+      if (key === 'p' || key === 'c') heldKeys.current.add(key);
     };
     const up = (e: KeyboardEvent) => {
       heldKeys.current.delete(e.key.toLowerCase());
@@ -488,11 +702,20 @@ export function BibleDeck() {
    */
   const projectVerse = (v: Verse) => {
     if (chapter === null || bookNumber === null) return;
-    setProjection({ translationId, bookNumber, bookName, chapter, verse: v });
+    setProjection({ translationId, bookNumber, bookName, chapter, verses: [v], breaks: [] });
     setSelected([v.verse]);
     setBreaks([]);
+    setLiveIndex(0);
     setPreviewIndex(0);
     setAnchor(v.verse);
+  };
+
+  /** GO LIVE: every selected verse goes to the projector at once, split at the operator's slide breaks. */
+  const goLive = () => {
+    if (!canUseSelection || chapter === null || bookNumber === null) return;
+    setProjection({ translationId, bookNumber, bookName, chapter, verses: chosen, breaks: activeBreaks });
+    setLiveIndex(0);
+    setPreviewIndex(0);
   };
 
   /** Turns off the verse that is live, and takes it out of the selection. The list and the badge follow the projector. */
@@ -514,26 +737,6 @@ export function BibleDeck() {
     const to = Math.max(anchor ?? n, n);
     const range = verses.filter((v) => v.verse >= from && v.verse <= to).map((v) => v.verse);
     setSelected((current) => [...new Set([...current, ...range])].sort((a, b) => a - b));
-    setPreviewIndex(0);
-  };
-
-  /** Q+click: pushes the verse to the Mass Queue, in the block chosen under the reader. */
-  const queueVerse = async (v: Verse) => {
-    if (chapter === null) return;
-    setError(null);
-    try {
-      await addToQueue([
-        {
-          block,
-          module: 'bible',
-          sourceId: formatSourceId(translationId, bookName, chapter, String(v.verse)),
-          label: `${bookName} ${chapter}:${v.verse} (${translationId})`,
-        },
-      ]);
-      setNotice(t('addedToQueue', { n: 1 }));
-    } catch (err) {
-      setError(errorText(err));
-    }
   };
 
   /** Alt+click: saves the verse as a private operator note, ready to edit in the Liturgical Content Hub. */
@@ -555,25 +758,20 @@ export function BibleDeck() {
   };
 
   /**
-   * One click on a verse. The modifiers are checked in order: Shift extends a range, Q queues, C compares, Alt adds a
+   * One click on a verse. The modifiers are checked in order: Shift extends a range, C compares, Alt adds a
    * note, and P or Ctrl projects. With no modifier the click toggles the verse in the selection.
    */
   const onVerseClick = (e: MouseEvent<HTMLButtonElement>, v: Verse) => {
     // A double click arrives as two clicks. The double-click handler does the work, so the second click is ignored.
     if (e.detail > 1) return;
-    // Q+click only queues. It returns before any selection, projector or preview change, so the live output stays put.
-    if (heldKeys.current.has('q')) {
-      e.preventDefault();
-      e.stopPropagation();
-      return void queueVerse(v);
-    }
     if (e.shiftKey) return extendRange(v.verse);
     const held = heldKeys.current;
     if (held.has('c')) return setCompareVerse(v);
     if (e.altKey) return void noteVerse(v);
     if (held.has('p') || e.ctrlKey) return projectVerse(v);
-    // A single click on the verse that is live turns its output off. Any other click only changes the list.
-    if (liveVerses.includes(v.verse)) {
+    // A single click on a verse that is live on its own turns its output off. Any other click only changes the list,
+    // so deselecting one verse of a live passage never blanks the screen.
+    if (liveVerses.length === 1 && liveVerses[0] === v.verse) {
       const n = v.verse;
       liveOffTimer.current = window.setTimeout(() => {
         liveOffTimer.current = null;
@@ -588,8 +786,7 @@ export function BibleDeck() {
   const toggleVerse = (n: number) => {
     const next = selected.includes(n) ? selected.filter((v) => v !== n) : [...selected, n].sort((a, b) => a - b);
     setSelected(next);
-    setPreviewIndex(0);
-    // A click only changes the list. Double-click, or P or Ctrl, is what sends a verse to the projector.
+    // A click only changes the list. GO LIVE, double-click, or P or Ctrl is what sends verses to the projector.
   };
 
   /** Selects every verse from `from` to `to`. Used by the quick selectors. */
@@ -597,16 +794,15 @@ export function BibleDeck() {
     const numbers = verses.filter((v) => v.verse >= from && v.verse <= to).map((v) => v.verse);
     setSelected(numbers);
     setBreaks([]);
-    setPreviewIndex(0);
   };
 
-  const rangeFrom = selected[0] ?? verses[0]?.verse ?? null;
-  const rangeTo = selected[selected.length - 1] ?? rangeFrom;
+  // The range selectors show the bounds of the selection, and nothing when there is no selection.
+  const rangeFrom = selected[0] ?? null;
+  const rangeTo = selected[selected.length - 1] ?? null;
 
   /** Turns a slide break before a verse on or off. Breaks belong to the current selection only. */
   const toggleBreak = (n: number) => {
     setBreaks((current) => (current.includes(n) ? current.filter((v) => v !== n) : [...current, n]));
-    setPreviewIndex(0);
   };
 
   const changeStyle = (patch: TextStyle) => {
@@ -618,23 +814,15 @@ export function BibleDeck() {
   const handleClearSelection = () => {
     setSelected([]);
     setBreaks([]);
-    setPreviewIndex(0);
-  };
-
-  const sendToQueue = async () => {
-    if (!canUseSelection) return;
-    setError(null);
-    try {
-      await addToQueue(selectionItems(block));
-      setNotice(t('addedToQueue', { n: runs.length }));
-    } catch (err) {
-      setError(errorText(err));
-    }
   };
 
   const sendToPlan = async () => {
     if (!canUseSelection || planId === null) return;
     setError(null);
+    if (currentTranslation?.source === 'api-bible') {
+      setNotice('Plans keep WEB, TGL, CEB or NABRE passages. Switch the translation to add this passage to a plan.');
+      return;
+    }
     try {
       await appendToPlan(planId, selectionItems(block));
       const name = plans.find((p) => p.id === planId)?.name ?? '';
@@ -655,16 +843,16 @@ export function BibleDeck() {
     );
   }
 
-  const shownSlide = passageSlides && slideCount > 0 ? passageSlides.slides[shownIndex] : null;
   const chapterVerseNumbers = verses.map((v) => v.verse);
 
   return (
-    <section aria-labelledby="bible-heading" className="flex flex-col gap-5 p-5">
+    <section aria-labelledby="bible-heading" className="relative flex min-h-0 flex-1 flex-col gap-3 p-5 pb-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto short:gap-3">
       {/* Title and search share one header: the search is an embedded glass field, not a separate form. */}
-      <header className="flex flex-wrap items-end justify-between gap-5">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 id="bible-heading" className="text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{t('title')}</h1>
-          <p className="mt-1 text-sm text-fg/70">{t('subtitle')}</p>
+          <h1 id="bible-heading" className="text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:text-2xl">{t('title')}</h1>
+          <p className="mt-1 text-sm text-fg/70 short:hidden">{t('subtitle')}</p>
         </div>
 
         <form
@@ -711,24 +899,45 @@ export function BibleDeck() {
         </div>
       )}
 
+      {currentTranslation?.source === 'api-bible' && (
+        <ApiBibleBar
+          translation={currentTranslation}
+          onChanged={async () => {
+            setTranslations(await api.getTranslations());
+            setPackTick((n) => n + 1);
+          }}
+        />
+      )}
+
       {translations === null ? (
         <p className="text-sm text-muted">{t('loading')}</p>
       ) : (
         <>
           {/* The three columns fill the window height, so the verse list needs little scrolling. */}
-          <div className="grid min-h-0 gap-4 xl:min-h-[calc(100vh-19rem)] xl:grid-cols-[17rem_11rem_minmax(0,1fr)]">
+          <div className="grid shrink-0 gap-4 max-xl:[&>*]:max-h-[28rem] xl:min-h-[16rem] xl:flex-1 xl:shrink-0 xl:basis-0 xl:grid-cols-[14rem_9rem_minmax(0,1fr)] 2xl:grid-cols-[17rem_11rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
             {/* Column 1: books, with a segmented Old/New Testament control. */}
             <div className={GLASS}>
               <h2 className={LABEL}>{t('booksHeading')}</h2>
+              <input
+                type="search"
+                value={bookFilter}
+                onChange={(e) => setBookFilter(e.target.value)}
+                placeholder={t('filterBooks')}
+                aria-label={t('filterBooks')}
+                className={`${FIELD} w-full shrink-0`}
+              />
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-fg/[0.05] p-1">
                 {(['OT', 'NT'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
-                    aria-pressed={testament === tab}
-                    onClick={() => setTestament(tab)}
+                    aria-pressed={!bookFilter.trim() && testament === tab}
+                    onClick={() => {
+                      setBookFilter('');
+                      setTestament(tab);
+                    }}
                     className={`h-9 rounded-lg text-xs font-bold uppercase transition ${
-                      testament === tab
+                      !bookFilter.trim() && testament === tab
                         ? 'bg-accent/15 text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_30%,transparent)]'
                         : 'text-muted hover:text-fg'
                     }`}
@@ -737,17 +946,19 @@ export function BibleDeck() {
                   </button>
                 ))}
               </div>
-              <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1">
-                {books
-                  .filter((b) => b.testament === testament)
-                  .map((b) => {
+              <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1 pb-4">
+                {/* A filter looks through every book; without one the Testament tab chooses. */}
+                {listedBooks(books, bookFilter, testament).map((b) => {
                     const active = b.number === bookNumber;
                     return (
                       <li key={b.number}>
                         <button
                           type="button"
                           aria-current={active ? 'true' : undefined}
-                          onClick={() => chooseBook(b.number)}
+                          onClick={() => {
+                            setTestament(b.testament);
+                            chooseBook(b.number);
+                          }}
                           className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm transition ${
                             active
                               ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 font-semibold text-accent'
@@ -755,6 +966,9 @@ export function BibleDeck() {
                           }`}
                         >
                           <span className="flex-1 truncate font-serif text-[15px]">{b.name}</span>
+                          {bookFilter.trim() && (
+                            <span className="shrink-0 rounded border border-line px-1 text-[9px] font-bold tracking-wider text-muted">{b.testament}</span>
+                          )}
                           <span className="font-mono text-[11px] text-faint tabular-nums" title={t('chapterCount', { count: b.chapters ?? 0 })}>
                             {b.chapters ?? ''}
                           </span>
@@ -762,6 +976,7 @@ export function BibleDeck() {
                       </li>
                     );
                   })}
+                {bookFilter.trim() && listedBooks(books, bookFilter, testament).length === 0 && <li className="px-3 py-2 text-sm text-muted">{t('noBooks')}</li>}
               </ul>
             </div>
 
@@ -771,7 +986,7 @@ export function BibleDeck() {
               {bookNumber === null ? (
                 <p className="text-sm text-muted">{t('chooseChapter')}</p>
               ) : (
-                <div className="grid min-h-0 flex-1 grid-cols-4 content-start gap-2 overflow-y-auto xl:grid-cols-3">
+                <div className="grid min-h-0 flex-1 grid-cols-4 content-start gap-2 overflow-y-auto pb-4 xl:grid-cols-3">
                   {chapters.map((c) => {
                     const active = c.chapter === chapter;
                     return (
@@ -796,43 +1011,43 @@ export function BibleDeck() {
 
             {/* Column 3: the reader, or search results in the same place. */}
             <div className={`${GLASS} min-w-0`}>
-              <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
-                <div className="mr-auto flex items-center gap-2">
-                  {hits === null && chapter !== null && (
-                    <button type="button" onClick={() => stepChapter(-1)} disabled={!canStepBack} aria-label={t('prevChapter')} title={t('prevChapter')} className={ICON}>
-                      <ChevronLeft size={16} aria-hidden />
-                    </button>
-                  )}
-                  <h2 className="text-2xl font-bold tracking-tight text-fg">
-                    {hits !== null ? t('resultsHeading') : bookName && chapter !== null ? `${bookName} ${chapter}` : t('readerHeading')}
-                  </h2>
-                  {hits === null && chapter !== null && (
-                    <button type="button" onClick={() => stepChapter(1)} disabled={!canStepForward} aria-label={t('nextChapter')} title={t('nextChapter')} className={ICON}>
-                      <ChevronRight size={16} aria-hidden />
-                    </button>
-                  )}
+              {/* One row at every width: the title and size buttons keep their size, and the two translation lists give up theirs. */}
+              <div className="@container shrink-0 border-b border-line pb-3">
+                <div className="flex flex-nowrap items-end gap-2 whitespace-nowrap @3xl:gap-3">
+                  <div className="mr-auto flex shrink-0 items-center gap-1.5">
+                    {hits === null && chapter !== null && (
+                      <button type="button" onClick={() => stepChapter(-1)} disabled={!canStepBack} aria-label={t('prevChapter')} title={t('prevChapter')} className={ICON}>
+                        <ChevronLeft size={16} aria-hidden />
+                      </button>
+                    )}
+                    <h2 className="shrink-0 text-lg font-bold tracking-tight whitespace-nowrap text-fg @3xl:text-2xl">
+                      {hits !== null ? t('resultsHeading') : bookName && chapter !== null ? `${bookName} ${chapter}` : t('readerHeading')}
+                    </h2>
+                    {hits === null && chapter !== null && (
+                      <button type="button" onClick={() => stepChapter(1)} disabled={!canStepForward} aria-label={t('nextChapter')} title={t('nextChapter')} className={ICON}>
+                        <ChevronRight size={16} aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                  <OperatorListFontStepper value={operatorListFontSize} onChange={setOperatorListFontSize} />
+                  <label className={PICKER}>
+                    <span className="truncate">{t('translation')}</span>
+                    <select title={t('translation')} value={translationId} onChange={(e) => changeTranslation(e.target.value)} className={`${FIELD} w-full min-w-[11rem] pr-8`}>
+                      <TranslationOptions translations={translations ?? []} localLabel={t('groupLocal')} apiLabel={t('groupApiBible')} />
+                    </select>
+                  </label>
+                  <label className={PICKER}>
+                    <span className="truncate">{t('compare')}</span>
+                    <select title={t('compare')} value={compareId} onChange={(e) => setCompareId(e.target.value)} className={`${FIELD} w-full min-w-[11rem] pr-8`}>
+                      <option value="">{t('compareNone')}</option>
+                      <TranslationOptions translations={(translations ?? []).filter((tr) => tr.id !== translationId)} localLabel={t('groupLocal')} apiLabel={t('groupApiBible')} />
+                    </select>
+                  </label>
                 </div>
-                <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
-                  {t('translation')}
-                  <select value={translationId} onChange={(e) => changeTranslation(e.target.value)} className={FIELD}>
-                    {(translations ?? []).map((tr) => (
-                      <option key={tr.id} value={tr.id}>{tr.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
-                  {t('compare')}
-                  <select value={compareId} onChange={(e) => setCompareId(e.target.value)} className={FIELD}>
-                    <option value="">{t('compareNone')}</option>
-                    {(translations ?? [])
-                      .filter((tr) => tr.id !== translationId)
-                      .map((tr) => (
-                        <option key={tr.id} value={tr.id}>{tr.name}</option>
-                      ))}
-                  </select>
-                </label>
-                <OperatorListFontStepper value={operatorListFontSize} onChange={setOperatorListFontSize} />
               </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+              {quickJump}
 
               {/* Verse range: the books and chapters are in the columns, so this row only picks which verses. */}
               {hits === null && bookNumber !== null && chapter !== null && (
@@ -848,6 +1063,7 @@ export function BibleDeck() {
                     }}
                     className={FIELD}
                   >
+                    <option value="" disabled>—</option>
                     {chapterVerseNumbers.map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
@@ -863,12 +1079,22 @@ export function BibleDeck() {
                     }}
                     className={FIELD}
                   >
+                    <option value="" disabled>—</option>
                     {chapterVerseNumbers.map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => selectRange(chapterVerseNumbers[0], chapterVerseNumbers[chapterVerseNumbers.length - 1])}
+                    disabled={verses.length === 0}
+                    className="h-7 rounded-full border border-fg/15 bg-panel-2 px-3 text-xs font-semibold whitespace-nowrap text-fg/80 transition hover:border-accent/50 hover:text-accent disabled:opacity-40"
+                  >
+                    {t('selectAll')}
+                  </button>
                 </div>
               )}
+              </div>
 
               {hits !== null ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -881,7 +1107,7 @@ export function BibleDeck() {
                   {hits.length === 0 ? (
                     <p className="text-sm text-muted">{t('noResults')}</p>
                   ) : (
-                    <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
+                    <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2 pb-4">
                       {hits.map((h) => (
                         <li key={`${h.bookNumber}:${h.chapter}:${h.verse}`}>
                           <button
@@ -899,14 +1125,34 @@ export function BibleDeck() {
                     </ul>
                   )}
                 </div>
+              ) : currentTranslation && !isInstalled(currentTranslation) ? (
+                <div role="status" className="flex flex-col items-start gap-3 rounded-xl border border-accent/30 bg-accent/[0.06] p-5">
+                  <h3 className="font-serif text-lg font-semibold text-fg">{t('nabreTitle')}</h3>
+                  <p className="max-w-xl text-sm leading-relaxed text-muted">{t('nabreBody')}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void importNabre()}
+                      disabled={importing}
+                      className="flex h-10 items-center rounded-md bg-accent px-4 text-xs font-bold uppercase text-on-accent hover:brightness-110 disabled:opacity-40"
+                    >
+                      {importing ? t('nabreImporting') : t('nabreImport')}
+                    </button>
+                    <button type="button" onClick={() => changeTranslation('WEB')} className={PILL}>
+                      {t('nabreUseWeb')}
+                    </button>
+                  </div>
+                </div>
               ) : bookNumber === null || chapter === null ? (
                 <p className="text-sm text-muted">{t('chooseChapter')}</p>
+              ) : verses.length === 0 && chapterNotice ? (
+                <p role="status" className="rounded-xl border border-accent/30 bg-accent/[0.06] px-4 py-3 text-sm text-muted">{chapterNotice}</p>
               ) : verses.length === 0 ? (
                 <p className="text-sm text-muted">{t('noVerses')}</p>
               ) : (
                 <>
                 <ShortcutHint />
-                <ol className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2" style={{ fontSize: `${operatorListFontSize}px`, lineHeight: '1.5' }}>
+                <ol title="Double-click or P+Click to project · C+Click to compare · Alt+Click to add note · Shift+Click to select multiple" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2 pb-4" style={{ fontSize: `${operatorListFontSize}px`, lineHeight: '1.5' }}>
                   {verses.map((v) => {
                     const isSelected = selected.includes(v.verse);
                     const isFlash = flash === v.verse;
@@ -963,60 +1209,25 @@ export function BibleDeck() {
                 </ol>
                 </>
               )}
+
+              <div className="mt-auto flex shrink-0 items-center gap-3 border-t border-line pt-2">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-bold text-accent tabular-nums">
+                  {t('selectedCount', { count: selected.length })}
+                  {slideCount > 0 && <span className="text-muted"> · {t('slidesCount', { n: slideCount })}</span>}
+                </span>
+                {currentTranslation && (
+                  <p className="min-w-0 text-[10px] text-faint">
+                    {translationFooter(currentTranslation, t('license'))}
+                  </p>
+                )}
+                {currentTranslation?.id === 'NABRE' && isInstalled(currentTranslation) && (
+                  <button type="button" onClick={() => void removeNabre()} className="ml-auto shrink-0 text-[10px] font-bold uppercase text-muted hover:text-fg">
+                    {t('nabreRemove')}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-
-          {/* Styling and preview. The toolbar sits above the slide, so the operator sees the same look the screen will show. */}
-          {hits === null && shownSlide && (
-            <section aria-label={t('previewHeading')} className={GLASS}>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className={`${LABEL} mr-auto`}>{t('previewHeading')}</h2>
-                <button
-                  type="button"
-                  onClick={() => setPreviewIndex(Math.max(0, shownIndex - 1))}
-                  disabled={shownIndex === 0}
-                  aria-label={t('prevSlide')}
-                  className={ICON}
-                >
-                  <ChevronLeft size={14} aria-hidden />
-                </button>
-                <span className="font-mono text-xs text-muted tabular-nums">{t('slideOf', { n: shownIndex + 1, total: slideCount })}</span>
-                <button
-                  type="button"
-                  onClick={() => setPreviewIndex(Math.min(slideCount - 1, shownIndex + 1))}
-                  disabled={shownIndex >= slideCount - 1}
-                  aria-label={t('nextSlide')}
-                  className={ICON}
-                >
-                  <ChevronRight size={14} aria-hidden />
-                </button>
-              </div>
-              <SlidePreview
-                text={shownSlide.map((line) => line.text).join('\n')}
-                bgSrc={null}
-                style={sanitizeTextStyle(style)}
-                className="aspect-video w-full rounded-[10px] border border-fg/15"
-              />
-              {/* The style is set once and kept, so it stays folded away until it is needed. */}
-              <details className="group rounded-lg border border-line bg-fg/[0.03]">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <span className={LABEL}>{t('stylePanel')}</span>
-                  <ChevronDown size={16} className="text-muted transition group-open:rotate-180" aria-hidden />
-                </summary>
-                <div className="flex flex-col gap-3 border-t border-line p-3">
-                  <StyleToolbar style={style} onChange={changeStyle} />
-                  <ColorField
-                    label={t('backgroundColor')}
-                    prefix={t('backgroundColor')}
-                    value={style.bgColor}
-                    presets={BACKGROUND_COLORS}
-                    onChange={(hex) => changeStyle({ bgColor: hex })}
-                    clearLabel={t('noColor')}
-                  />
-                </div>
-              </details>
-            </section>
-          )}
 
           {noteOpen && canUseSelection && (
             <AddNoteOverlayModal
@@ -1032,84 +1243,74 @@ export function BibleDeck() {
               bookNumber={bookNumber}
               bookName={bookName}
               chapter={chapter}
-              translations={translations}
+              translations={translations.filter(isInstalled)}
               onClose={() => setCompareVerse(null)}
             />
           )}
 
-          {/* Bottom action toolbar: one row. The attribution sits beneath it in small type. */}
-          {hits === null && (
-            <footer className="sticky bottom-3 z-10 flex shrink-0 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[10px] border border-line bg-panel px-4 py-3 shadow-lg shadow-black/20">
-                {/* What is selected, and the controls that change the selection or the screen. */}
-                <div role="group" aria-label={t('selectionGroup')} className="flex flex-wrap items-center gap-2">
-                  <span className="shrink-0 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 font-mono text-[11px] font-bold text-accent tabular-nums">
-                    {selected.length > 0 ? t('selectedCount', { count: selected.length }) : t('selectHint')}
-                  </span>
-                  {slideCount > 0 && <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums">{t('slidesCount', { n: slideCount })}</span>}
-                  <button type="button" onClick={handleClearSelection} disabled={!selected.length} className={PILL}>
-                    <X size={14} aria-hidden /> {t('clearSelection')}
-                  </button>
-                  <button type="button" onClick={() => setBreaks([])} disabled={activeBreaks.length === 0} className={PILL}>
-                    <Scissors size={14} aria-hidden /> {t('clearBreaks')}
-                  </button>
-                  <button type="button" onClick={clearProjection} disabled={!projection} className={PILL}>
-                    Clear projector
-                  </button>
-                </div>
-
-                <span className="hidden h-8 w-px bg-fg/10 xl:block" aria-hidden />
-
-                {/* Where the selection goes: the Mass queue, a plan, or a note on the screen. */}
-                <div role="group" aria-label={t('sendGroup')} className="flex flex-1 flex-wrap items-center gap-2">
-                  <label className="flex shrink-0 items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
-                    {t('blockLabel')}
-                    <select value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className={FIELD}>
-                      {BLOCKS.map((b) => (
-                        <option key={b.id} value={b.id}>{pt(b.titleKey)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" onClick={sendToQueue} disabled={!canUseSelection} className={PILL}>
-                    {t('addToQueue')}
-                  </button>
-                  <label className="flex min-w-[12rem] flex-1 items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
-                    {t('planLabel')}
-                    <select
-                      value={planId ?? ''}
-                      onChange={(e) => setPlanId(Number(e.target.value))}
-                      disabled={plans.length === 0}
-                      className={`${FIELD} min-w-0 flex-1`}
-                    >
-                      {plans.length === 0 && <option value="">{t('noPlanYet')}</option>}
-                      {plans.map((p) => (
-                        <option key={p.id} value={p.id}>{p.liturgicalDate} · {p.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" onClick={sendToPlan} disabled={!canUseSelection || planId === null} className={PILL}>
-                    {t('addToPlan')}
-                  </button>
-                  <button type="button" onClick={() => setNoteOpen(true)} disabled={!canUseSelection} className={PILL}>
-                    Add note overlay
-                  </button>
-                  {noteOverlay && (
-                    <button type="button" onClick={() => dispatch({ type: 'noteOverlay/clear' })} className={PILL}>
-                      Clear note overlay
-                    </button>
-                  )}
-                </div>
-              </div>
-              <p className="px-2 text-[10px] text-faint">
-                {currentTranslation && (
-                  <>
-                    {t('license')}: {currentTranslation.license}. {currentTranslation.attribution}
-                  </>
-                )}
-              </p>
-            </footer>
-          )}
         </>
+      )}
+      </div>
+
+      {/* The action dock: one row below the scrolling area, so it never covers a book, a verse or the licence line. */}
+      {translations !== null && hits === null && (
+        <footer className="flex shrink-0 flex-nowrap items-center gap-2 rounded-[10px] border border-line bg-panel px-3 py-2 shadow-lg shadow-black/20">
+          {/* What is selected, and the controls that change the selection or the screen. */}
+          <div role="group" aria-label={t('selectionGroup')} className="flex shrink-0 items-center gap-1.5">
+            <button type="button" onClick={handleClearSelection} disabled={!selected.length} aria-label={t('clearSelection')} title={t('clearSelection')} className={CLEAR}>
+              <X size={14} aria-hidden />
+              <span className="hidden xl:inline">{t('clearShort')}</span>
+            </button>
+            <button type="button" onClick={() => setBreaks([])} disabled={activeBreaks.length === 0} aria-label={t('clearBreaks')} title={t('clearBreaks')} className={CLEAR}>
+              <Scissors size={14} aria-hidden />
+              <span className="hidden xl:inline">{t('breaksShort')}</span>
+            </button>
+            <button type="button" onClick={clearProjection} disabled={!projection} aria-label={t('clearProjector')} title={t('clearProjector')} className={CLEAR}>
+              <MonitorOff size={14} aria-hidden />
+              <span className="hidden xl:inline">{t('screenShort')}</span>
+            </button>
+          </div>
+
+          {/* Where the selection goes: a plan, or a note on the screen. */}
+          <div role="group" aria-label={t('sendGroup')} className="flex min-w-0 flex-1 items-center gap-2">
+            <label className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+              <span className="sr-only 2xl:not-sr-only">{t('blockLabel')}</span>
+              <select title={t('blockLabel')} value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className={`${FIELD} w-28 2xl:w-48`}>
+                {BLOCKS.map((b) => (
+                  <option key={b.id} value={b.id}>{pt(b.titleKey)}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-1 items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+              <span className="sr-only 2xl:not-sr-only">{t('planLabel')}</span>
+              <select
+                value={planId ?? ''}
+                onChange={(e) => setPlanId(Number(e.target.value))}
+                disabled={plans.length === 0}
+                className={`${FIELD} min-w-0 max-w-[30rem] flex-1`}
+              >
+                {plans.length === 0 && <option value="">{t('noPlanYet')}</option>}
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>{[planDay(p.liturgicalDate), scheduleLabel(p, { short: true }), p.name].filter(Boolean).join(' · ')}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={sendToPlan} disabled={!canUseSelection || planId === null} className={PILL}>
+              {t('addToPlan')}
+            </button>
+            <button type="button" onClick={goLive} disabled={!canUseSelection} className={GO_LIVE}>
+              {t('goLive')}
+            </button>
+            <button type="button" onClick={() => setNoteOpen(true)} disabled={!canUseSelection} className={PILL}>
+              Add note overlay
+            </button>
+            {noteOverlay && (
+              <button type="button" onClick={() => dispatch({ type: 'noteOverlay/clear' })} aria-label="Clear note overlay" title="Clear note overlay" className={ICON}>
+                <Eraser size={14} aria-hidden />
+              </button>
+            )}
+          </div>
+        </footer>
       )}
     </section>
   );
@@ -1126,13 +1327,12 @@ function ShortcutHint() {
   const items: ReactNode[] = [
     'Double-click to project',
     <><Kbd>P</Kbd> +Click to project</>,
-    <><Kbd>Q</Kbd> +Click to queue</>,
     <><Kbd>C</Kbd> +Click to compare</>,
     <><Kbd>Alt</Kbd> +Click to add note</>,
     'Shift+click to select multiple',
   ];
   return (
-    <div role="note" className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg/80">
+    <div role="note" className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg/80 short:hidden">
       <span aria-hidden className="text-muted">ⓘ</span>
       {items.map((item, i) => (
         <span key={i} className="flex items-center gap-2">
@@ -1213,7 +1413,7 @@ function OperatorListFontStepper({ value, onChange }: { value: number; onChange:
   const step = (delta: number) => onChange(clampOperatorListFont(value + delta));
 
   return (
-    <div role="group" aria-label="Verse text size" className="flex items-center gap-1.5">
+    <div role="group" aria-label="Verse text size" className="flex shrink-0 items-center gap-1">
       <button
         type="button"
         onClick={() => step(-1)}

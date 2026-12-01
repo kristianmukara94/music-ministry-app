@@ -40,6 +40,7 @@ import { setupPwSessions } from './pw-sessions.js';
 import { setupPlanAppearance } from './plan-appearance.js';
 import { seedBible } from './bible-seed.js';
 import { setupBible } from './bible.js';
+import { restoreKeptPack } from './bible-pack.js';
 import { seedRosary, setupRosary } from './rosary.js';
 import { queueFromPlanItems, readQueueState, writeQueueState } from './queue-state.js';
 import { openSessionStore } from './session-store.js';
@@ -2077,7 +2078,10 @@ app.whenReady().then(() => {
     // The app still starts. The Bible module shows an empty list until the data is fixed.
     console.error('Bible seed failed:', err);
   }
-  setupBible(announcements.db);
+  // NABRE is the operator's own import; a kept copy of the pack refills it after a restored or rebuilt database.
+  const biblePackDir = path.join(app.getPath('userData'), 'bible-packs');
+  restoreKeptPack(announcements.db, biblePackDir);
+  setupBible(announcements.db, { packDir: biblePackDir });
   seedRosary(announcements.db);
   setupRosary(announcements.db);
   // Every window reads the notes again after a save or a delete, so Notes & Prayers and Go Live's Order of Holy Mass stay in step.

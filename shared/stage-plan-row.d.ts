@@ -28,9 +28,10 @@ export function songTitleFrame(hymn: StageHymn & { composer?: string | null }, s
 export function songRowActions(row: StageRow | null | undefined, index: number, hymn: StageHymn | null | undefined): StageAction[] | null;
 export function mirrorSource<P extends { paused: boolean; staged: Frame; live: Frame; beforeBlackout?: Frame | null }>(
   projector: P,
-  options?: { mirror?: boolean; peek?: boolean; ignoreBlackout?: boolean },
+  options?: { mirror?: boolean; peek?: boolean; ignoreBlackout?: boolean; forceLive?: boolean },
 ): Frame;
 
-export const SHOW_STAGED_UI: Readonly<{ stagePeek: true; previewOpen: true }>;
+export function titleRepeatsSlot(label: string | null | undefined, names: readonly (string | null | undefined)[]): boolean;
+export const SHOW_STAGED_UI: Readonly<{ stagePeek: true; previewOpen: true; previewMode: 'auto' }>;
 export function frameKey(frame: Frame | null | undefined): string;
 export function previewBadge(state: { projectorOn: boolean; paused: boolean; stagePeek: boolean }): { id: 'staged' | 'off' | 'paused' | 'live'; label: string };

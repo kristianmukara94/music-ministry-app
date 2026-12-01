@@ -4,7 +4,7 @@
 
 import { wrappedLineCount } from './prayer-metrics.js';
 import { manualParts, normalizeSplit } from './prayer-split.js';
-import { prayerSlidesFor } from './prayer-slides.js';
+import { prayerSlidesFor, unitsOf } from './prayer-slides.js';
 import { blockTops } from './text-area.js';
 
 export { manualParts, normalizeSplit };
@@ -87,7 +87,10 @@ export function placeBreak(body, split, k) {
  */
 export function splitSummaryOf(note) {
   const result = prayerSlidesFor(note.body ?? '', normalizeSplit(note.split, note.body ?? ''));
-  return { mode: result.mode, slides: result.pages.length, manualBreaks: result.manualBreaks, automaticSlides: result.automaticSlides };
+  // Count the slides as the screen draws them (headline included), so the panel and the preview always agree.
+  const slides = screenPagesOf(note).length;
+  const extra = slides - result.pages.length;
+  return { mode: result.mode, slides, manualBreaks: result.manualBreaks, automaticSlides: result.automaticSlides + extra };
 }
 
 /** The slides a prayer is shown as, each with the size it is drawn at: `{ text, fontPx }`. A prayer with no split is one slide. */
@@ -96,10 +99,36 @@ export function splitSummaryOf(note) {
  * the live preview and the projector show (see shared/prayer-slides.js), so every surface has the same number of slides and the same breaks.
  */
 export function screenPagesOf(note) {
-  const pages = prayerSlidesFor(note.body ?? '', normalizeSplit(note.split, note.body ?? '')).pages;
+  const split = normalizeSplit(note.split, note.body ?? '');
+  let pages = prayerSlidesFor(note.body ?? '', split).pages;
+  // The shared split fits a box without the headline; the screen draws the headline too, so a page that is too tall under it is split
+  // again here. Exact splits (slides typed on air) never gain slides.
+  if (!(split?.mode === 'manual' && split.exact === true)) {
+    pages = pages.flatMap((p) => (fitsScreen(p.text, note.title, p.fontPx) ? [p] : refit(p.text, note.title, p.fontPx)));
+  }
   // The block the screen draws is the headline and the body together, so the shared top and the short-slide rule use that height.
   const tops = blockTops(pages.map((p) => screenBlockHeightPx(p.text, note.title, p.fontPx)));
   return pages.map((p, i) => ({ text: p.text, fontPx: p.fontPx, top: tops[i].top, centred: tops[i].centred }));
+}
+
+/** A page too tall under the headline, as the fewest pages that fit: filled greedily by sentence, then by word. Returns `[{ text, fontPx }]`. */
+function refit(text, title, fontPx) {
+  const units = unitsOf(text).flatMap((u) =>
+    fitsScreen(u.text, title, fontPx)
+      ? [u]
+      : u.text.split(' ').map((w, i) => ({ text: w, joiner: i === 0 ? u.joiner : ' ' })),
+  );
+  const out = [];
+  let cur = '';
+  for (const u of units) {
+    const next = cur ? cur + u.joiner + u.text : u.text;
+    if (cur && !fitsScreen(next, title, fontPx)) {
+      out.push(cur);
+      cur = u.text;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out.map((t) => ({ text: t, fontPx }));
 }
 
 /** The height the headline and the body take on the screen, in pixels: the block the top and the centring are set from. */

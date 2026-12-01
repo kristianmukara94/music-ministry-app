@@ -51,6 +51,7 @@ const PRAYER_LABELS: Record<string, RosaryKey> = {
   glory_be: 'prayer_glory_be',
   fatima: 'prayer_fatima',
   hail_holy_queen: 'prayer_hail_holy_queen',
+  concluding: 'prayer_concluding',
   litany_loreto: 'prayer_litany_loreto',
   st_michael: 'prayer_st_michael',
 };
@@ -64,7 +65,7 @@ const GROUPS: { key: GroupKey; label: string; hint?: string }[] = [
   { key: 'closing', label: 'Closing Prayers' },
 ];
 const OPENING_PRAYERS = ['creed', 'our_father', 'hail_mary', 'glory_be', 'fatima'];
-const CLOSING_PRAYERS = ['hail_holy_queen', 'litany_loreto', 'st_michael'];
+const CLOSING_PRAYERS = ['hail_holy_queen', 'st_michael', 'litany_loreto', 'concluding'];
 
 /** One entry in the editor's rail. Mysteries are identified by set and decade, prayers by key. */
 interface Item {
@@ -500,7 +501,7 @@ function DeckSequence({ presentation }: { presentation: RosaryPresentation }) {
       label: 'Each decade ×5',
       chips: [chip('Announce'), chip('Our Father'), chip('Hail Mary ×10'), chip('Glory Be'), opt('O My Jesus (Fatima)', presentation.fatima)],
     },
-    { label: 'Closing', chips: [chip('Hail Holy Queen'), opt('Litany of Loreto', presentation.litany), opt('St. Michael', presentation.stMichael)] },
+    { label: 'Closing', chips: [chip('Hail Holy Queen'), opt('St. Michael', presentation.stMichael), opt('Litany of Loreto', presentation.litany), chip('Concluding Prayer')] },
   ];
   return (
     <section aria-labelledby="rosary-sequence-heading" className={`${CARD} flex flex-col gap-3 p-4`}>
@@ -572,13 +573,13 @@ function PresentationOptions({
           checked={value.stMichael}
           onChange={(stMichael) => onChange({ stMichael })}
           title="Include St. Michael the Archangel Prayer"
-          detail={empty('st_michael') ? 'No text yet: add it under Closing Prayers.' : 'Said at the very end, after the closing prayers.'}
+          detail={empty('st_michael') ? 'No text yet: add it under Closing Prayers.' : 'Said after the Hail Holy Queen.'}
         />
         <Toggle
           checked={value.litany}
           onChange={(litany) => onChange({ litany })}
           title="Include Litany of Loreto"
-          detail={empty('litany_loreto') ? 'No text yet: add the parish’s approved litany under Closing Prayers.' : 'Said after the Hail Holy Queen.'}
+          detail={empty('litany_loreto') ? 'No text yet: add the parish’s approved litany under Closing Prayers.' : 'Said before the Concluding Prayer.'}
         />
       </div>
 

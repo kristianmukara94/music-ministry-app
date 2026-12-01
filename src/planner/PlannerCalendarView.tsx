@@ -84,6 +84,7 @@ const SURFACE = 'bg-[var(--cal-surface)]';
 const TEXT = 'text-[var(--cal-text)]';
 const MUTED = 'text-[var(--cal-muted)]';
 const GOLD = 'text-[var(--cal-gold)]';
+const DONE = 'text-[var(--cal-done)]';
 const ROUND_BTN = `grid size-10 place-items-center rounded-full border border-[var(--cal-border-hover)] ${TEXT} transition hover:border-[var(--cal-gold)] hover:text-[var(--cal-gold)] focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`;
 
 export interface CalendarMonth {
@@ -204,7 +205,17 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
     setPopover({ iso, top: Math.max(8, Math.min(box.top + 40, window.innerHeight - 300)), left: Math.max(8, Math.min(box.left + 8, window.innerWidth - width - 8)) });
   };
 
-  /** The Mass badge: ready (every slot the day needs is filled) or how many of them are filled, edged in the day's colour. */
+  /** A chip's second line: how far the plan is, as a bar and a fraction. Gold while in progress, emerald when complete. */
+  const progressLine = (done: number, total: number, complete: boolean) => (
+    <span className={`flex items-center gap-1.5 ${complete ? DONE : GOLD}`}>
+      <span aria-hidden className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--cal-border-hover)]">
+        <span className="block h-full rounded-full bg-current" style={{ width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }} />
+      </span>
+      <span className="shrink-0 font-mono text-[10px] leading-none tabular-nums">{done}/{total}</span>
+    </span>
+  );
+
+  /** The Mass badge: its name or time, and how many of the slots the day needs are filled, edged in the day's colour. */
   const massBadge = (iso: string, plan: PlanSummary) => {
     const day = days.get(iso)!;
     const filled = new Set(plan.filledSlots ?? []);
@@ -219,18 +230,20 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
         onClick={() => onOpen({ kind: 'mass', id: plan.id })}
         aria-label={`${schedule ? t('calOpenSchedule', { schedule: scheduleText(t, plan) }) : t('calOpenMass')}: ${plan.name}`}
         title={schedule ? `${scheduleText(t, plan)}\n${plan.name}` : plan.name}
-        className={`pointer-events-auto z-10 flex min-w-0 items-center gap-1.5 rounded-md border border-l-[3px] px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${COLOR_EDGE[day.color]} ${
-          ready ? 'border-ok/60 bg-ok/15 text-ok hover:bg-ok/25' : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT} hover:border-[var(--cal-gold)]`
+        className={`pointer-events-auto z-10 flex min-w-0 flex-col gap-1 rounded-md border border-l-[3px] px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${COLOR_EDGE[day.color]} ${
+          ready ? `border-[var(--cal-done)]/60 bg-[var(--cal-done)]/15 ${DONE} hover:bg-[var(--cal-done)]/25` : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT} hover:border-[var(--cal-gold)]`
         }`}
       >
-        {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Church size={12} className="shrink-0" aria-hidden />}
-        <span className="truncate">{schedule ? scheduleText(t, plan, true) : ready ? t('calMassReady') : t('calBadgeMass')}</span>
-        {!ready && <span className="ml-auto shrink-0 font-mono tabular-nums opacity-90">{done}/{day.required.length}</span>}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Church size={12} className="shrink-0" aria-hidden />}
+          <span className="truncate">{schedule ? scheduleText(t, plan, true) : ready ? t('calMassReady') : t('calBadgeMass')}</span>
+        </span>
+        {progressLine(done, day.required.length, ready)}
       </button>
     );
   };
 
-  /** The Praise & Worship badge, in amber: ready, or how many of its slots are ready. */
+  /** The Praise & Worship badge: gold while in progress, emerald when ready, with how many of its slots are ready. */
   const pwBadge = (session: PwSessionSummary) => {
     const progress = pwProgress.get(session.id);
     const ready = progress !== undefined && progress.total > 0 && progress.ready === progress.total;
@@ -241,17 +254,17 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
         onClick={() => onOpen({ kind: 'pw', id: session.id })}
         aria-label={`${t('calOpenPw')}: ${session.name}`}
         title={session.name}
-        className={`pointer-events-auto z-10 flex min-w-0 items-center gap-1.5 rounded-md border px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
-          ready ? 'border-ok/60 bg-ok/15 text-ok hover:bg-ok/25' : `border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 ${GOLD} hover:bg-[var(--cal-gold)]/25`
+        className={`pointer-events-auto z-10 flex min-w-0 flex-col gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
+          ready ? `border-[var(--cal-done)]/60 bg-[var(--cal-done)]/15 ${DONE} hover:bg-[var(--cal-done)]/25` : `border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 ${GOLD} hover:bg-[var(--cal-gold)]/25`
         }`}
       >
-        {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Guitar size={12} className="shrink-0" aria-hidden />}
-        <span className="truncate">{ready ? t('calPwReady') : t('calBadgePw')}</span>
-        {!ready && (
-          <span className="ml-auto shrink-0 font-mono tabular-nums opacity-90">
-            {progress ? `${progress.ready}/${progress.total}` : session.segmentCount}
-          </span>
-        )}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Guitar size={12} className="shrink-0" aria-hidden />}
+          <span className="truncate">{ready ? t('calPwReady') : t('calBadgePw')}</span>
+          {/* Until the session has been read, only its slot count is known. */}
+          {!progress && <span className="ml-auto shrink-0 font-mono tabular-nums opacity-90">{session.segmentCount}</span>}
+        </span>
+        {progress && progressLine(progress.ready, progress.total, ready)}
       </button>
     );
   };
@@ -299,7 +312,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
         <div role="grid" aria-labelledby="planner-calendar-title" className="min-w-[56rem] p-3">
           <div role="row" className="grid grid-cols-7 gap-1.5 pb-1.5">
             {weekdayNames.map((name, i) => (
-              <div key={name} role="columnheader" aria-label={weekdayLong[i]} className={`px-2 text-xs font-extrabold tracking-widest uppercase ${i === 0 ? GOLD : MUTED}`}>
+              <div key={name} role="columnheader" aria-label={weekdayLong[i]} className={`px-2 text-xs font-extrabold tracking-widest uppercase ${i === 0 ? 'rounded-md bg-[var(--cal-gold)]/20 py-1 text-[var(--cal-date)]' : MUTED}`}>
                 {name}
               </div>
             ))}
@@ -307,7 +320,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           <div className="flex flex-col gap-1.5">
             {weeks.map((week) => (
               <div key={week[0]} role="row" className="grid grid-cols-7 gap-1.5">
-                {week.map((iso) => {
+                {week.map((iso, weekday) => {
                   const day = days.get(iso)!;
                   const massOnDay = massByDate.get(iso) ?? [];
                   const pwOnDay = pwByDate.get(iso) ?? [];
@@ -321,6 +334,9 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                   const isToday = iso === today;
                   const selected = iso === selectedDate;
                   const festive = day.rank !== 'weekday';
+                  const solemnity = day.rank === 'solemnity';
+                  // A Sunday or solemnity of this month with no Holy Mass planned yet is flagged, and its create button reads Add Mass.
+                  const unplanned = kind === 'mass' && inMonth && count === 0 && (weekday === 0 || solemnity);
                   // The parish's own title replaces the Ordo name in the cell; the Ordo name stays in the tooltip and the label.
                   const defaultOrdoTitle = day.rank === 'weekday' ? shortDayName(day.name) : day.name;
                   const customNote = customNoteOf(iso);
@@ -338,7 +354,9 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                       className={`group relative flex min-h-[10rem] flex-col overflow-hidden rounded-lg border transition ${
                         selected
                           ? 'border-[var(--cal-gold)] bg-[var(--cal-gold)]/10 ring-1 ring-[var(--cal-gold)]'
-                          : 'border-[var(--cal-border)] bg-[var(--cal-cell)] hover:border-[var(--cal-border-hover)] hover:bg-[var(--cal-cell-hover)]'
+                          : solemnity
+                            ? 'border-[var(--cal-border)] bg-[var(--cal-solemnity)] hover:border-[var(--cal-border-hover)] hover:bg-[var(--cal-solemnity-hover)]'
+                            : 'border-[var(--cal-border)] bg-[var(--cal-cell)] hover:border-[var(--cal-border-hover)] hover:bg-[var(--cal-cell-hover)]'
                       } ${inMonth ? '' : 'opacity-40'}`}
                     >
                       {/* The whole cell picks the day; the badges and the create button sit above it as their own buttons. */}
@@ -406,17 +424,27 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                       <div className="pointer-events-none relative mt-auto flex flex-none flex-col gap-1 p-1.5 pl-2.5">
                         {shownBadges}
                         {moreCount > 0 && <span className={`px-1 text-[11px] font-bold ${MUTED}`}>{t('calMore', { n: moreCount })}</span>}
-                        <button
-                          type="button"
-                          onClick={() => setCreateFor(iso)}
-                          aria-label={kind === 'mass' && massOnDay.length > 0 ? `${t('addSchedule')}: ${longDate(iso)}` : t('calCreateFor', { date: longDate(iso) })}
-                          className={`pointer-events-auto z-10 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 px-1.5 py-1 text-[11px] font-extrabold tracking-wide uppercase ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
-                            count === 0 && selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
-                          }`}
-                        >
-                          <Plus size={12} strokeWidth={3} aria-hidden />
-                          {t('calCreatePlan')}
-                        </button>
+                        <div className="grid">
+                          {unplanned && (
+                            <span
+                              aria-hidden
+                              className={`self-center justify-self-start rounded-full border border-dashed border-[var(--cal-border-hover)] px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase [grid-area:1/1] ${MUTED} ${selected ? 'opacity-0' : 'group-focus-within:opacity-0 group-hover:opacity-0'}`}
+                            >
+                              {t('calNoPlanShort')}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setCreateFor(iso)}
+                            aria-label={kind === 'mass' && massOnDay.length > 0 ? `${t('addSchedule')}: ${longDate(iso)}` : t('calCreateFor', { date: longDate(iso) })}
+                            className={`pointer-events-auto z-10 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 px-1.5 py-1 text-[11px] font-extrabold tracking-wide uppercase [grid-area:1/1] ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
+                              count === 0 && selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+                            }`}
+                          >
+                            <Plus size={12} strokeWidth={3} aria-hidden />
+                            {unplanned ? t('calAddMass') : t('calCreatePlan')}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -439,7 +467,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
         <span className="ml-auto inline-flex flex-wrap items-center gap-3 font-semibold">
           {kind === 'mass' && <span className="inline-flex items-center gap-1"><Church size={13} aria-hidden /> {t('calBadgeMass')}</span>}
           {kind === 'pw' && <span className={`inline-flex items-center gap-1 ${GOLD}`}><Guitar size={13} aria-hidden /> {t('calBadgePw')}</span>}
-          <span className="inline-flex items-center gap-1 text-ok"><Check size={13} strokeWidth={3} aria-hidden /> {t('calReady')}</span>
+          <span className={`inline-flex items-center gap-1 ${DONE}`}><Check size={13} strokeWidth={3} aria-hidden /> {t('calReady')}</span>
         </span>
       </div>
 

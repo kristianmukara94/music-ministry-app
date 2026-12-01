@@ -24,6 +24,7 @@ import {
 } from './mass-slots.js';
 import { MASS_FLOW } from './mass-flow.js';
 import { plannerT } from './planner-i18n.js';
+import { titleRepeatsSlot } from './stage-plan-row.js';
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 const hymn = (id, extra = {}) => ({ module: 'lyrics', sourceId: String(id), label: `Hymn ${id}`, ...extra });
@@ -186,13 +187,37 @@ test('the planner shows the four parts of the Mass as collapsible, with a number
   assert.match(plan, /MASS_SECTIONS\.map\(\(section\) =>/);
   assert.match(plan, /slotsOfSection\(section\.id\)\.map\(slotRow\)/);
   assert.match(plan, /<MassItemSelect/);
-  assert.match(plan, /t\(slot\.kind === 'song' \? 'slotAddHymn' : 'slotAddItem'\)/);
+  // The add button is named for what the slot takes.
+  assert.match(plan, /const addKey = slot\.id === 'psalm' \? 'slotAddPsalm' : slot\.kind === 'reading' \? 'slotAddReading' : slot\.kind === 'song' \? 'slotAddHymn' : 'slotAddItem';/);
   assert.match(plan, /onDrop=\{\(e\) => \{\s+e\.preventDefault\(\);\s+setOverSlot\(null\);\s+setPicking\(null\);\s+onDropOnSlot\(slot\.id\);/, 'a drop on a slot fills it');
   const planner = read('src/planner/MassPlanner.tsx');
   assert.match(planner, /<HolyMassPlan\b/);
   assert.match(planner, /<MassTemplates\b/);
   assert.match(planner, /\{t\('templates'\)\}/, 'the Templates button sits in the toolbar');
   assert.ok(planner.indexOf("t('backToCalendar')") < planner.indexOf("t('templates')"));
+});
+
+test('a reading card whose title repeats its slot shows the Scripture reference instead', () => {
+  assert.equal(titleRepeatsSlot('Responsorial Psalm', ['Salmong Tugunan', 'Responsorial Psalm']), true);
+  assert.equal(titleRepeatsSlot(' FIRST  READING ', ['First Reading']), true);
+  assert.equal(titleRepeatsSlot('Sample sung psalm', ['Responsorial Psalm']), false);
+  assert.equal(titleRepeatsSlot('', ['', undefined]), false);
+  assert.match(read('src/planner/HolyMassPlanner.tsx'), /<ReadingTitle\s/);
+  assert.match(read('src/planner/PsalmCitation.tsx'), /const promoted = repeats && citation !== '';/);
+});
+
+test("a filled card's actions: its edit button never opens the Live preview, and Remove stands apart behind a divider", () => {
+  const plan = read('src/planner/HolyMassPlanner.tsx');
+  assert.match(plan, /if \(!open\) onEdit\(index\);/);
+  assert.match(plan, /bg-line-strong" \/>\s+<button\s+type="button"\s+onClick=\{\(\) => onClear\(slot\.id\)\}/);
+  assert.match(read('src/planner/MassPlanner.tsx'), /onEdit=\{\(index\) => void previewEditedCard\(items\[index\]\.module, \(\) => stageRow\(index\)\)\}/);
+  const routing = read('src/planner/routing.ts');
+  const edit = routing.slice(routing.indexOf('export async function previewEditedCard'), routing.indexOf('async function biblePassageFrame'));
+  assert.doesNotMatch(edit, /setUi\(|SHOW_STAGED_UI/, 'editing a card changes no window');
+});
+
+test("the saved psalm response keeps its own casing under the Planner's AA", () => {
+  assert.match(read('src/planner/PsalmResponseNotice.tsx'), /psalm-response-callout [^"]*normal-case/);
 });
 
 test('the picker is a combobox filtered by the Holy Mass scope and the slot\'s song category', () => {
@@ -211,12 +236,16 @@ test('the picker is a combobox filtered by the Holy Mass scope and the slot\'s s
   assert.match(pick, /document\.addEventListener\('mousedown', onDown\)/, 'a click outside closes it');
 });
 
-test('every slot\'s picker has the Songs, Prayer Notes & Passages and Create Custom Note tabs', () => {
+test('every slot\'s picker has the Songs, Lectionary, Prayer Notes & Passages and Create Custom Note tabs', () => {
   const pick = read('src/planner/MassItemSelect.tsx');
   assert.match(pick, /role="tablist"/);
-  for (const key of ['pickerTabSongs', 'pickerTabPrayers', 'pickerTabCustom']) assert.ok(pick.includes(`t('${key}')`), key);
+  for (const key of ['pickerTabSongs', 'tab_lectionary', 'pickerTabPrayers', 'pickerTabCustom']) assert.ok(pick.includes(`t('${key}')`), key);
   // A slot opens on the tab that suits it, but any slot can switch to any tab.
-  assert.match(pick, /useState<Tab>\(slot\.kind === 'song' \? 'songs' : 'prayers'\)/);
+  assert.match(pick, /const LECTIONARY_SLOTS = \['first-reading', 'psalm', 'second-reading', 'gospel'\];/);
+  assert.match(pick, /useState<Tab>\(LECTIONARY_SLOTS\.includes\(slot\.id\) \? 'lectionary' : slot\.kind === 'song' \? 'songs' : 'prayers'\)/);
+  // The empty song list widens in one click, and the Planner's AA case does not reach the picker.
+  for (const key of ['pickerShowMass', 'pickerShowAll']) assert.ok(pick.includes(`t('${key}')`), key);
+  assert.match(pick, /bg-surface normal-case/);
   // The prayers tab offers every Mass Order part and the prayers in Notes & Prayers, never an operator-only note.
   assert.match(pick, /for \(const part of allMassParts\(\)\)/);
   assert.match(pick, /rows\.filter\(\(n\) => n\.display !== 'operator'\)/);

@@ -32,7 +32,7 @@ export const TITLE_BAR_COLOURS = {
 };
 
 /** The height of the title bar in CSS pixels. Matches the top bar. */
-export const TITLE_BAR_HEIGHT = 48;
+export const TITLE_BAR_HEIGHT = 46;
 
 /** The overlay options for a theme. Unknown themes fall back to the default. */
 export function titleBarOverlayFor(theme, date = new Date()) {

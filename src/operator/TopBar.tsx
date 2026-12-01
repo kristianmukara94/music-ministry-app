@@ -19,22 +19,26 @@ import { liveCommands, stepWelcomeSlide, welcomeSlidePosition } from './actions'
  * out so they still click. The right edge is left clear for the Windows minimise, maximise and close buttons.
  *
  * Three zones, left to right:
- *   A. Master output and safety transport: Blackout, Pause Projector, Go Live (Back to Main Live), Stop.
- *   B. Live outputs (Welcome Screen, Announcements, Lower 3rd with its Pause) | workspace views (Preview).
- *   C. Hardware and connection switches: Remote, Projector.
+ *   A. Safety (Blackout, Pause) and broadcast transport (Go Live / Back to Main Live, Stop).
+ *   B. Live outputs, one segmented control: Welcome Screen, Announcements, Lower 3rd with its Pause.
+ *   C. Booth side, pinned right: Preview, then the Remote and Projector switches, then a rule before the window's caption buttons.
  */
 const DRAG = '[-webkit-app-region:drag]';
 const NO_DRAG = '[-webkit-app-region:no-drag]';
 
 const BASE =
-  'relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+  'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
-type Tone = { idle: string; active: string };
+/** `size`: the height class, when a control is not the bar's ordinary 32px. */
+type Tone = { idle: string; active: string; size?: string };
 
-/** Blackout: a solid gold button, the one control that must always be easy to find. Dark red and breathing while the screen is black. */
+/** A segment sits inside the 32px segmented control, less its border and 2px padding. */
+const SEGMENT_SIZE = 'h-[26px]';
+
+/** Blackout: a solid amber warning pill, the one control that must always be easy to find. Dark red and breathing while the screen is black. */
 const EMERGENCY: Tone = {
-  idle: 'rounded-md border border-accent/60 bg-accent px-2.5 py-1.5 text-sm font-extrabold tracking-normal text-on-accent uppercase min-[1366px]:tracking-wide shadow-[0_0_14px_color-mix(in_oklab,var(--color-accent)_35%,transparent)] hover:brightness-110',
-  active: 'blackout-breathe rounded-md border border-danger bg-danger/20 px-2.5 py-1.5 font-extrabold tracking-normal uppercase min-[1366px]:tracking-wide text-danger',
+  idle: 'rounded-full border border-warn bg-warn px-2.5 py-1.5 text-sm font-extrabold tracking-normal text-canvas uppercase min-[1366px]:tracking-wide hover:brightness-110',
+  active: 'blackout-breathe rounded-full border border-danger bg-danger/20 px-2.5 py-1.5 font-extrabold tracking-normal uppercase min-[1366px]:tracking-wide text-danger',
 };
 
 /** The shared button chrome: a faint surface, a one-pixel border, icon and label. Every non-emergency control starts from it. */
@@ -52,12 +56,15 @@ const STOP: Tone = {
   active: '',
 };
 
-/** Live outputs: the chrome until one is showing, then gold with a glow, so the operator sees at a glance what the congregation sees. */
+/** Live outputs: borderless segments until one is showing, then tinted gold, so the operator sees at a glance what the congregation sees. */
 const OUTPUT: Tone = {
-  idle: CHROME,
-  active:
-    'rounded-md border border-accent/70 bg-accent/15 px-2.5 py-1.5 text-accent ring-1 ring-accent/30 shadow-[0_0_14px_color-mix(in_oklab,var(--color-accent)_45%,transparent)]',
+  idle: 'rounded-[7px] px-2.5 text-fg/90 hover:bg-fg/[0.08] hover:text-fg',
+  active: 'rounded-[7px] bg-accent/20 px-2.5 font-semibold text-accent hover:bg-accent/25',
+  size: SEGMENT_SIZE,
 };
+
+/** The on-air Welcome and Lower 3rd capsules: a lit segment split in two. */
+const CAPSULE = `flex ${SEGMENT_SIZE} shrink-0 items-stretch overflow-hidden rounded-[7px] bg-accent/20 text-xs font-semibold whitespace-nowrap text-accent min-[1800px]:text-[13px]`;
 
 /** Workspace views open a window or panel in the booth only. Lit in the info colour, not gold, because nothing goes on air. */
 const VIEW: Tone = {
@@ -65,9 +72,9 @@ const VIEW: Tone = {
   active: 'rounded-md border border-info/60 bg-info/15 px-2.5 py-1.5 text-info hover:bg-info/25',
 };
 
-/** Go Live: green while the operator is on the Go Live console with the service on air. */
+/** Go Live, the primary action: accent border and tint when idle, green while the operator is on the console with the service on air. */
 const GO_LIVE: Tone = {
-  idle: CHROME,
+  idle: 'rounded-md border border-accent/70 bg-accent/10 px-2.5 py-1.5 font-semibold text-accent hover:bg-accent/20',
   active: 'rounded-md border border-ok/60 bg-ok/15 px-2.5 py-1.5 font-semibold text-ok ring-1 ring-ok/30 hover:bg-ok/25',
 };
 
@@ -77,11 +84,12 @@ const BACK_TO_MAIN =
 const BACK_TO_MAIN_GLOW = 'shadow-[0_0_14px_color-mix(in_oklab,var(--color-warn)_45%,transparent)]';
 
 const DISABLED = 'cursor-not-allowed opacity-40 hover:bg-panel-2 hover:border-line-strong hover:text-fg/90';
+const SEGMENT_DISABLED = 'cursor-not-allowed opacity-40 hover:bg-transparent hover:text-fg/90';
 
-/** A small status dot inside a button: the output is on air (green) or held (amber), or a view is open (blue). */
-function Dot({ tone }: { tone: 'ok' | 'warn' | 'info' }) {
+/** A small status dot inside a button: the output is on air (green) or held (amber), or a view is open (blue). `pulse`: broadcasting now. */
+function Dot({ tone, pulse = false }: { tone: 'ok' | 'warn' | 'info'; pulse?: boolean }) {
   const color = tone === 'ok' ? 'bg-ok shadow-[0_0_6px_var(--color-ok)]' : tone === 'warn' ? 'bg-warn' : 'bg-info';
-  return <span className={`size-2 shrink-0 rounded-full ${color}`} aria-hidden />;
+  return <span className={`size-2 shrink-0 rounded-full ${color} ${pulse ? 'animate-pulse' : ''}`} aria-hidden />;
 }
 
 const CELL = { gridArea: '1 / 1' } as const;
@@ -131,6 +139,7 @@ function ControlButton({
   toggle = true,
   disabled = false,
   compact,
+  name,
   onClick,
   children,
 }: {
@@ -139,6 +148,8 @@ function ControlButton({
   tone: Tone;
   /** The label below 1800px (1280px to 1680px screens), so the bar stays one row. `null`: the icon alone. */
   compact?: string | null;
+  /** The accessible name, when the visible label is a short form of it. */
+  name?: string;
   /** The tooltip. On a disabled control it says why the control is unavailable. */
   title?: string;
   active?: boolean;
@@ -156,8 +167,8 @@ function ControlButton({
       disabled={disabled}
       title={title}
       aria-pressed={toggle ? active : undefined}
-      aria-label={compact === undefined ? undefined : label}
-      className={`${BASE} ${NO_DRAG} ${active ? tone.active : tone.idle} ${disabled ? DISABLED : ''}`}
+      aria-label={name ?? (compact === undefined ? undefined : label)}
+      className={`${BASE} ${tone.size ?? 'h-8'} ${NO_DRAG} ${active ? tone.active : tone.idle} ${disabled ? (tone.size ? SEGMENT_DISABLED : DISABLED) : ''}`}
     >
       <Icon className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
       <Label full={label} compact={compact} />
@@ -240,7 +251,7 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
       role="group"
       aria-label={t('top.welcome')}
       data-testid={ghost ? undefined : 'welcome-compound'}
-      className={`${NO_DRAG} flex h-9 shrink-0 items-stretch overflow-hidden rounded-md border border-accent/70 bg-accent/15 text-xs font-medium whitespace-nowrap text-accent min-[1800px]:text-[13px] ring-1 ring-accent/30 shadow-[0_0_14px_color-mix(in_oklab,var(--color-accent)_45%,transparent)]`}
+      className={`${NO_DRAG} ${CAPSULE}`}
     >
       <button
         type="button"
@@ -262,7 +273,7 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
       </button>
       {stepper && (
         <>
-          <span className="my-1.5 w-px shrink-0 bg-accent/40" aria-hidden />
+          <span className="my-1 w-px shrink-0 bg-accent/40" aria-hidden />
           <button
             type="button"
             onClick={ghost ? undefined : stepWelcomeSlide}
@@ -330,7 +341,7 @@ export function GoLiveShortcut() {
         active={active}
         onClick={run}
       >
-        {onAir !== null && <Dot tone="ok" />}
+        {onAir !== null && <Dot tone="ok" pulse />}
       </ControlButton>
     </StableSlot>
   );
@@ -347,7 +358,7 @@ function BackToMainButton({ glow, title, state, onClick }: { glow: boolean; titl
       data-testid={state ? 'top-go-live' : undefined}
       data-state={state}
       aria-label={t('top.backToMainLive')}
-      className={`${BASE} ${NO_DRAG} ${BACK_TO_MAIN} ${glow ? BACK_TO_MAIN_GLOW : ''}`}
+      className={`${BASE} h-8 ${NO_DRAG} ${BACK_TO_MAIN} ${glow ? BACK_TO_MAIN_GLOW : ''}`}
     >
       <Radio className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
       <Label full={t('top.backToMainLive')} compact={t('top.backToMainLiveShort')} />
@@ -415,7 +426,7 @@ function LowerThirdCapsule({
       role="group"
       aria-label={t('top.lowerThird')}
       data-testid={ghost ? undefined : 'lower-third-compound'}
-      className={`${NO_DRAG} flex h-9 shrink-0 items-stretch overflow-hidden rounded-md border border-accent/70 bg-accent/15 text-xs font-medium whitespace-nowrap text-accent min-[1800px]:text-[13px] ring-1 ring-accent/30 shadow-[0_0_14px_color-mix(in_oklab,var(--color-accent)_45%,transparent)]`}
+      className={`${NO_DRAG} ${CAPSULE}`}
     >
       <button
         type="button"
@@ -431,7 +442,7 @@ function LowerThirdCapsule({
           <Dot tone={paused ? 'warn' : 'ok'} />
         </span>
       </button>
-      <span className="my-1.5 w-px shrink-0 bg-accent/40" aria-hidden />
+      <span className="my-1 w-px shrink-0 bg-accent/40" aria-hidden />
       <button
         type="button"
         onClick={ghost ? undefined : () => dispatch({ type: 'lowerThird/pause' })}
@@ -467,7 +478,7 @@ function MasterSwitch({ on, label, title, onClick }: { on: boolean; label: strin
       title={locked ? LICENSE_LOCKED_TIP : title}
       onClick={onClick}
       disabled={locked}
-      className={`${BASE} ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
+      className={`${BASE} h-8 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
         on
           ? 'border-ok/50 bg-ok/15 text-ok hover:bg-ok/25'
           : 'border-line-strong bg-panel-2 text-muted hover:border-fg/30 hover:text-fg'
@@ -543,7 +554,7 @@ function RemoteMaster() {
       title={locked ? LICENSE_LOCKED_TIP : on ? t('top.tipRemoteLive') : t('top.tipRemoteOff')}
       disabled={locked}
       onClick={() => void toggle()}
-      className={`${BASE} ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
+      className={`${BASE} h-8 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
         on ? 'border-ok/50 bg-ok/15 text-ok hover:bg-ok/25' : 'border-line-strong bg-panel-2 text-muted hover:border-fg/30 hover:text-fg'
       }`}
     >
@@ -557,7 +568,7 @@ function RemoteMaster() {
 }
 
 /** A thin vertical rule between zones. Subtle on purpose: it groups, it does not decorate. */
-const Divider = () => <span className="h-6 w-px shrink-0 bg-line-strong" aria-hidden />;
+const Divider = () => <span className="h-5 w-px shrink-0 bg-line-strong" aria-hidden />;
 
 export function TopBar() {
   const t = useT();
@@ -574,17 +585,17 @@ export function TopBar() {
   };
 
   return (
-    // One 48px row from 1280px up: flex-nowrap, never a second row. Below 1800px the longer labels switch to their compact
-    // forms (see Label), so the whole bar fits a 1280px or 1366px booth laptop. pr-[140px] keeps the master switches clear of the
+    // One 46px row from 1280px up: flex-nowrap, never a second row. Below 1800px the longer labels switch to their compact
+    // forms (see Label), so the whole bar fits a 1280px or 1366px booth laptop. pr-[140px] keeps the right cluster and its closing rule clear of the
     // Windows caption buttons (about 46px each). The gaps between groups are the drag area.
-    <header className={`relative z-20 flex h-12 shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-[140px] pl-3 select-none max-[1365px]:gap-1.5 max-[1365px]:pl-2 ${DRAG}`}>
+    <header className={`relative z-20 flex h-[46px] shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-[140px] pl-3 select-none max-[1365px]:gap-1.5 ${DRAG}`}>
       {/* Narrower than 1280px the controls scroll sideways inside the bar instead of wrapping onto a second row. */}
       <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden max-[1365px]:gap-1.5 [scrollbar-width:none]">
-        {/* Zone A: master output and safety transport. */}
-        <div role="group" aria-label={t('top.groupState')} className="flex shrink-0 flex-nowrap items-center gap-1">
+        {/* Zone A: safety, then broadcast transport. */}
+        <div role="group" aria-label={t('top.groupState')} className="flex shrink-0 flex-nowrap items-center gap-3 max-[1365px]:gap-2">
           {promptChoice === 'skip' && (
             <>
-              <span role="status" className="hidden h-9 shrink-0 items-center gap-2 rounded-full border border-fg/30 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider whitespace-nowrap text-fg/80 uppercase min-[1920px]:flex">
+              <span role="status" className="hidden h-8 shrink-0 items-center gap-2 rounded-full border border-fg/30 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider whitespace-nowrap text-fg/80 uppercase min-[1920px]:flex">
                 {t('top.projectorSkipped')}
                 <button
                   type="button"
@@ -608,6 +619,7 @@ export function TopBar() {
               </button>
             </>
           )}
+          <div className="flex shrink-0 items-center gap-2">
           <StableSlot
             ghosts={[
               <ControlButton key="off" icon={MonitorOff} label={t('top.blackout')} tone={EMERGENCY} onClick={noop} />,
@@ -625,18 +637,18 @@ export function TopBar() {
           </StableSlot>
           <StableSlot
             ghosts={[
-              <ControlButton key="run" icon={Pause} label={t('top.pauseProjector')} compact={t('top.pauseShort')} tone={PAUSE} onClick={noop} />,
-              <ControlButton key="paused" icon={Play} label={t('top.projectorPaused')} compact={t('top.pausedShort')} tone={PAUSE} active onClick={noop} />,
+              <ControlButton key="run" icon={Pause} label={t('top.pauseShort')} tone={PAUSE} onClick={noop} />,
+              <ControlButton key="paused" icon={Play} label={t('top.pausedShort')} tone={PAUSE} active onClick={noop} />,
             ]}
           >
             <ControlButton
               icon={projector.paused ? Play : Pause}
-              label={projector.paused ? t('top.projectorPaused') : t('top.pauseProjector')}
-              compact={projector.paused ? t('top.pausedShort') : t('top.pauseShort')}
+              label={projector.paused ? t('top.pausedShort') : t('top.pauseShort')}
+              name={projector.paused ? t('top.projectorPaused') : t('top.pauseProjector')}
               title={
                 !outputs.projector
-                  ? t('top.tipProjectorRequired')
-                  : withKey(projector.paused ? t('top.tipResumeProjector') : t('top.tipPauseProjector'), keys.pauseProjector)
+                  ? `${t('top.pauseProjector')}: ${t('top.tipProjectorRequired')}`
+                  : withKey(projector.paused ? t('top.resumeProjector') : t('top.pauseProjector'), keys.pauseProjector)
               }
               tone={PAUSE}
               active={projector.paused}
@@ -644,55 +656,63 @@ export function TopBar() {
               onClick={() => dispatch({ type: 'projector/pause' })}
             />
           </StableSlot>
-          <GoLiveShortcut />
-          <ControlButton icon={Square} label={t('top.stop')} title={withKey(t('top.tipStop'), keys.stop)} tone={STOP} toggle={false} onClick={() => dispatch({ type: 'stop' })} />
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <GoLiveShortcut />
+            <ControlButton icon={Square} label={t('top.stop')} title={withKey(t('top.tipStop'), keys.stop)} tone={STOP} toggle={false} onClick={() => dispatch({ type: 'stop' })} />
+          </div>
         </div>
 
         <Divider />
 
-        {/* Zone B: what is on air over the projector, then the booth-only views. */}
-        <div className="flex shrink-0 flex-nowrap items-center gap-2 max-[1365px]:gap-1.5">
-          <div role="group" aria-label={t('top.groupOverlays')} className="flex flex-nowrap items-center gap-1">
-            <WelcomeControl />
-            <StableSlot
-              ghosts={[
-                <ControlButton key="off" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} onClick={noop} />,
-                <ControlButton key="on" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} active onClick={noop} />,
-              ]}
-            >
-              <ControlButton
-                icon={Megaphone}
-                label={t('top.announcements')}
-                title={withKey(liveKind === 'announcements' ? t('top.tipAnnouncementsLive') : t('top.tipAnnouncements'), keys.announcements)}
-                tone={OUTPUT}
-                active={liveKind === 'announcements'}
-                onClick={liveCommands.announcements}
-              />
-            </StableSlot>
-            <LowerThirdControl />
-          </div>
-          <Divider />
-          <div role="group" aria-label={t('top.groupViews')} className="flex flex-nowrap items-center gap-1">
+        {/* Zone B: what is on air over the projector, as one segmented control. */}
+        <div
+          role="group"
+          aria-label={t('top.groupOverlays')}
+          className="flex h-8 shrink-0 flex-nowrap items-center gap-0.5 rounded-[10px] border border-fg/[0.08] bg-fg/[0.03] p-0.5"
+        >
+          <WelcomeControl />
+          <StableSlot
+            ghosts={[
+              <ControlButton key="off" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} onClick={noop} />,
+              <ControlButton key="on" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} active onClick={noop} />,
+            ]}
+          >
             <ControlButton
-              icon={Monitor}
-              label={t('top.preview')}
-              compact={null}
-              title={previewOpen ? t('top.tipPreviewOpen') : t('top.tipPreview')}
-              tone={VIEW}
-              active={previewOpen}
-              onClick={() => setUi({ previewOpen: !previewOpen })}
-            >
-              {previewOpen && <Dot tone="info" />}
-            </ControlButton>
-          </div>
+              icon={Megaphone}
+              label={t('top.announcements')}
+              title={withKey(liveKind === 'announcements' ? t('top.tipAnnouncementsLive') : t('top.tipAnnouncements'), keys.announcements)}
+              tone={OUTPUT}
+              active={liveKind === 'announcements'}
+              onClick={liveCommands.announcements}
+            />
+          </StableSlot>
+          <LowerThirdControl />
         </div>
       </div>
 
-      {/* Zone C: the hardware and connection switches, pinned to the right edge of the same row. */}
-      <div role="group" aria-label={t('top.groupConnections')} className="ml-auto flex h-9 shrink-0 flex-nowrap items-center gap-1.5">
-        <TvCastBadge />
-        <RemoteMaster />
-        <ProjectorMaster />
+      {/* Zone C: the booth's own monitor and the status switches, pinned to the right edge of the same row. */}
+      <div className="ml-auto flex h-8 shrink-0 flex-nowrap items-center gap-1.5">
+        <div role="group" aria-label={t('top.groupViews')} className="flex shrink-0 items-center">
+          <ControlButton
+            icon={Monitor}
+            label={t('top.preview')}
+            compact={null}
+            title={previewOpen ? t('top.tipPreviewOpen') : t('top.tipPreview')}
+            tone={VIEW}
+            active={previewOpen}
+            onClick={() => setUi({ previewOpen: !previewOpen })}
+          >
+            {previewOpen && <Dot tone="info" />}
+          </ControlButton>
+        </div>
+        <div role="group" aria-label={t('top.groupConnections')} className="flex shrink-0 flex-nowrap items-center gap-1.5">
+          <TvCastBadge />
+          <RemoteMaster />
+          <ProjectorMaster />
+        </div>
+        {/* Separates the status pills from the Windows minimise, maximise and close buttons. */}
+        <Divider />
       </div>
     </header>
   );

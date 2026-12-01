@@ -107,5 +107,6 @@ test('a reading played in place stays in the Go Live console, and the psalm and 
   // The slides are cut from the reading's text, or from the verses its Holy Mass slot chose (shared/reading-display.js).
   assert.match(routing, /const text = view\?\.mode === 'fullText' \? view\.text : row\.rawText;/);
   assert.match(routing, /const pages = readingSlides\(readingType, text\);/);
-  assert.match(routing, /hasResponse\(readingType\)\s+\? \{ kind: 'psalm'/);
+  // responseFrame (shared/psalm-slides.js) keeps the response pinned, unless the psalm's refrain was chosen to have slides of its own.
+  assert.match(routing, /hasResponse\(readingType\)\s+\? responseFrame\(/);
 });

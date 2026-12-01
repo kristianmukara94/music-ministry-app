@@ -1,4 +1,4 @@
-// Booth-laptop layout fit: the top bar stays one 48px row from 1280px up, every sidebar link stays visible on a 768px-tall screen,
+// Booth-laptop layout fit: the top bar stays one 46px row from 1280px up, every sidebar link stays visible on a 768px-tall screen,
 // the Service Console's four tiers fit a 1366x768 window, and the Action Center titles share one line. These are source-level checks;
 // the pixel budget behind them was measured in the running app at 1280x720, 1366x768, 1440x820 and 1920x1080.
 // Run with: node --test shared/operator-layout-fit.test.js
@@ -22,10 +22,10 @@ test('short: is a height variant for 900px-or-shorter windows', () => {
 
 // ── Top bar ────────────────────────────────────────────────────────────────
 
-test('the top bar is one 48px flex-nowrap row and never measures itself into a second row', () => {
+test('the top bar is one 46px flex-nowrap row and never measures itself into a second row', () => {
   const bar = read('src/operator/TopBar.tsx');
   const top = body(bar, 'export function TopBar()');
-  assert.match(top, /<header className=\{`[^`]*\bh-12\b[^`]*\bflex-nowrap\b[^`]*`\}>/, 'a fixed 48px header that does not wrap');
+  assert.match(top, /<header className=\{`[^`]*\bh-\[46px\][^`]*\bflex-nowrap\b[^`]*`\}>/, 'a fixed 46px header that does not wrap');
   assert.doesNotMatch(bar, /\bflex-wrap\b/, 'no part of the bar wraps');
   assert.doesNotMatch(bar, /min-h-12|gap-y-/, 'no growing height or row gap');
   assert.doesNotMatch(bar, /\bstacked\b|ResizeObserver|useLayoutEffect/, 'the old two-row measuring is gone');
@@ -43,8 +43,8 @@ test('every state-changing control keeps its widest-label width lock', () => {
   }
   assert.equal(body(bar, 'export function TopBar()').split('<StableSlot').length - 1, 3, 'Blackout, Pause Projector and Announcements');
   // A ghost carries the same compact label as the control it holds, so the lock follows the breakpoint.
-  assert.match(bar, /<ControlButton key="run" icon=\{Pause\} label=\{t\('top\.pauseProjector'\)\} compact=\{t\('top\.pauseShort'\)\}/);
-  assert.match(bar, /<ControlButton key="paused" icon=\{Play\} label=\{t\('top\.projectorPaused'\)\} compact=\{t\('top\.pausedShort'\)\}/);
+  assert.match(bar, /<ControlButton key="run" icon=\{Pause\} label=\{t\('top\.pauseShort'\)\}/);
+  assert.match(bar, /<ControlButton key="paused" icon=\{Play\} label=\{t\('top\.pausedShort'\)\}/);
   assert.match(bar, /<ControlButton key="off" icon=\{WelcomeIcon\} label=\{t\('top\.welcome'\)\} compact=\{t\('top\.welcomeShort'\)\}/);
   // The Remote and Projector pills hold LIVE and OFF in one cell.
   const pill = body(bar, 'function MasterSwitch(');
@@ -56,7 +56,7 @@ test('compact labels show below 1800px and the full label, still the accessible 
   const label = body(bar, 'function Label(');
   assert.match(label, /<span className="hidden min-\[1800px\]:inline">\{full\}<\/span>/);
   assert.match(label, /<span className="min-\[1800px\]:hidden">\{compact\}<\/span>/);
-  assert.match(body(bar, 'function ControlButton('), /aria-label=\{compact === undefined \? undefined : label\}/);
+  assert.match(body(bar, 'function ControlButton('), /aria-label=\{name \?\? \(compact === undefined \? undefined : label\)\}/);
   assert.match(body(bar, 'function BackToMainButton('), /compact=\{t\('top\.backToMainLiveShort'\)\}/);
   const strings = read('src/i18n/strings.ts');
   assert.match(strings, /'top\.welcomeShort': 'Welcome',/);
@@ -72,7 +72,7 @@ test('every top-bar button opts out of the window drag area, and only the header
   assert.equal(bar.split('${DRAG}').length - 1, 1, 'DRAG is applied once, on the header');
   // Capsule halves inherit no-drag from their capsule; every other button carries it on its own class.
   const capsules = [body(bar, 'function WelcomeCapsule('), body(bar, 'function LowerThirdCapsule(')];
-  for (const capsule of capsules) assert.match(capsule, /className=\{`\$\{NO_DRAG\} flex h-9 shrink-0/);
+  for (const capsule of capsules) assert.match(capsule, /className=\{`\$\{NO_DRAG\} \$\{CAPSULE\}/);
   const outside = capsules.reduce((src, capsule) => src.replace(capsule, ''), bar);
   const buttons = outside.split('<button').slice(1).map((b) => b.slice(0, b.indexOf('>\n')));
   assert.ok(buttons.length >= 4);

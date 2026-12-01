@@ -7,8 +7,12 @@ import {
   MAX_NOTE_BODY,
   MAX_NOTE_TITLE,
   noteCategoryLabel,
+  noteLanguage,
+  NOTE_LANGUAGES,
   OPERATOR_CATEGORIES,
+  stripLanguage,
   typeOfNote,
+  withLanguage,
   type NoteType,
 } from '../../shared/notes.js';
 import { isSlotId, slotById } from '../../shared/mass-slots.js';
@@ -47,7 +51,7 @@ const DISPLAY_BUTTON = (on: boolean) =>
 const FIELD = 'w-full rounded-md border border-fg/20 bg-canvas px-3 py-2 text-sm text-fg placeholder:text-faint focus-visible:border-accent focus-visible:outline-none';
 const BTN = 'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-sm font-semibold text-fg/85 transition hover:bg-fg/10 disabled:opacity-40';
 const PRIMARY =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[#ecc98a] bg-[#ecc98a] px-4 text-sm font-bold text-[#1a1408] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-[#ecc98a] bg-[#ecc98a] px-4 text-sm font-bold text-[#1a1408] transition hover:brightness-110 disabled:cursor-not-allowed disabled:border-fg/15 disabled:bg-fg/10 disabled:text-fg/40 disabled:hover:brightness-100';
 
 /**
  * The Holy Mass slot the row at `index` belongs to: its own slot, or, for a row put in after a slot, the slot above it in the same block.
@@ -103,7 +107,11 @@ export function AddSlotNotePrayerModal({
   const startType: NoteType = note ? typeOfNote(note) : defaultType;
   const [type, setType] = useState<NoteType>(startType);
   const [category, setCategory] = useState<string>(note?.category ?? categoriesForType(startType)[0]);
-  const [title, setTitle] = useState(note?.title ?? '');
+  const [title, setTitle] = useState(note ? stripLanguage(note.title) : '');
+  // The language lives as a [EN]/[TL]/[CEB] tag on the saved title; here it is its own control.
+  const [language, setLanguage] = useState<string>(note ? (noteLanguage(note.title) ?? '') : '');
+  const [categoryTouched, setCategoryTouched] = useState(note != null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   // An edited note shows its manual slide breaks as `---` lines, so they are changed the way they were typed.
   const initialText = useMemo(() => (note ? (note.display === 'operator' ? note.body : dividedText(note.body, note.split)) : ''), [note]);
   const [text, setText] = useState(initialText);
@@ -120,8 +128,24 @@ export function AddSlotNotePrayerModal({
   const pickType = (next: NoteType) => {
     setType(next);
     // The category is kept when the new type offers it (an operator note offers every category), otherwise the type's first is chosen.
-    setCategory((c) => (categoriesForType(next).includes(c) ? c : categoriesForType(next)[0]));
+    // An untouched category on a new entry follows the type.
+    setCategory((c) => (categoryTouched && categoriesForType(next).includes(c) ? c : categoriesForType(next)[0]));
   };
+
+  const insertBreak = () => {
+    const el = bodyRef.current;
+    const at = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? at;
+    const next = `${text.slice(0, at)}\n---\n${text.slice(end)}`;
+    setText(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + 5, at + 5);
+    });
+  };
+
+  const hasParagraphs = /\n[ \t]*\n/.test(text);
+  const splitParagraphs = () => setText((s) => s.replace(/\n[ \t]*\n+/g, '\n---\n'));
 
   // An operator note keeps its text as typed: `---` only means a slide break for an entry that is projected.
   const parts = useMemo(() => (operator ? { body: text.trim(), split: null } : dividedNote(text)), [operator, text]);
@@ -135,7 +159,7 @@ export function AddSlotNotePrayerModal({
   // The slot the entry is labelled with in the Hub: the one picked, or the slot of the row it goes after. An edit keeps the slot it has.
   const noteSlot = where === 'slot' ? slot : where === 'next' && current ? slotOfRow(queue, cursor) : null;
   const changed =
-    title !== (note?.title ?? '') || text !== initialText || category !== (note?.category ?? categoriesForType(startType)[0]) || type !== startType || (!operator && note != null && projectedAs !== note.display);
+    title !== (note ? stripLanguage(note.title) : '') || language !== (note ? (noteLanguage(note.title) ?? '') : '') || text !== initialText || category !== (note?.category ?? categoriesForType(startType)[0]) || type !== startType || (!operator && note != null && projectedAs !== note.display);
 
   const save = async () => {
     if (!ready || busy) return;
@@ -149,7 +173,7 @@ export function AddSlotNotePrayerModal({
     try {
       saved = await bridge.notes.save({
         id: note?.id,
-        title: title.trim(),
+        title: withLanguage(title.trim(), language),
         category,
         body,
         display,
@@ -232,14 +256,14 @@ export function AddSlotNotePrayerModal({
             </div>
           </fieldset>
 
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
-            <label className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
-              {t('noteTitle')}
-              <input value={title} autoFocus maxLength={MAX_NOTE_TITLE} onChange={(e) => setTitle(e.target.value)} placeholder={t(typeInfo.example)} className={FIELD} />
-            </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
+            {t('noteTitle')}
+            <input value={title} autoFocus maxLength={MAX_NOTE_TITLE} onChange={(e) => setTitle(e.target.value)} placeholder={t(typeInfo.example)} className={FIELD} />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <label className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
               {t('noteCategory')}
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className={FIELD}>
+              <select value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }} className={`${FIELD} h-[38px]`}>
                 {operator ? (
                   <>
                     <optgroup label={t('noteTypeOperator')}>
@@ -262,7 +286,30 @@ export function AddSlotNotePrayerModal({
                 {!categories.includes(category) && <option value={category}>{noteCategoryLabel(category)}</option>}
               </select>
             </label>
+            <div role="radiogroup" aria-label={t('noteLanguage')} className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
+              {t('noteLanguage')}
+              <div className="flex h-[38px] overflow-hidden rounded-md border border-fg/20">
+                {['', ...NOTE_LANGUAGES].map((id) => (
+                  <button
+                    key={id || 'none'}
+                    type="button"
+                    role="radio"
+                    aria-checked={language === id}
+                    onClick={() => setLanguage(id)}
+                    className={`px-3 text-xs font-semibold transition ${language === id ? 'bg-accent/15 text-accent' : 'text-fg/70 hover:bg-fg/[0.06]'}`}
+                  >
+                    {id || t('noteLanguageNone')}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
+
+          {operator && (
+            <p className="-mt-2 flex items-center gap-1.5 text-xs text-faint">
+              <Lock size={12} aria-hidden /> {t('noteOperatorOnly')}
+            </p>
+          )}
 
           {!operator && (
             <fieldset className="flex flex-col gap-1.5">
@@ -286,10 +333,29 @@ export function AddSlotNotePrayerModal({
             </fieldset>
           )}
 
-          <label className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
-            {t('noteBody')}
-            <textarea value={text} rows={9} onChange={(e) => setText(e.target.value)} className={`${FIELD} resize-y font-mono text-[13px] leading-relaxed`} />
-          </label>
+          <div className="flex flex-col gap-1 text-xs font-semibold text-fg/70">
+            <div className="flex min-h-7 items-center justify-between gap-2">
+              <label htmlFor="note-body">{t('noteBody')}</label>
+              {!operator && (
+                <div className="flex items-center gap-2">
+                  {display === 'full' && (
+                    <span className="rounded-full border border-fg/20 px-2 py-0.5 text-[11px] font-semibold text-fg/75">
+                      {slideCount === 1 ? t('noteOneSlide') : t('inflowPages', { n: slideCount })}
+                    </span>
+                  )}
+                  {display === 'full' && (
+                    <button type="button" onClick={splitParagraphs} disabled={!hasParagraphs} title={t('noteSplitParagraphsTitle')} className="h-7 rounded-md border border-fg/20 px-2.5 text-[11px] font-semibold text-fg/80 hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
+                      {t('noteSplitParagraphs')}
+                    </button>
+                  )}
+                  <button type="button" onClick={insertBreak} title={t('noteSlideBreakTitle')} className="h-7 rounded-md border border-fg/20 px-2.5 text-[11px] font-semibold text-fg/80 hover:bg-fg/10">
+                    {t('noteSlideBreak')}
+                  </button>
+                </div>
+              )}
+            </div>
+            <textarea id="note-body" ref={bodyRef} value={text} rows={9} onChange={(e) => setText(e.target.value)} className={`${FIELD} resize-y font-mono text-[13px] leading-relaxed`} />
+          </div>
           <p className={`-mt-2 flex flex-wrap items-center gap-x-2 text-xs ${tooLong ? 'text-danger' : 'text-faint'}`}>
             {operator ? (
               <span className="flex items-center gap-1.5">
@@ -298,10 +364,7 @@ export function AddSlotNotePrayerModal({
             ) : display === 'lower' ? (
               t('noteBodyLowerHint')
             ) : (
-              <>
-                {t('noteBodyHint')}
-                {slideCount > 0 && <strong className="font-semibold text-fg/75">{slideCount === 1 ? t('noteOneSlide') : t('inflowPages', { n: slideCount })}</strong>}
-              </>
+              t('noteBodyHint')
             )}
             {tooLong && <span>({parts.body.length} / {MAX_NOTE_BODY})</span>}
           </p>

@@ -33,4 +33,6 @@ export function liturgicalYearOf(date: Date): number;
 export function sundayCycleOf(date: Date): SundayCycle;
 export function weekdayCycleOf(date: Date): WeekdayCycle;
 export function dayCodeOf(date: Date): string;
+export const COMMON_PSALMS: Record<string, string>;
+export function observancesOf(date: Date | string): { id: string; name: string }[];
 export function ordoDayOf(ordo: Ordo, date: Date | string): OrdoDay;

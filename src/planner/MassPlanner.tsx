@@ -33,7 +33,7 @@ import { GOSPEL_ACCLAMATION } from '../lectionary/types';
 import { blockRows, moveInto, queueFromPlan, type DragSource } from './logic';
 import { fillDailyReadings, planSlotTitle, rememberPlanLanguage, setPlanLanguage, setPlanSlotTitle, syncQueueIfLoaded } from './plan-api';
 import { fillDayFromBible, notifyLectionaryChanged, type BibleFillResult } from '../services/lectionaryService';
-import { goLiveLibraryItem, openQueueItem } from './routing';
+import { goLiveLibraryItem, openQueueItem, previewEditedCard, queueItemFrame, restageReading } from './routing';
 import { LiveButton } from '../components/LiveButton';
 import { TextCaseSwitch } from '../components/TextCaseSwitch';
 import { useArmedLive } from './useArmedLive';
@@ -41,7 +41,7 @@ import { pickPlannerTextCase, textCaseClass, usePlannerTextCase } from './textCa
 import { PrintLineupButton, PrintLineupDialog } from './PrintLineup';
 import { massPrintLineup } from '../../shared/print-lineup.js';
 import { HolyMassPlan } from './HolyMassPlanner';
-import { isDefaultReadingDisplay, normalizeReadingDisplay } from '../../shared/reading-display.js';
+import { expandReference, isDefaultReadingDisplay, normalizeReadingDisplay } from '../../shared/reading-display.js';
 import { MassTemplates } from './MassTemplates';
 import type { PickedItem } from './MassItemSelect';
 import { usePlannerT, type PlannerT } from './strings';
@@ -210,13 +210,15 @@ export async function loadLibrary(
       // The Gospel Acclamation is entered for Praise & Worship only. Mass plans never list it.
       return day.readings
         .filter((r) => r.rawText && r.readingType !== GOSPEL_ACCLAMATION)
-        .map((r): LibraryItem => ({
+        .map((r): LibraryItem & { typed: string } => ({
           module: 'lectionary',
           sourceId: `${date}|${r.readingType}`,
           label: r.readingType,
-          sub: [day.seasonInfo, r.citation].filter(Boolean).join(' · '),
+          sub: [day.seasonInfo, expandReference(r.citation)].filter(Boolean).join(' · '),
+          // The citation as saved, so a search for "Is 25" still finds it.
+          typed: r.citation,
         }))
-        .filter((item) => match(`${item.label} ${item.sub}`));
+        .filter((item) => match(`${item.label} ${item.sub} ${item.typed}`));
     }
     case 'announcements': {
       const slides = await bridge.announcements.slides(null);
@@ -456,7 +458,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       setUi({ lectionaryDate: plan.liturgicalDate });
       try {
         const { bible, out } = await readingsFor(plan.items, plan.liturgicalDate, plan.language);
-        if (bible.saved.length > 0) notifyLectionaryChanged();
+        if (bible.saved.length > 0 || bible.psalmFilled) notifyLectionaryChanged();
         if (cancelled) return;
         if (out.slots.filled.length > 0 || out.slots.moved.length > 0) {
           await api.save(planId, out.items);
@@ -520,6 +522,15 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       fail(err);
     }
   };
+
+  // Opening the planner prefetches the CBCP's readings for the week ahead (cached days cost nothing); a plan opened later finds them saved.
+  useEffect(() => {
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    bridge.lectionary.ensureCbcp(iso, 7).then((results) => {
+      if (results.some((r) => r.ok && r.saved?.length)) notifyLectionaryChanged();
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     bridge.bible.getTranslations().then(setTranslations).catch(() => undefined);
@@ -589,6 +600,9 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
    * holding the operator's own choice (a sung psalm) is kept unless `replace`. Nothing is saved to the plan here.
    */
   const readingsFor = async (base: PlanItem[], date: string, language: MassLanguage, { redraft = false, replace = false } = {}) => {
+    // The CBCP's Philippine Lectionary text for the date goes in first (from the offline cache, or fetched), so the Bible only drafts what
+    // the CBCP could not supply. Never fails: offline with nothing cached just leaves the Bible draft.
+    await bridge.lectionary.ensureCbcp(date, 1).catch(() => undefined);
     const bible = await fillDayFromBible(date, bibleOf(language), { redraftFrom: redraft ? otherBibles(language) : [] });
     const day = await bridge.lectionary.getDay(date);
     return { bible, day, out: withAllReadings(base, date, day, { replace }) };
@@ -636,7 +650,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       });
       const { bible, out } = await readingsFor(relabeled, currentPlan.liturgicalDate, language, { redraft: true });
       if (JSON.stringify(out.items) !== JSON.stringify(items) && !(await persist(out.items))) return;
-      if (bible.saved.length > 0) notifyLectionaryChanged();
+      if (bible.saved.length > 0 || bible.psalmFilled) notifyLectionaryChanged();
       setNotice(
         [
           t('languageSet', { language: name }),
@@ -666,7 +680,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
 
   /**
    * How a reading row is shown on air: the reference only (kept as no choice at all, so the row reads as it did before), or its full text with
-   * an optional verse range. Saved at once, and the Service Queue follows when this plan is loaded there.
+   * an optional verse range. Saved at once, and the Service Queue follows when this plan is loaded there. A staged card of this reading follows too.
    */
   const setReadingDisplay = (index: number, display: ReadingDisplay) => {
     const next = normalizeReadingDisplay(display);
@@ -677,6 +691,8 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
         return isDefaultReadingDisplay(next) ? rest : { ...rest, display: next };
       }),
     );
+    const [date, readingType] = items[index].sourceId.split('|');
+    void restageReading(date, readingType, next).catch(fail);
   };
 
   /** Puts a new source in place of a step's placeholder, and saves the plan through the same path as a drop. */
@@ -807,7 +823,9 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
         showStaged();
       } else if (queue[index]) {
         // A reading, passage or Mass Order part is staged by its module (it answers true when it did), and the preview shows it as well.
-        if (await openQueueItem(queue[index], index, { inPlace: true })) showStaged();
+        // A full-screen prayer is staged without asking to be taken, so openQueueItem answers false for it.
+        const prayer = row.module === 'notes' && (await queueItemFrame(queue[index], index)) !== null;
+        if ((await openQueueItem(queue[index], index, { inPlace: true })) || prayer) showStaged();
       }
     } catch (err) {
       fail(err);
@@ -1343,6 +1361,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               onDropOnSlot={dropOnSlot}
               onDropInSection={dropAt}
               onStage={(index) => void stageRow(index)}
+              onEdit={(index) => void previewEditedCard(items[index].module, () => stageRow(index))}
               activeIndex={activeIndex}
               dragRef={dragRef}
               drop={drop}

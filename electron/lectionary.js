@@ -1,7 +1,11 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net } from 'electron';
+import path from 'node:path';
+import { createCbcpReadings } from './cbcp-readings.js';
 import fs from 'node:fs';
 import { parseTextStyle, sanitizeTextStyle } from '../shared/text-style.js';
-import { hasResponse } from '../shared/daily-readings.js';
+import { hasResponse, PSALM } from '../shared/daily-readings.js';
+import { pickPsalmResponse } from '../shared/psalm-lookup.js';
+import { psalmResponseOf } from '../shared/reading-display.js';
 import { createLectionaryWriter, isCalendarDate, parseBackup, READING_TYPES, readAllLectionary } from './lectionary-backup.js';
 
 export { READING_TYPES };
@@ -127,6 +131,18 @@ export function createLectionaryService(db, deps = {}) {
         raw_text = excluded.raw_text,
         style = excluded.style,
         updated_at = excluded.updated_at`),
+    psalm: db.prepare(`
+      SELECT citation, congregation_response AS response, raw_text AS rawText
+      FROM lectionary_readings WHERE liturgical_date = ? AND reading_type = '${PSALM}'`),
+    otherResponses: db.prepare(`
+      SELECT liturgical_date AS date, citation, congregation_response AS response FROM lectionary_readings
+      WHERE reading_type = '${PSALM}' AND liturgical_date <> ? AND congregation_response <> ''
+      ORDER BY updated_at DESC, liturgical_date DESC`),
+    fillPsalm: db.prepare(`
+      INSERT INTO lectionary_readings (liturgical_date, liturgical_season_info, reading_type, citation, congregation_response, updated_at)
+      VALUES (@date, @seasonInfo, '${PSALM}', @citation, @response, datetime('now'))
+      ON CONFLICT (liturgical_date, reading_type) DO UPDATE SET
+        citation = excluded.citation, congregation_response = excluded.congregation_response, updated_at = excluded.updated_at`),
     remove: db.prepare('DELETE FROM lectionary_readings WHERE liturgical_date = ? AND reading_type = ?'),
     setSeasonInfo: db.prepare("UPDATE lectionary_readings SET liturgical_season_info = ?, updated_at = datetime('now') WHERE liturgical_date = ?"),
   };
@@ -150,12 +166,29 @@ export function createLectionaryService(db, deps = {}) {
       return { date, seasonInfo, readings };
     },
 
-    /** Saves one slot. Clearing the text removes the slot's row. */
+    /**
+     * Gives the day's psalm its reference and response, without replacing anything already saved: `citation` (the Ordo's) when the entry has
+     * none, and, when neither the entry nor its text has a response, the one this library saved for the same psalm on another date (see
+     * pickPsalmResponse). A day with no psalm entry gets one with no text, which is all the psalm's short card needs. Returns whether
+     * anything changed.
+     */
+    ensurePsalm(input = {}) {
+      const date = requireDate(input.date);
+      const row = q.psalm.get(date);
+      const citation = row?.citation || clean(input.citation, MAX_LABEL, 'Citation');
+      let response = row?.response ?? '';
+      if (!psalmResponseOf({ response, rawText: row?.rawText })) response = pickPsalmResponse(q.otherResponses.all(date), { date, citation });
+      if (citation === (row?.citation ?? '') && response === (row?.response ?? '')) return false;
+      q.fillPsalm.run({ date, seasonInfo: clean(input.seasonInfo, MAX_LABEL, 'Liturgical label'), citation, response });
+      return true;
+    },
+
+    /** Saves one slot. Clearing the text removes the slot's row, except for a psalm that still has its response. */
     saveReading(input = {}) {
       const date = requireDate(input.date);
       const readingType = requireSlot(input.readingType);
       const rawText = clean(input.rawText, MAX_TEXT, 'Reading text');
-      if (!rawText) return this.clearReading(date, readingType);
+      if (!rawText && !(readingType === PSALM && String(input.congregationResponse ?? '').trim())) return this.clearReading(date, readingType);
 
       q.upsert.run({
         date,
@@ -244,6 +277,9 @@ export function createLectionaryService(db, deps = {}) {
   };
 }
 
+/** Today as YYYY-MM-DD on this computer's clock. */
+const localIsoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 /** Registers the `lectionary:*` IPC channels. Called once from the main process. */
 export function setupLectionary(db) {
   const service = createLectionaryService(db, {
@@ -255,9 +291,24 @@ export function setupLectionary(db) {
 
   handle('getDay', (_win, date) => service.getDay(date));
   handle('saveReading', (_win, input) => service.saveReading(input));
+  handle('ensurePsalm', (_win, input) => service.ensurePsalm(input));
   handle('clearReading', (_win, date, readingType) => service.clearReading(date, readingType));
   handle('setSeasonInfo', (_win, date, seasonInfo) => service.setSeasonInfo(date, seasonInfo));
   handle('overview', (_win, from, to) => service.overview(from, to));
+  // Optional: fill a day from the CBCP's Daily Readings page (NABRE). Each fetched day is cached, so it is still there offline.
+  const cbcp = createCbcpReadings({ lectionary: service, cacheDir: path.join(app.getPath('userData'), 'cbcp-readings') });
+  handle('fetchCbcpDay', (_win, date, options) => cbcp.fetchDay(date, { overwrite: Boolean(options?.overwrite) }));
+  handle('syncCbcp', (_win, from, days) => cbcp.syncRange(from, days));
+  // Automatic CBCP sync: cached days are applied with no network, the rest are fetched. Never throws.
+  handle('ensureCbcp', (_win, from, days) => cbcp.ensureRange(from, days));
+  // At start-up, when online, the next week is prefetched in the background so the Lectionary and the Holy Mass planner already have it.
+  setTimeout(() => {
+    try {
+      if (net.isOnline()) void cbcp.ensureRange(localIsoDay(new Date()), 7).catch(() => undefined);
+    } catch {
+      // Never stops the app starting.
+    }
+  }, 4000).unref?.();
   handle('exportJSON', (win) => service.exportBackup(win));
   handle('importJSON', (win) => service.importBackup(win));
 }

@@ -34,7 +34,7 @@ export function TvCastBadge() {
       onClick={() => setUi({ view: 'settings', settingsSection: 'remote' })}
       title="Nearby TV Cast is sending live slides. Open Remote view settings."
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ok/50 bg-ok/15 px-2.5 text-xs font-semibold whitespace-nowrap text-ok hover:bg-ok/25 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-ok/50 bg-ok/15 px-2.5 text-xs font-semibold whitespace-nowrap text-ok hover:bg-ok/25 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
     >
       <Cast className="size-4 shrink-0" aria-hidden />
       <span>{label}</span>

@@ -10,7 +10,7 @@ import { register } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 
 register(new URL('./test-support/electron-hook.mjs', import.meta.url));
-const { ROSARY_MIGRATIONS, ROSARY_LITANY_MIGRATIONS, ROSARY_ST_MICHAEL_MIGRATIONS, createRosaryService, seedRosary } = await import('./rosary.js');
+const { ROSARY_MIGRATIONS, ROSARY_LITANY_MIGRATIONS, ROSARY_ST_MICHAEL_MIGRATIONS, ROSARY_CONCLUDING_MIGRATIONS, createRosaryService, seedRosary } = await import('./rosary.js');
 const { readAllRosary } = await import('./rosary-backup.js');
 
 function setup(file) {
@@ -21,7 +21,7 @@ function setup(file) {
   return {
     db,
     migrate: () => {
-      for (const sql of ROSARY_ST_MICHAEL_MIGRATIONS) db.exec(sql);
+      for (const sql of [...ROSARY_ST_MICHAEL_MIGRATIONS, ...ROSARY_CONCLUDING_MIGRATIONS]) db.exec(sql);
     },
     service: () => createRosaryService(db, { showOpenDialog: async () => ({ canceled: false, filePaths: [file] }) }),
   };
@@ -42,6 +42,19 @@ test('the St. Michael migration keeps every prayer and its approval, and the see
   assert.equal(michael.approved_en, 0);
 });
 
+test('the Fatima and Concluding prayers are installed in all three languages, unapproved', () => {
+  const { db, migrate } = setup(null);
+  migrate();
+  seedRosary(db);
+  for (const key of ['fatima', 'concluding']) {
+    const row = db.prepare('SELECT * FROM rosary_prayers WHERE key = ?').get(key);
+    for (const lang of ['en', 'tl', 'ceb']) {
+      assert.ok(row[`text_${lang}`].length > 40, `${key} ${lang}`);
+      assert.equal(row[`approved_${lang}`], 0);
+    }
+  }
+});
+
 test('an import preview counts the changes and writes nothing until it is applied', async () => {
   const file = tempFile();
   const { db, migrate, service: make } = setup(file);
@@ -58,11 +71,11 @@ test('an import preview counts the changes and writes nothing until it is applie
   const service = make();
   const preview = await service.previewImport(null);
   assert.equal(preview.mysteries, 20);
-  assert.equal(preview.prayers, 8);
+  assert.equal(preview.prayers, 9);
   assert.equal(preview.textEdits, 2);
   assert.equal(preview.approvalChanges, 3);
   assert.equal(preview.added, 0);
-  assert.equal(preview.unchanged, 26);
+  assert.equal(preview.unchanged, 27);
   assert.equal(db.prepare("SELECT meditation_tl FROM rosary_mysteries WHERE mystery_type = 'joyful' AND decade_number = 1").get().meditation_tl.startsWith('Bagong'), false);
 
   const applied = service.applyImport(preview.token);

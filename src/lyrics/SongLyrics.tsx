@@ -17,6 +17,7 @@ import {
   type SetlistPlace,
 } from '../../shared/lyrics-live.js';
 import { liveLyrics } from '../live/liveSongEdits';
+import { revealStaged } from '../live/previewChannel';
 import { useMinistryName } from '../context/ChurchProfileContext';
 import { useProjectionLocked } from '../live/license';
 import { quickLiveBand } from '../praise-worship/useQuickLiveController';
@@ -339,7 +340,7 @@ export function SongLyrics() {
     if (!hymn) return;
     const frame = setlistStanzaFrame(hymn, index, placeOf(hymn.id));
     if (!frame) return;
-    dispatch({ type: 'projector/stage', frame });
+    revealStaged(frame);
     setCue(index);
   };
 
@@ -389,7 +390,7 @@ export function SongLyrics() {
     } else {
       const frame = setlistStanzaFrame(song, first, place);
       if (!frame) return;
-      dispatch({ type: 'projector/stage', frame });
+      revealStaged(frame);
     }
     setCue(first);
   }

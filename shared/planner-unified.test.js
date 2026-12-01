@@ -56,6 +56,6 @@ test('the new Planner words exist in English, Tagalog and Cebuano', () => {
   const keys = ['plannerEyebrow', 'plannerTitle', 'plannerSubtitle', 'pwPlanTitle', 'editorLocked', 'calBadgeMass', 'calBadgePw', 'calMassReady', 'calPwReady',
     'calCreatePlan', 'calPickTitle', 'calOpenMass', 'calOpenPw', 'calAddPlan', 'createTitle', 'createName', 'createMassSub', 'createPw', 'createPwSub', 'createBusy'];
   for (const key of keys) for (const lang of ['en', 'tl', 'ceb']) assert.notEqual(plannerT(lang, key), key, `${key} in ${lang}`);
-  assert.equal(plannerT('en', 'editorLocked'), 'Select a date on the calendar or create a plan first to open the editor.');
+  assert.equal(plannerT('en', 'editorLocked'), 'Select a date on the calendar to open its lineup');
   assert.equal(plannerT('en', 'createPwSub', { n: 12 }), 'The 12-slot Praise & Worship lineup.');
 });

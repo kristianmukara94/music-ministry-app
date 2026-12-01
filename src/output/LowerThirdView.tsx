@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { applyLowerThirdCase } from '../../shared/text-fit.js';
+import { isScriptureReference } from '../../shared/reading-display.js';
 import type { LowerThird, LowerThirdTemplate } from '../../shared/live.js';
 import { TEXT_FONTS } from '../../shared/text-style.js';
 import type { LowerThirdStyle } from '../../shared/lower-third-style';
@@ -139,7 +140,7 @@ export function LowerThirdCard({ value, style }: { value: LowerThird; style: Low
             <div style={reference}>{value.line2}</div>
           </div>
         ) : (
-          <div className="font-semibold tracking-[0.12em] uppercase" style={{ ...main, fontSize: cq(style.fontSize * 0.7), fontWeight: 600 }}>
+          <div className={`font-semibold tracking-[0.12em] ${isScriptureReference(value.line2) ? '' : 'uppercase'}`} style={{ ...main, fontSize: cq(style.fontSize * 0.7), fontWeight: 600 }}>
             {value.line2}
           </div>
         ))}

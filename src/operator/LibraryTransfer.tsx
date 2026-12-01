@@ -230,6 +230,47 @@ function ImportSection() {
   );
 }
 
+/** Imports the operator's own NABRE Bible pack (nabre.json). Its text is copyrighted, so it is never shipped with the app. */
+function BiblePackSection() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const importPack = async () => {
+    setBusy(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const result = await bridge.bible.importPack();
+      if (!result.canceled) setMessage(`NABRE imported: ${result.verses ?? 0} verses. Pick it in the Bible's Translation list.`);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title="Bible pack (NABRE)">
+      <p className="text-sm text-muted">
+        The New American Bible, Revised Edition is copyrighted, so its text is not included. Import your own nabre.json once; it stays on this
+        computer and works offline.
+      </p>
+      <div>
+        <button type="button" onClick={() => void importPack()} disabled={busy} className={PRIMARY}>
+          {busy ? 'Importing…' : 'Import NABRE Pack'}
+        </button>
+      </div>
+      {message && <p className="text-sm">{message}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </Section>
+  );
+}
+
 /** The library export and import dialog, opened from the Export/Import quick action. */
 export function LibraryTransferDialog({ onClose }: { onClose: () => void }) {
   const close = () => {
@@ -256,6 +297,7 @@ export function LibraryTransferDialog({ onClose }: { onClose: () => void }) {
         <p className="text-xs text-muted">Plans, setlists, Praise &amp; Worship sessions, songs and the parish&apos;s Holy Mass Order texts move between laptops in one .apccmma file.</p>
         <ExportSection />
         <ImportSection />
+        <BiblePackSection />
       </div>
     </div>,
     document.body,

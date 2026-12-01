@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { psalmSlides } from '../../shared/psalm-slides.js';
 import { paginateSection, pagesOf, withFitter } from '../announcements/paginate';
 import { hasResponse, responsePagesOf } from '../../shared/daily-readings.js';
 import { bindVerseNumber, mergeTrailingStub } from '../../shared/prose-pagination.js';
@@ -8,6 +10,26 @@ export const RESPONSE_HEIGHT_SHARE = 0.6;
 
 /** The projector frame key of one day's reading, so the Lectionary can tell its reading is the one on screen however it got there. */
 export const readingKey = (date: string, readingType: string) => `lectionary:${date}|${readingType}`;
+
+/**
+ * The one slide count for a reading's text, used by the editor's preview and the Full readings cards alike: `pages` as staged, and
+ * `slides` as stepped through, with the psalm's own refrain slides between them in 'separate' mode.
+ */
+export function lectionarySlides(readingType: string, rawText: string, response: string, refrain: 'header' | 'separate') {
+  const pages = rawText.trim() ? readingSlides(readingType, rawText) : [];
+  return { pages, slides: psalmSlides(pages, response, readingType === 'Responsorial Psalm' ? refrain : 'header') };
+}
+
+const SERIF = '600 78px "Cormorant Garamond"';
+
+/** True once the slides' serif face is loaded. Text measured before that is cut by the fallback face, so callers measure again. */
+export function useSlideFontReady(): boolean {
+  const [ready, setReady] = useState(() => document.fonts.check(SERIF));
+  useEffect(() => {
+    if (!ready) void document.fonts.load(SERIF).finally(() => setReady(true));
+  }, [ready]);
+  return ready;
+}
 
 /**
  * The slides a saved reading is shown as. A psalm or a Prayer of the Faithful has one slide per stanza or intention, and one too tall for the

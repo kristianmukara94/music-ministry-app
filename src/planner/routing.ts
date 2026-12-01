@@ -6,8 +6,10 @@ import { dispatch, useLive } from '../live/store';
 import { turnOnProjectorAndGo } from '../live/startup';
 import { massPartFrame } from '../liturgy/massOrder';
 import { readingKey, readingSlides } from '../lectionary/pages';
+import { refrainMode } from '../lectionary/refrainMode';
+import { psalmSlides, responseFrame } from '../../shared/psalm-slides.js';
 import { hasResponse } from '../../shared/daily-readings.js';
-import { normalizeReadingDisplay, readingUnits, readingView, responseCardText, takesDisplay, type ReadingDisplay } from '../../shared/reading-display.js';
+import { expandReference, normalizeReadingDisplay, readingUnits, readingView, responseCardText, takesDisplay, type ReadingDisplay } from '../../shared/reading-display.js';
 import { cardBackdropsForPages, pageVerses, resolveCardBackdrop } from '../../shared/card-background.js';
 import { calendarDayOf } from '../../shared/liturgical-calendar.js';
 import { loadPassage, scriptureSlides } from '../bible/projection';
@@ -20,6 +22,7 @@ import type { Note } from '../notes/types';
 import { openQuickLivePreview } from '../golive/quickLiveSession';
 import { songTitleFrame, textRowActions } from '../../shared/stage-plan-row.js';
 import { slotById } from '../../shared/mass-slots.js';
+import { isPsalmCard, psalmDraftFrame } from '../../shared/preview-bar.js';
 import { announcementFrame } from '../announcements/frames';
 import { frameForWhiteboardSlide } from '../whiteboard/projectSlide';
 import { uiLangOf } from '../../shared/mass-language.js';
@@ -122,7 +125,7 @@ export async function openQueueItem(item: QueueItem, index: number, opts: PlayOp
       // In place (the Go Live console, the planner's ▷) the operator stays where they are, so stepping through the Mass never leaves it.
       if (!opts.inPlace) setUi({ view: 'lectionary', pendingFocus: { kind: 'reading', date, readingType } });
       // A plan's reading shows as its slot says: the reference only (the default), or its full text, all of it or a range of verses.
-      return stageReading(date, readingType, { display: normalizeReadingDisplay(item.display) });
+      return stageReading(date, readingType, { display: normalizeReadingDisplay(item.display, readingType) });
     }
 
     case 'mass_order': {
@@ -178,7 +181,7 @@ export async function queueItemFrame(item: QueueItem, index: number): Promise<Fr
       return announcementItemFrame(item.sourceId);
     case 'lectionary': {
       const [date, readingType] = item.sourceId.split('|');
-      return (await readingFrame(date, readingType, { display: normalizeReadingDisplay(item.display) }))?.frame ?? null;
+      return (await readingFrame(date, readingType, { display: normalizeReadingDisplay(item.display, readingType) }))?.frame ?? null;
     }
     case 'mass_order': {
       const language = await planLanguage(useLive.getState().state.queuePlanId);
@@ -307,7 +310,7 @@ async function readingFrame(date: string, readingType: string, { display }: { di
     return { frame: card, reference: view.reference, response: view.response };
   }
   const text = view?.mode === 'fullText' ? view.text : row.rawText;
-  const reference = view?.mode === 'fullText' ? view.reference : row.citation.trim();
+  const reference = view?.mode === 'fullText' ? view.reference : expandReference(row.citation.trim());
 
   const pages = readingSlides(readingType, text);
   const title = [day.seasonInfo, readingType, reference].map((s) => s.trim()).filter(Boolean).join(' · ');
@@ -322,7 +325,7 @@ async function readingFrame(date: string, readingType: string, { display }: { di
   const backdrops = cardBackdrops ? { cardBackdrops } : {};
   // The psalm and the Prayer of the Faithful keep their response pinned above every stanza or intention.
   const frame: Frame = hasResponse(readingType)
-    ? { kind: 'psalm', key, title, response: row.congregationResponse, pages, index: 0, style: row.style, ...backdrops }
+    ? responseFrame({ key, title, response: row.congregationResponse, pages, style: row.style, ...backdrops, mode: readingType === 'Responsorial Psalm' ? refrainMode() : 'header' })
     : {
         kind: 'deck',
         key,
@@ -350,7 +353,14 @@ export async function readingRowSlides(sourceId: string, display: ReadingDisplay
   const kind = readingUnits(row?.rawText ?? '').kind;
   const view = readingView({ readingType, citation: row?.citation ?? '', rawText: row?.rawText ?? '', display: normalizeReadingDisplay(display), response: row?.congregationResponse });
   const pages = read.frame.kind === 'deck' ? read.frame.slides.map((s) => s.map((l) => l.text).join('\n')) : read.frame.kind === 'psalm' ? read.frame.pages : [];
-  const verses = pages.length ? pageVerses(pages, { kind, firstUnit: view.mode === 'fullText' && view.range ? view.range.start : 1 }) : [null];
+  const firstUnit = view.mode === 'fullText' && view.range ? view.range.start : 1;
+  let verses = pages.length ? pageVerses(pages, { kind, firstUnit }) : [null];
+  // A psalm with refrain slides is a deck with more slides than stanzas: verses are counted by stanza, and a refrain slide starts none.
+  if (readingType === 'Responsorial Psalm' && read.frame.kind === 'deck' && view.mode === 'fullText') {
+    const stanzas = readingSlides(readingType, view.text);
+    const starts = pageVerses(stanzas, { kind, firstUnit });
+    verses = psalmSlides(stanzas, row?.congregationResponse ?? '', 'separate').map((s) => (s.refrain ? null : starts[s.page]));
+  }
   return { slides, verses, kind };
 }
 
@@ -373,12 +383,91 @@ export async function stageReading(date: string, readingType: string, opts: { di
   const read = await readingFrame(date, readingType, opts);
   if (!read) return false;
   dispatch({ type: 'projector/stage', frame: read.frame });
-  // The psalm's band carries its response after the reference, as its card does.
-  const line2 = [read.reference, read.response ? `R. ${read.response}` : ''].filter(Boolean).join(' · ');
+  // The psalm's band reads as its card does: the reading and its reference on top, its response underneath.
+  const line1 = read.response ? [readingType, read.reference].filter(Boolean).join(' · ') : readingType;
+  const line2 = read.response ? `R. ${read.response}` : read.reference;
   if (opts.display && takesDisplay(readingType) && line2 && useLive.getState().state.lowerThird.live === null) {
-    dispatch({ type: 'lowerThird/stage', value: { line1: readingType, line2 } });
+    dispatch({ type: 'lowerThird/stage', value: { line1, line2 } });
   }
   return true;
+}
+
+/** Counts the reading cards re-staged, so an earlier display choice never lands over a newer one. */
+let readingRestage = 0;
+
+/**
+ * Follows a reading row's new display choice (reference or full text, verses, background) when that reading is the one staged, keeping its
+ * slide where the new one has it. It only ever changes what is staged: nothing is opened and nothing goes on air.
+ */
+export async function restageReading(date: string, readingType: string, display: ReadingDisplay): Promise<void> {
+  const run = ++readingRestage;
+  const key = readingKey(date, readingType);
+  const isOwn = (frame: Frame) => (frame.kind === 'text' || frame.kind === 'deck' || frame.kind === 'psalm') && frame.key === key;
+  if (!isOwn(useLive.getState().state.projector.staged)) return;
+  const next = (await readingFrame(date, readingType, { display: normalizeReadingDisplay(display, readingType) }))?.frame;
+  const staged = useLive.getState().state.projector.staged;
+  if (run !== readingRestage || !next || !isOwn(staged)) return;
+  const at = staged.kind === 'deck' || staged.kind === 'psalm' ? staged.index : 0;
+  const frame = next.kind === 'deck' || next.kind === 'psalm' ? { ...next, index: Math.min(at, slidesOf(next).length - 1) } : next;
+  dispatch({ type: 'projector/stage', frame });
+}
+
+/** Counts the psalm previews asked for, so a card still being read never lands over a newer one. */
+let psalmPreview = 0;
+
+/**
+ * Shows a Responsorial Psalm's card in the Live preview with `response` as its "R." line: the draft being typed, or the saved one. It only
+ * ever changes what is staged, never what is on air. A card already staged is rewritten in place. Otherwise it is staged only with
+ * `stage`, and not while the projector is paused, as Resume would put it on air. `reload` reads the card from the Lectionary again (after a
+ * save). Resolves true when the preview shows this psalm.
+ */
+export async function previewPsalmResponse(
+  date: string,
+  readingType: string,
+  response: string,
+  opts: { display?: ReadingDisplay; stage?: boolean; reload?: boolean } = {},
+): Promise<boolean> {
+  const run = ++psalmPreview;
+  const { projector } = useLive.getState().state;
+  const staged = projector.staged;
+  const key = readingKey(date, readingType);
+  const own = staged.kind === 'text' && isPsalmCard(staged, key) ? staged : null;
+  if (!own && (!opts.stage || projector.paused)) return false;
+  let card = own;
+  if (!card || opts.reload) {
+    const frame = (await readingFrame(date, readingType, { display: normalizeReadingDisplay(opts.display, readingType) }))?.frame;
+    if (run !== psalmPreview || frame?.kind !== 'text') return false;
+    card = frame;
+  }
+  const next = psalmDraftFrame(card, response);
+  dispatch({ type: 'projector/stage', frame: next });
+  // The Lower 3rd's staged band reads as the card does, while no band is on air.
+  if (useLive.getState().state.lowerThird.live === null) {
+    const [first, second] = next.text.split('\n');
+    const value = second ? { line1: `${readingType} · ${first}`, line2: second } : { line1: readingType, line2: first === readingType ? '' : first };
+    dispatch({ type: 'lowerThird/stage', value });
+  }
+  return true;
+}
+
+/**
+ * The response field's focus and typing. They never open the Live preview: with it closed, only a psalm card already staged follows the
+ * draft; with it open, the psalm is staged and shown.
+ */
+export async function syncPsalmDraft(date: string, readingType: string, response: string, display?: ReadingDisplay): Promise<void> {
+  const open = useUi.getState().previewOpen;
+  const shown = await previewPsalmResponse(date, readingType, response, { display, stage: open });
+  if (shown && open) setUi({ stagePeek: true, previewMode: 'auto' });
+}
+
+/**
+ * A Holy Mass slot card's edit button. It never opens the Live preview: only the card's ▷ and the TopBar's Preview button do. With the preview
+ * already open, the card is staged with `stage`, so it is seen while it is edited. Nothing is staged while the projector is paused, as Resume
+ * would put it on air, nor for a media row, which goes straight to the background on air.
+ */
+export async function previewEditedCard(module: QueueItem['module'], stage: () => Promise<void>): Promise<void> {
+  if (!useUi.getState().previewOpen || useLive.getState().state.projector.paused || module === 'media') return;
+  await stage();
 }
 
 /** The slides of a Bible passage row (its source id names the translation, book, chapter and verses), as the projector shows them. */

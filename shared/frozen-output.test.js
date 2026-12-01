@@ -86,7 +86,8 @@ test('with the projector not paused, edits go straight on air, as before', () =>
 });
 
 test('the Preview shows a paused badge, and the audience picture reads the on-air look', () => {
-  assert.match(read('src/operator/PreviewPanel.tsx'), /Projector paused · editing staged/);
+  assert.match(read('shared/preview-mode.js'), /Staged preview · projector paused/);
+  assert.match(read('src/operator/PreviewPanel.tsx'), /previewModeBadge\(mode/);
   const outputs = read('src/output/outputState.ts');
   assert.match(outputs, /export const OnAirLook = createContext\(false\);/);
   assert.match(outputs, /return select\(withPlanAppearance\(audience \? onAir\(state\) : state, plan\)\);/, 'with the slide’s plan look over it (Plan Appearance)');

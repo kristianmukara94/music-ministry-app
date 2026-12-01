@@ -1065,11 +1065,15 @@ const offlineLyrics: LyricsApi = {
 const offlineLectionary: LectionaryApi = {
   getDay: async (date) => ({ date, seasonInfo: '', readings: [] }),
   saveReading: async () => offlineError(),
+  ensurePsalm: async () => false,
   clearReading: async () => offlineError(),
   setSeasonInfo: async () => offlineError(),
   overview: async () => ({ readings: 0, days: 0, earliest: null, latest: null, bySlot: { 'First Reading': 0, 'Responsorial Psalm': 0, 'Second Reading': 0, 'Gospel Acclamation': 0, Gospel: 0, 'Prayer of the Faithful': 0 }, range: [] }),
   exportJSON: async () => offlineError(),
   importJSON: async () => offlineError(),
+  fetchCbcpDay: async () => offlineError(),
+  syncCbcp: async () => offlineError(),
+  ensureCbcp: async () => [],
 };
 
 /** Browser preview has no rosary data, so the module shows its "not installed" message. */
@@ -1091,6 +1095,24 @@ const offlineBible: BibleApi = {
   getChapters: async () => [],
   getVerses: async () => [],
   search: async () => [],
+  importPack: async () => offlineError(),
+  removePack: async () => offlineError(),
+  apiBible: {
+    status: async () => ({ hasKey: false, keyMask: '', fromServerEnv: false, bibles: [], catalog: [], lastSync: null }),
+    saveKey: async () => offlineError(),
+    clearKey: async () => offlineError(),
+    sync: async () => offlineError(),
+    setEnabled: async () => offlineError(),
+    resetDefaults: async () => offlineError(),
+    info: async () => null,
+    copyright: async () => '',
+    startDownload: async () => offlineError(),
+    pauseDownload: async () => null,
+    resumeDownload: async () => null,
+    cancelDownload: async () => null,
+    clearCache: async () => offlineError(),
+    onProgress: () => () => {},
+  },
 };
 
 /**

@@ -1,5 +1,7 @@
 // Fitting slide text to its box: the largest font size, between a ceiling and a floor, at which the text fits. Pure, so the tests run it.
 
+import { expandReference, isScriptureReference } from './reading-display.js';
+
 /**
  * The largest whole-pixel size from `minPx` to `maxPx` at which `fits(px)` is true, found by halving the range. When even `minPx` does not
  * fit, `minPx` comes back: the text stays legible, and the box clips what is left. `fits` is called about log2(maxPx - minPx) times.
@@ -222,9 +224,10 @@ export function textCaseOf(mode) {
 export function applyTextCase(text, mode) {
   const s = text == null ? '' : String(text);
   const m = textCaseOf(mode);
-  if (m === 'uppercase') return s.toLocaleUpperCase();
-  if (m === 'lowercase') return s.toLocaleLowerCase();
-  return s;
+  if (m === 'original') return s;
+  const recase = (part) => (m === 'uppercase' ? part.toLocaleUpperCase() : part.toLocaleLowerCase());
+  // A Scripture reference, on its own line or after a reading's name ("First Reading · Isaiah 25:6–10a"), stays written as a reference.
+  return s.split(/(\r?\n| · )/).map((part) => (isScriptureReference(part) ? expandReference(part) : recase(part))).join('');
 }
 
 /**

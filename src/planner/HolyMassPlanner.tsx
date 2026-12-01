@@ -2,17 +2,20 @@ import { useState, type MutableRefObject, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, Music, Pencil, Play, Plus, X } from 'lucide-react';
 import { MASS_SECTIONS, MASS_SLOTS, additionalIn, filledInSection, indexOfSlot, slotsOfSection, type MassSlot } from '../../shared/mass-slots.js';
 import { sectionTitle, slotLabel } from '../../shared/mass-language.js';
-import { canStageRow } from '../../shared/stage-plan-row.js';
+import { canStageRow, titleRepeatsSlot } from '../../shared/stage-plan-row.js';
 import { MassItemSelect, type PickedItem } from './MassItemSelect';
 import { ReadingDisplayControl } from './ReadingDisplayControl';
 import { takesDisplay } from '../../shared/reading-display.js';
 import { responseChoices } from './slotChoices';
+import { PsalmCitation, ReadingTitle } from './PsalmCitation';
 import { useSlotSuggestions } from './useSlotSuggestions';
 import type { DragSource } from './logic';
 import type { PlannerT } from './strings';
 import type { LiturgicalBlock, PlanItem, ReadingDisplay } from './types';
 
 const COLLAPSED_KEY = 'apcc.holyMassCollapsed';
+/** A filled card's action: a 28px rounded square that lights up under the pointer. */
+const CARD_ACTION = 'grid size-7 place-items-center rounded-md transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 /** The sections the operator has closed, remembered between visits. A blocked or damaged store simply starts with every section open. */
 function readCollapsed(): LiturgicalBlock[] {
   try {
@@ -45,6 +48,8 @@ interface Props {
   /** A drop on a section's additional items: the block and the place among its rows. */
   onDropInSection: (block: LiturgicalBlock, slot: number) => void;
   onStage: (index: number) => void;
+  /** A filled slot's edit button was pressed to open its picker. */
+  onEdit: (index: number) => void;
   /** The row loaded into the Stage / Preview by its ▷ button, marked so the operator can see it. */
   activeIndex: number | null;
   dragRef: MutableRefObject<DragSource | null>;
@@ -64,7 +69,7 @@ interface Props {
  * said only on Sundays and solemnities, or one a Mass may leave out, says so. Items that fill no slot (notes, announcements, plans from before
  * slots) stay in their part as additional items.
  */
-export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, activeIndex, dragRef, drop, setDrop, renderAdditional, onDisplay }: Props) {
+export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, onEdit, activeIndex, dragRef, drop, setDrop, renderAdditional, onDisplay }: Props) {
   const [collapsed, setCollapsed] = useState<LiturgicalBlock[]>(readCollapsed);
   const [picking, setPicking] = useState<string | null>(null);
   const [overSlot, setOverSlot] = useState<string | null>(null);
@@ -86,6 +91,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
     const over = overSlot === slot.id;
     const staged = row !== null && index === activeIndex;
     const name = slotLabel(slot, lang);
+    const addKey = slot.id === 'psalm' ? 'slotAddPsalm' : slot.kind === 'reading' ? 'slotAddReading' : slot.kind === 'song' ? 'slotAddHymn' : 'slotAddItem';
     return (
       <li
         key={slot.id}
@@ -143,7 +149,17 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
             {row ? (
               <>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className={`min-w-0 truncate text-sm font-semibold ${row.stale ? 'text-faint line-through' : 'text-fg'}`}>{row.label}</span>
+                  {/* A reading from the Lectionary says which one it is. */}
+                  {!row.stale && row.module === 'lectionary' ? (
+                    <ReadingTitle
+                      sourceId={row.sourceId}
+                      label={row.label}
+                      repeats={titleRepeatsSlot(row.label, [name, slot.name, row.sourceId.split('|')[1]])}
+                      psalm={slot.id === 'psalm'}
+                    />
+                  ) : (
+                    <span className={`min-w-0 truncate text-sm font-semibold ${row.stale ? 'text-faint line-through' : 'text-fg'}`}>{row.label}</span>
+                  )}
                   {row.stale && <span className="shrink-0 text-[11px] text-danger">{row.deleted ? t('deletedHymnStatus') : t('stale')}</span>}
                 </div>
                 {/* A First Reading, psalm, Second Reading or Gospel from the Lectionary: its reference only, or Show Full Text with a verse range. */}
@@ -163,10 +179,11 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
                       onClick={() => onFill(slot.id, choice)}
                       title={choice.label}
                       aria-label={t('quickAdd', { item: choice.label, slot: name })}
-                      className="inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-full border border-fg/20 bg-panel px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:bg-accent/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                      className={`inline-flex h-7 ${slot.id === 'psalm' && choice.module === 'lectionary' ? 'max-w-full' : 'max-w-[14rem]'} items-center gap-1.5 rounded-full border border-fg/20 bg-panel px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:bg-accent/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none`}
                     >
                       {choice.icon === 'song' ? <Music size={12} className="shrink-0 text-ok" aria-hidden /> : <FileText size={12} className="shrink-0 text-muted" aria-hidden />}
                       <span className="truncate">{choice.label}</span>
+                      {slot.id === 'psalm' && choice.module === 'lectionary' && <PsalmCitation sourceId={choice.sourceId} />}
                     </button>
                   ))}
                 </div>
@@ -178,11 +195,14 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
             <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
               <button
                 type="button"
-                onClick={() => setPicking(open ? null : slot.id)}
+                onClick={() => {
+                  setPicking(open ? null : slot.id);
+                  if (!open) onEdit(index);
+                }}
                 aria-label={t('slotChangeLabel', { slot: name })}
                 aria-expanded={open}
-                title={t('slotChange')}
-                className="grid size-7 place-items-center rounded text-muted hover:text-accent"
+                title={t('slotChangeLabel', { slot: name })}
+                className={`${CARD_ACTION} text-muted hover:bg-fg/10 hover:text-accent`}
               >
                 <Pencil size={13} aria-hidden />
               </button>
@@ -193,16 +213,17 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
                 aria-label={t('stage')}
                 aria-pressed={staged}
                 title={t('stage')}
-                className={`grid size-7 place-items-center rounded hover:text-accent disabled:opacity-30 ${staged ? 'bg-accent text-on-accent hover:text-on-accent' : 'text-muted'}`}
+                className={`${CARD_ACTION} disabled:pointer-events-none disabled:opacity-30 ${staged ? 'bg-accent text-on-accent' : 'text-muted hover:bg-fg/10 hover:text-accent'}`}
               >
                 <Play size={13} aria-hidden />
               </button>
+              <span aria-hidden className="mx-1 h-4 w-px bg-line-strong" />
               <button
                 type="button"
                 onClick={() => onClear(slot.id)}
                 aria-label={t('slotClear', { slot: name })}
                 title={t('slotClear', { slot: name })}
-                className="grid size-7 place-items-center rounded text-muted hover:text-danger"
+                className={`${CARD_ACTION} text-muted hover:bg-danger/10 hover:text-danger`}
               >
                 <X size={14} aria-hidden />
               </button>
@@ -212,11 +233,11 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
               type="button"
               onClick={() => setPicking(open ? null : slot.id)}
               aria-expanded={open}
-              aria-label={`${t(slot.kind === 'song' ? 'slotAddHymn' : 'slotAddItem')}: ${name}`}
+              aria-label={`${t(addKey)}: ${name}`}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:border-accent hover:text-accent"
             >
               <Plus size={13} aria-hidden />
-              {t(slot.kind === 'song' ? 'slotAddHymn' : 'slotAddItem').replace(/^\+\s*/, '')}
+              {t(addKey).replace(/^\+\s*/, '')}
             </button>
           )}
         </div>

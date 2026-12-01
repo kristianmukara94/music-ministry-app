@@ -16,7 +16,7 @@ import { READING_NAMES, slotEntries, withoutEntries } from './plan-model.js';
 import { READING_SLOT_NUMBER } from './day-readings.js';
 import { kindBadgeHtml } from './prayer-scripture.js';
 import { cardBackgroundButtonHtml } from './card-background-ui.js';
-import { MAX_VERSE, defaultDisplayMode, citationVerseBounds, clampVerseRange, normalizeReadingDisplay, normalizeVerseRange, rangePresets, rangeReference, rangeText } from './reading-display.js';
+import { MAX_VERSE, defaultDisplayMode, expandReference, citationVerseBounds, clampVerseRange, normalizeReadingDisplay, normalizeVerseRange, rangePresets, rangeReference, rangeText } from './reading-display.js';
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -527,7 +527,9 @@ export const collapseLabel = (collapsedCount, total) => (collapsedCount >= total
 export function filterReadings(readings, dayName, query, titleOf = (type) => type) {
   const needle = lower(query);
   if (!needle) return readings;
-  return readings.filter((r) => [r.type, titleOf(r.type), dayName, r.citation].some((field) => lower(field).includes(needle)));
+  // A reference typed short ("Wis 6") finds the one shown in full ("Wisdom 6").
+  const needles = [needle, lower(expandReference(needle))];
+  return readings.filter((r) => [r.type, titleOf(r.type), dayName, r.citation].some((field) => needles.some((n) => lower(field).includes(n))));
 }
 
 /**

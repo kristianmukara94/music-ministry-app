@@ -1,4 +1,5 @@
 export const BIBLE_TRANSLATION_IDS: readonly string[];
+export const PLAN_TRANSLATION_IDS: readonly string[];
 
 export interface PassageRef {
   translationId: string;
