@@ -115,3 +115,8 @@ promo/.capture/certificate.html
 promo/.capture/capture-run.txt
 promo/.capture/backup/apccmma-full-backup-sample.zip
 .vercelignore
+/design-preview
+/design-board
+/Claude outputs
+*.pdf
+*.md
