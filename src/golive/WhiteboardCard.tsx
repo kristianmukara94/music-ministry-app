@@ -31,7 +31,7 @@ const UNFILED = 'unfiled';
  * The Whiteboard's slides, by folder: the same folders and slides as the Whiteboard panel. Project puts a slide on the projector and marks
  * it LIVE; PowerPoint slides can go to the Mass Queue one at a time or a whole folder at once. The card reloads whenever the Whiteboard changes.
  */
-export function WhiteboardCard({ t }: { t: GoLiveT }) {
+export function WhiteboardCard({ t, defaultOpen = false }: { t: GoLiveT; defaultOpen?: boolean }) {
   const [slides, setSlides] = useState<WhiteboardSlide[] | null>(null);
   const [folders, setFolders] = useState<WhiteboardFolder[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
@@ -42,6 +42,8 @@ export function WhiteboardCard({ t }: { t: GoLiveT }) {
   const [targetDecks, setTargetDecks] = useState<PictureDeck[] | null>(null);
   // The slide open in the side editor, if any.
   const [editingId, setEditingId] = useState<number | null>(null);
+  // The drawer: folded by default on Go Live, so the lineup, the monitors, Jump to Cue and the slide editor stay in one screen.
+  const [drawerOpen, setDrawerOpen] = useState(defaultOpen);
   const liveFrame = useLive((s) => s.state.projector.live);
   const projectorOn = useLive((s) => s.state.outputs.projector);
 
@@ -140,26 +142,27 @@ export function WhiteboardCard({ t }: { t: GoLiveT }) {
           ) : (
             <SlideCanvas slide={slide} className="h-full w-full" />
           )}
-          <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-2">
-            {slide.image ? (
-              <span className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-fg/90 uppercase">{t('whiteboardPowerPoint')}</span>
-            ) : (
-              <span />
-            )}
-            {live && <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-on-accent uppercase">{t('whiteboardLive')}</span>}
-          </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2 p-2.5">
-          <span className="truncate text-sm font-semibold text-fg" title={slide.title}>
-            {slide.title || t('whiteboardUntitled')}
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" className={live ? BTN : BTN_PRIMARY} onClick={() => project(slide)} aria-label={`${t('whiteboardProject')} ${slide.title}`}>
+          {/* The card's header row: the title, then its badges. Nothing is laid over the slide, so its top lines always show. */}
+          <div className="flex min-w-0 items-center gap-1.5" data-whiteboard-card-header>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg" title={slide.title}>
+              {slide.title || t('whiteboardUntitled')}
+            </span>
+            {slide.image && (
+              <span className="shrink-0 rounded border border-fg/15 bg-fg/[0.06] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-fg/80 uppercase">
+                {t('whiteboardPowerPoint')}
+              </span>
+            )}
+            {live && <span className="shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-on-accent uppercase">{t('whiteboardLive')}</span>}
+          </div>
+          <div className="flex flex-nowrap gap-1" data-whiteboard-actions>
+            <button type="button" className={`${live ? BTN : BTN_PRIMARY} !h-7 min-w-0 flex-1 !gap-1 !px-1.5`} onClick={() => project(slide)} aria-label={`${t('whiteboardProject')} ${slide.title}`}>
               <Monitor size={13} aria-hidden /> {live ? t('whiteboardShowAgain') : t('whiteboardProject')}
             </button>
             <button
               type="button"
-              className={BTN}
+              className={`${BTN} !h-7 min-w-0 flex-1 !gap-1 !px-1.5`}
               aria-pressed={editing}
               onClick={() => (editing ? setEditingId(null) : void openEditor(slide))}
               aria-label={`${t('whiteboardEdit')} ${slide.title}`}
@@ -167,8 +170,8 @@ export function WhiteboardCard({ t }: { t: GoLiveT }) {
               <Pencil size={13} aria-hidden /> {t('whiteboardEdit')}
             </button>
             {slide.slideId != null && (
-              <button type="button" className={BTN} onClick={() => queue(slide)} aria-label={`${t('whiteboardQueue')} ${slide.title}`}>
-                <ListPlus size={13} aria-hidden /> {t('whiteboardQueue')}
+              <button type="button" className={`${BTN} !h-7 min-w-0 flex-1 !gap-1 !px-1.5`} onClick={() => queue(slide)} title={t('whiteboardQueue')} aria-label={`${t('whiteboardQueue')} ${slide.title}`}>
+                {t('whiteboardQueueShort')}
               </button>
             )}
           </div>
@@ -219,18 +222,39 @@ export function WhiteboardCard({ t }: { t: GoLiveT }) {
   const editingSlide = editingId == null ? null : (all.find((s) => s.id === editingId) ?? null);
   const shownFolder = typeof filter === 'number' ? folders.find((f) => f.id === filter) : undefined;
   const hasFolders = folders.length > 0;
+  const anyLive = all.some(isLive);
 
   return (
-    <section aria-labelledby="whiteboard-card-heading" className={`${CARD} flex min-w-0 flex-col gap-4 p-4 md:p-5`}>
+    <section aria-labelledby="whiteboard-card-heading" className={`${CARD} flex min-w-0 flex-col ${drawerOpen ? 'gap-4 p-4 md:p-5' : 'gap-0 px-4 py-2'}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="whiteboard-card-heading" className="text-lg font-bold tracking-tight text-fg">
-            {t('whiteboardHeading')}
-          </h2>
-          <p className="text-sm text-muted">{t('whiteboardIntro')}</p>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id="whiteboard-card-heading" className="text-lg font-bold tracking-tight text-fg">
+        <button
+          type="button"
+          onClick={() => setDrawerOpen((o) => !o)}
+          aria-expanded={drawerOpen}
+          aria-controls="whiteboard-card-drawer"
+          title={t(drawerOpen ? 'whiteboardDrawerClose' : 'whiteboardDrawerOpen')}
+          className="flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+        >
+          {drawerOpen ? <ChevronDown size={18} className="shrink-0 text-muted" aria-hidden /> : <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />}
+          <span className="truncate">{t('whiteboardHeading')}</span>
+        </button>
+        </h2>
+        {drawerOpen && <p className="w-full text-sm text-muted">{t('whiteboardIntro')}</p>}
         </div>
-        <span className="text-xs font-semibold text-muted">{slides ? t('whiteboardCount', { n: count }) : ''}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {anyLive && !drawerOpen && (
+            <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-on-accent uppercase" title={t('whiteboardLiveHint')}>
+              {t('whiteboardLive')}
+            </span>
+          )}
+          <span className="text-xs font-semibold text-muted">{slides ? t('whiteboardCount', { n: count }) : ''}</span>
+        </span>
       </header>
+
+      {drawerOpen && (
+      <div id="whiteboard-card-drawer" className="flex min-w-0 flex-col gap-4">
 
       {/* The Whiteboard's folders. Shown once there is more than one way to look at the slides. */}
       {hasFolders && slides && (
@@ -315,6 +339,9 @@ export function WhiteboardCard({ t }: { t: GoLiveT }) {
           )}
           {grid(inFolder(filter))}
         </div>
+      )}
+
+      </div>
       )}
 
       {/* The side editor for the slide whose Edit button is pressed. Keyed by slide, so each slide starts from its own saved state. */}

@@ -4,6 +4,7 @@ import { useLive } from '../../live/store';
 import { NO_DRAG } from '../../components/appRegion';
 import { miniScreenShown } from '../../../shared/stage-cue.js';
 import { useQuickLivePreview } from '../quickLiveSession';
+import { useUi } from '../../state/ui';
 import { useGoLiveT } from '../strings';
 import { consoleOutputActions } from './TransportBar';
 import { BTN, BTN_DANGER_ACTIVE, BTN_PRIMARY, EYEBROW, MONITOR } from './styles';
@@ -40,7 +41,10 @@ export function FloatingProgram({ anchor, program, counter, onBack, onNext, back
   const [hidden, setHidden] = useState(false);
   const blackout = useLive((s) => s.state.projector.live.kind === 'blackout');
   const textHidden = useLive((s) => s.state.projector.textHidden === true);
-  if (!docked) return null;
+  // On the Go Live view the console's own CURRENT SLIDE · PROGRAM monitor is the program screen, and a card in the corner would sit over the
+  // Secondary display (TV) toggle and the bottom cards. It docks only where the console is embedded elsewhere (Praise & Worship's Live tab).
+  const onGoLive = useUi((s) => s.view === 'goLive');
+  if (!docked || onGoLive) return null;
   const toMain = () => anchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   if (hidden) {

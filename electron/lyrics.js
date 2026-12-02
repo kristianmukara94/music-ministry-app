@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import { hasChords, stripChords } from '../shared/chords.js';
 import { CATEGORIES, LANGUAGES, parseLyrics, toTaggedLyrics } from '../shared/lyrics-parser.js';
 import { arrangementWithSplit } from '../shared/pw-hot-edit.js';
 import { parseTextStyle, sanitizeTextStyle } from '../shared/text-style.js';
@@ -229,6 +230,13 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       WHERE si.setlist_id = ?
       ORDER BY si.position`),
     clearItems: db.prepare('DELETE FROM setlist_items WHERE setlist_id = ?'),
+    auditSongs: db.prepare(`
+      SELECT id, title, composer, language, song_category AS songCategory, categories_json AS categoriesJson
+      FROM hymns WHERE deleted_at IS NULL ORDER BY title COLLATE NOCASE, id`),
+    auditStanzas: db.prepare(`
+      SELECT s.hymn_id AS hymnId, s.lyrics_text AS lyricsText FROM hymn_stanzas s JOIN hymns h ON h.id = s.hymn_id
+      WHERE h.deleted_at IS NULL ORDER BY s.hymn_id, s.display_order, s.id`),
+    retag: db.prepare('UPDATE hymns SET language = ?, song_category = ?, categories_json = ?, category = ? WHERE id = ?'),
     insertItem: db.prepare('INSERT INTO setlist_items (setlist_id, hymn_id, position) VALUES (?, ?, ?)'),
   };
 
@@ -302,7 +310,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
    */
   const replaceHymn = db.transaction((id, hymn) => {
     const before = q.stanzaIds.all(id);
-    const ids = matchStanzaIds(before, hymn.stanzas);
+    const ids = hymn.ids ?? matchStanzaIds(before, hymn.stanzas);
     const dropped = before.filter((o) => !ids.includes(o.id));
     q.updateHymn.run(hymn.title, hymn.composer, hymn.category, hymn.language, hymn.musicalKey, hymn.songCategory, hymn.primaryCategory, categoriesJson(hymn.categories), ...scaleColumns(hymn.fontScale), id);
     q.clearStanzas.run(id);
@@ -325,6 +333,30 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     q.clearItems.run(setlistId);
     hymnIds.forEach((hymnId, i) => q.insertItem.run(setlistId, hymnId, i + 1));
     return hymnIds.length;
+  });
+
+  /**
+   * Changes the language and the primary song category of several songs in one transaction. Only the filing columns are written: the words,
+   * the key and the saved slide arrangement stay. Returns the ids that changed.
+   */
+  const retagSongs = db.transaction((changes) => {
+    const done = [];
+    for (const change of changes) {
+      const row = q.hymn.get(Number(change.id));
+      if (!row || row.deletedAt) continue;
+      const current = withFiling(row);
+      const language = change.language ? requireOneOf(change.language, LANGUAGES, 'Language') : current.language;
+      const wanted = String(change.songCategory ?? '').trim();
+      // The new category goes first; the song stays filed under the others it had.
+      const categories = wanted ? resolveSongCategories(db, normalizeCategories([wanted, ...current.categories]), current.categories) : current.categories;
+      const songCategory = wanted ? categories[0] : current.songCategory;
+      const refiled = songCategory !== current.songCategory;
+      if (language === current.language && !refiled) continue;
+      const category = refiled ? legacyCategoryFor(current.primaryCategory, songCategory) : current.category;
+      q.retag.run(language, songCategory, refiled ? categoriesJson(categories) : row.categoriesJson, category, current.id);
+      done.push(current.id);
+    }
+    return done;
   });
 
   const requireSetlist = (id) => {
@@ -397,7 +429,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
      * Updates the hymn's details and replaces its stanzas with a fresh parse of `raw`. `wordsOnly` is for editLyrics, which sends the song's own
      * details back unchanged; the IPC handler never passes it, so the song form always needs a song category.
      */
-    editHymn(id, input = {}, { wordsOnly = false } = {}) {
+    editHymn(id, input = {}, { wordsOnly = false, stanzaIds = null } = {}) {
       // Refused before anything is written: saving an existing hymn needs a song category too. Hymns already saved without one are
       // left as they are until they are next saved in the song form. A change to the words alone keeps the song's filing, whatever it is.
       const row = q.hymn.get(id);
@@ -418,6 +450,8 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       // to either follows the new pair.
       const sameFiling = current.primaryCategory === hymn.primaryCategory && current.songCategory.toLowerCase() === hymn.songCategory.toLowerCase();
       hymn.category ??= sameFiling ? current.category : legacyCategoryFor(hymn.primaryCategory, hymn.songCategory);
+      // A caller that knows which stanza each new one came from says so, in place of matching them by their words.
+      if (stanzaIds?.length === hymn.stanzas.length) hymn.ids = stanzaIds;
       const { dropped, lineupsChanged, lineupsFollowed } = replaceHymn(id, hymn);
       // Each removed stanza is reported, so the operator knows its place in a lineup arrangement was taken out.
       const removed = dropped.map((d) => `${d.stanzaType} (stanza ${d.position}) was removed by this edit, and taken out of ${lineupsChanged} saved lineup arrangement${lineupsChanged === 1 ? '' : 's'}.`);
@@ -431,7 +465,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
      * The title, composer, key, scope and song category are written back as they are stored, so the song keeps its filing and its Mass slot.
      * A song saved before a song category was required keeps having none: the words can change on air without anyone choosing one.
      */
-    editLyrics(id, raw) {
+    editLyrics(id, raw, { stanzaIds = null } = {}) {
       const hymn = this.getHymn(id);
       if (!hymn) throw new Error('That hymn no longer exists.');
       if (hymn.deletedAt) throw new Error('That hymn was deleted. Undo the delete to change it.');
@@ -448,7 +482,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
           primaryCategory: hymn.primaryCategory,
           raw,
         },
-        { wordsOnly: true },
+        { wordsOnly: true, stanzaIds },
       );
     },
 
@@ -529,6 +563,64 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       return restored;
     },
 
+    /** Every song in the library with its words, for the cleanup tool to read in one go. */
+    hymnalAudit() {
+      const words = new Map();
+      for (const { hymnId, lyricsText } of q.auditStanzas.all()) words.set(hymnId, [...(words.get(hymnId) ?? []), lyricsText]);
+      const uses = new Map();
+      const count = (id) => uses.set(Number(id), (uses.get(Number(id)) ?? 0) + 1);
+      for (const { hymn_id: id } of db.prepare('SELECT hymn_id FROM setlist_items').all()) count(id);
+      try {
+        for (const { source_id: id } of db.prepare("SELECT source_id FROM mass_plan_items WHERE source_module = 'lyrics'").all()) count(id);
+      } catch {
+        // A database without the plan tables has no plan rows to count.
+      }
+      return q.auditSongs.all().map(({ categoriesJson: json, songCategory, ...song }) => ({
+        ...song,
+        categories: categoriesOf(songCategory, json),
+        stanzaCount: words.get(song.id)?.length ?? 0,
+        useCount: uses.get(song.id) ?? 0,
+        text: (words.get(song.id) ?? []).join('\n'),
+      }));
+    },
+
+    /** Batch language and category change: `[{ id, language?, songCategory? }]`. All or nothing. Returns how many songs changed. */
+    updateHymnTags(changes) {
+      const done = retagSongs(Array.isArray(changes) ? changes : []);
+      done.forEach((id) => notifyLyrics(id));
+      if (done.length) {
+        try {
+          onHymnChanged();
+        } catch {
+          // The save is already done; the timer sends the song list later.
+        }
+      }
+      return done.length;
+    },
+
+    /**
+     * Strip Chord Lines: takes chord lines and bracketed chords out of the stored words of each song in `ids`. A stanza of nothing but chords
+     * goes. A song with nothing else, or one that cannot be saved, is left as it is and counted as skipped.
+     */
+    stripSongChords(ids) {
+      let done = 0;
+      let skipped = 0;
+      for (const id of Array.isArray(ids) ? ids.map(Number) : []) {
+        const hymn = this.getHymn(id);
+        if (!hymn || hymn.deletedAt || !hymn.stanzas.some((s) => hasChords(s.lyricsText))) continue;
+        const stanzas = hymn.stanzas.map((s) => ({ id: s.id, stanzaType: s.stanzaType, lyricsText: stripChords(s.lyricsText) })).filter((s) => s.lyricsText.trim());
+        try {
+          if (!stanzas.length) throw new Error('Nothing but chords.');
+          // Each stanza keeps its own id, so a lineup's order still names the same verses after a chord-only stanza goes.
+          this.editLyrics(id, toTaggedLyrics(stanzas), { stanzaIds: stanzas.map((s) => s.id) });
+          done += 1;
+        } catch {
+          skipped += 1;
+        }
+      }
+      return { changed: done, skipped };
+    },
+
     listSetlists() {
       return q.setlists.all();
     },
@@ -594,6 +686,9 @@ export function setupLyrics(db, options = {}) {
   handle('splitStanza', (id, index, parts) => service.splitStanza(Number(id), Number(index), parts));
   handle('setStyle', (id, style) => service.setStyle(Number(id), style));
   handle('saveDefaultSlides', (id, slides) => service.saveDefaultSlides(Number(id), slides ?? null));
+  handle('hymnalAudit', () => service.hymnalAudit());
+  handle('updateHymnTags', (changes) => service.updateHymnTags(changes));
+  handle('stripSongChords', (ids) => service.stripSongChords(ids));
   handle('listSetlists', () => service.listSetlists());
   handle('createSetlist', (input) => service.createSetlist(input));
   handle('deleteSetlist', (id) => service.deleteSetlist(Number(id)));

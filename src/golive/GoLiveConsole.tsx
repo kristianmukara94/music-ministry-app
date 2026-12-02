@@ -365,7 +365,7 @@ export function GoLiveConsole() {
               })}
             </p>
           )}
-          <MassLiveView planName={loadedPlan?.name ?? null} />
+          <MassLiveView planName={loadedPlan?.name ?? null} planLanguage={loadedPlan?.massLanguage ?? null} />
         </>
       )}
 

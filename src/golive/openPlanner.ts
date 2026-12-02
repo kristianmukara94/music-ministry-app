@@ -1,5 +1,6 @@
 import type { PlannerTarget } from '../../shared/planner-target.js';
 import { setUi } from '../state/ui';
+import { confirmLeaveGoLive } from './leaveGuard';
 
 /**
  * The Go Live console's Planner tab: switches the operator's view to the Planner, which opens the target plan (or its kind's calendar) from
@@ -7,5 +8,7 @@ import { setUi } from '../state/ui';
  * and the top bar's Go Live shortcut brings the operator straight back to the console.
  */
 export function openMatchingPlanner(target: PlannerTarget): void {
+  // While the run is ON AIR the operator is asked first. Nothing on air changes either way.
+  if (!confirmLeaveGoLive('planner')) return;
   setUi({ plannerRequest: target, view: 'planner' });
 }

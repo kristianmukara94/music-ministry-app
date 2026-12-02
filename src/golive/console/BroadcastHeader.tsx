@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { clockOf, pad2, timerProgress, type OutputStatus } from '../../../shared/stage-cue.js';
+import { timerTone } from '../../../shared/golive-quick.js';
 import { useGoLiveT } from '../strings';
 import { CARD, BTN, BTN_ACTIVE, STATUS_TONE } from './styles';
 
@@ -38,15 +39,19 @@ interface Props {
   tools?: ReactNode;
   /** Under the title: a warning about the segment (no song chosen). */
   alert?: ReactNode;
+  /** Beside the segment selector: a compact command on the segment (+ Attach Item). */
+  segmentAction?: ReactNode;
 }
 
 /**
  * The console's header: where the run is (Now Live · Segment 03 of 12 · role), a quick-switcher over every segment of the lineup, the segment
  * timer with Start / Pause and Reset over a progress track that turns red past the plan, and the output status pill that follows the projector.
  */
-export function BroadcastHeader({ titleId, live, at, total, role, options, value, onPick, disabled, timer, status, actions, tools, alert }: Props) {
+export function BroadcastHeader({ titleId, live, at, total, role, options, value, onPick, disabled, timer, status, actions, tools, alert, segmentAction }: Props) {
   const t = useGoLiveT();
   const progress = timerProgress(timer.elapsedMs, timer.plannedMs);
+  // Amber in the last stretch of the planned length, red once past it. With no plan (the Holy Mass) it stays neutral.
+  const tone = timerTone(timer.elapsedMs, timer.plannedMs);
   const statusLabel = {
     onAir: t('consoleStatusOnAir'),
     hidden: t('consoleStatusHidden'),
@@ -62,6 +67,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
             {t('consoleKicker', { state: t(live ? 'consoleNowLive' : 'consoleStandingBy'), n: pad2(at + 1), total: pad2(total), role })}
           </p>
           {/* The title is the switcher: the segment on air, and a pick away from any other. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <select
             id={titleId}
             aria-label={t('consoleSegmentPick')}
@@ -82,6 +88,8 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
               </option>
             ))}
           </select>
+          {segmentAction}
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span
@@ -100,15 +108,23 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
         <div
           role="group"
           aria-label={t('consoleTimer')}
-          className="flex items-center gap-2.5 rounded-lg border border-line bg-canvas/60 py-1.5 pr-1.5 pl-3"
+          data-timer-tone={tone}
+          className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition-colors ${
+            tone === 'over' ? 'border-danger/70 bg-danger/10' : tone === 'warn' ? 'border-warn/70 bg-warn/10' : 'border-line bg-canvas/60'
+          }`}
         >
           <div className="flex flex-col">
             <span id={`${titleId}-timer`} className="text-[11px] text-muted">
               {t('consoleTimer')}
             </span>
-            <span className={`font-mono text-base font-semibold tabular-nums ${progress.over ? 'text-danger' : 'text-fg'}`} aria-live="off">
+            <span className={`font-mono text-base font-semibold tabular-nums ${tone === 'over' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'}`} aria-live="off">
               {clockOf(timer.elapsedMs / 1000)} / {timer.plannedMs ? clockOf(timer.plannedMs / 1000) : '--:--'}
             </span>
+            {tone !== 'normal' && (
+              <span role="status" className={`text-[10px] font-extrabold tracking-wider uppercase ${tone === 'over' ? 'text-danger' : 'text-warn'}`}>
+                {t(tone === 'over' ? 'consoleTimerOver' : 'consoleTimerNear')}
+              </span>
+            )}
           </div>
           <button type="button" aria-pressed={timer.running} onClick={timer.onToggle} className={timer.running ? BTN_ACTIVE : BTN}>
             {timer.running ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
@@ -131,7 +147,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
         className="h-1.5 w-full overflow-hidden rounded-full bg-fg/10"
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-300 ${progress.over ? 'bg-danger' : 'bg-accent'}`}
+          className={`h-full rounded-full transition-[width] duration-300 ${tone === 'warn' ? 'bg-warn' : progress.over ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${progress.percent}%` }}
         />
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, ClipboardList, Lock, Play, Plus, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, ClipboardList, Lock, Play, Plus, RotateCcw, Undo2, X } from 'lucide-react';
 import { SlidePreview } from '../announcements/TextSlideModal';
 import { lowerThirdOf, stagePrayer } from '../notes/present';
 import type { Note } from '../notes/types';
@@ -26,7 +26,7 @@ import { songTitleFrame } from '../../shared/stage-plan-row.js';
 import { usePwT } from '../praise-worship/strings';
 import { usePlannerT } from '../planner/strings';
 import { BLOCKS } from '../planner/types';
-import { setUi } from '../state/ui';
+import { setUi, useUi } from '../state/ui';
 import { blackoutOverMass, slotTitleShown, welcomeOverMass, type QueueItem } from '../../shared/live.js';
 import { endMassSession, frameAt, goLiveMassAt, goWithin, massShowing, noteRowOffScreen, playMassAt, playMassItemAt, slotNameAt, stepMass, stepsOf, useHymnOf, useMassClock, useNoteOf, type ItemSteps } from './massLive';
 import { queueItemFrame } from '../planner/routing';
@@ -38,7 +38,7 @@ import { cueText, outputStatus, pad2 as cuePad2, type Cue } from '../../shared/s
 import { textCaseOf } from '../../shared/text-fit.js';
 import { slidePagesOf } from './massSlideCopy';
 import { BroadcastHeader } from './console/BroadcastHeader';
-import { OutputsCard } from './console/OutputsCard';
+import { FooterCell, OutputsCard } from './console/OutputsCard';
 import { StageMonitors } from './console/StageMonitors';
 import { TransportBar, consoleOutputActions } from './console/TransportBar';
 import { CueNavigator } from './console/CueNavigator';
@@ -49,6 +49,10 @@ import { useConsoleKeys, useSegmentTimer } from './console/hooks';
 import { SlideEditorModal, type EditorCue } from './console/SlideEditorModal';
 import { FloatingProgram } from './console/FloatingProgram';
 import { useCueMeta } from './console/cueMeta';
+import { AutoAdvanceToggle } from './console/AutoAdvance';
+import { ResponsePad } from './console/ResponsePad';
+import { restoreMainLive } from './mainLive';
+import { responseLangOf } from '../../shared/golive-quick.js';
 import { frameOwnLook, massLookKey } from '../../shared/slide-look.js';
 import type { Frame, LineRole } from '../../shared/live.js';
 
@@ -554,11 +558,12 @@ function ConfirmResetModal({ onConfirm, onClose }: { onConfirm: () => void; onCl
  * The Mass's live console, in the same layout as the Praise & Worship one: the order of Mass on the left, the slide on screen and the next one
  * in the middle with the controls beneath, and the outputs on the right. Every item plays here, without switching panels.
  */
-export function MassLiveView({ planName }: { planName: string | null }) {
+export function MassLiveView({ planName, planLanguage = null }: { planName: string | null; /** The plan's Holy Mass language ('English', 'Tagalog', 'Cebuano'), for the Response Quick-Pad. */ planLanguage?: string | null }) {
   const t = useGoLiveT();
   const tp = usePwT();
   const tPlan = usePlannerT();
   const live = useLive((s) => s.state);
+  const uiLang = useUi((s) => s.lang);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -687,6 +692,10 @@ export function MassLiveView({ planName }: { planName: string | null }) {
   }
 
   const item = cursor >= 0 ? queue[cursor] : null;
+  // A response or another ad-hoc item has the screen and the Mass waits parked at its row and slide: the console says so and offers the way
+  // back, never a Start that would begin the Mass again from its first row.
+  const parked = cursor < 0 && live.queueParked && live.queueParked.planId === live.queuePlanId ? live.queueParked : null;
+  const parkedItem = parked ? queue[parked.index] ?? null : null;
   const firstPlayable = queue.findIndex((q) => !q.stale);
   /** The liturgical block an item sits in, in the operator's language. */
   const blockTitle = (q: QueueItem) => {
@@ -920,7 +929,7 @@ export function MassLiveView({ planName }: { planName: string | null }) {
       <div className="grid grid-cols-1 items-start gap-5 @4xl/pw:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
         <MassLineup
           items={queue}
-          cursor={cursor}
+          cursor={cursor >= 0 ? cursor : parkedItem ? parked!.index : cursor}
           selected={browseIndex}
           busy={busy}
           onPick={(i) => setBrowse(i === cursor ? null : i)}
@@ -969,7 +978,17 @@ export function MassLiveView({ planName }: { planName: string | null }) {
                     }
                     upNext={upNext}
                     onPushNext={busy || atEnd ? null : () => void run(() => stepMass(1))}
+                    onNextSegment={busy || nextItemIndex < 0 ? null : () => void run(() => goLiveMassAt(nextItemIndex, planName))}
                   />
+                ) : parkedItem ? (
+                  <div role="status" className="flex flex-col items-start gap-3">
+                    <span className={EYEBROW}>{t('quickPadHeading')}</span>
+                    <h2 className="text-2xl leading-tight font-bold tracking-tight">{t('massParkedTitle', { item: parkedItem.label })}</h2>
+                    <p className="text-sm text-muted">{t('massParkedHint')}</p>
+                    <button type="button" className={BTN_GO} disabled={busy} onClick={() => void run(() => restoreMainLive())}>
+                      <Undo2 size={16} aria-hidden /> {t('quickPadBack')}
+                    </button>
+                  </div>
                 ) : (
                   <div className="flex flex-col items-start gap-3">
                     <h2 className="text-2xl leading-tight font-bold tracking-tight">{t('massReadyTitle', { name: planName ?? '' })}</h2>
@@ -987,7 +1006,18 @@ export function MassLiveView({ planName }: { planName: string | null }) {
                   backDisabled={busy || atStart}
                   nextDisabled={busy || atEnd}
                   counter={steps ? `${cuePad2(steps.index + 1)} / ${cuePad2(steps.count)}` : null}
+                  autoAdvance={
+                    // Loops the item on air through its slides (an announcement deck before Mass), back to its first after its last.
+                    <AutoAdvanceToggle
+                      scope={item ? `${live.queuePlanId}:${item.id}:${cursor}` : null}
+                      index={liveSteps?.index ?? 0}
+                      count={liveSteps?.count ?? 0}
+                      active={onAir && !covered}
+                      goTo={(i) => void run(() => goWithin(i, frame))}
+                    />
+                  }
                 />
+                <ResponsePad defaultLang={responseLangOf(planLanguage, uiLang)} />
               </section>
               {browseItem && browseView && browseIndex !== null ? (
                 <>
@@ -1032,27 +1062,26 @@ export function MassLiveView({ planName }: { planName: string | null }) {
                 )
               )}
               {/* What the congregation and livestream see, then what comes next: under the stage, so the columns stay balanced. */}
-              <OutputsCard titleId="mass-outputs" />
-              <div className="grid grid-cols-1 gap-5 @2xl/work:grid-cols-2">
-                <section aria-labelledby="mass-next-up" className={`${CARD} flex flex-col gap-1 p-4`}>
+              <OutputsCard titleId="mass-outputs">
+                <FooterCell labelledBy="mass-next-up">
                   <h2 id="mass-next-up" className={EYEBROW}>{tp('nextUp')}</h2>
                   {nextItem ? (
-                    <>
-                      <p className="text-xl font-bold tracking-tight">{nextItem.label}</p>
-                      <p className="text-sm font-semibold text-muted">{MODULE_TAG[nextItem.module]}</p>
-                    </>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="line-clamp-2 text-base leading-snug font-bold tracking-tight break-words" title={nextItem.label}>{nextItem.label}</span>
+                      <span className="text-xs font-semibold text-muted">{MODULE_TAG[nextItem.module]}</span>
+                    </div>
                   ) : (
-                    <p className="text-muted">{t('massEndOfQueue')}</p>
+                    <p className="text-sm text-muted">{t('massEndOfQueue')}</p>
                   )}
-                </section>
-                <section aria-labelledby="mass-preflight" className={`${CARD} flex flex-col gap-2 p-4`}>
+                </FooterCell>
+                <FooterCell labelledBy="mass-preflight">
                   <h2 id="mass-preflight" className={EYEBROW}>{t('massPreflight')}</h2>
                   {missing === 0 && projectorOn ? (
                     <p className="flex items-center gap-2 text-sm text-ok">
                       <Check size={15} aria-hidden /> {t('massPreflightOk')}
                     </p>
                   ) : (
-                    <ul className="flex flex-col gap-1.5 text-sm">
+                    <ul className="flex flex-col gap-1 text-sm">
                       {missing > 0 && (
                         <li className="flex items-start gap-2 text-warn">
                           <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden /> {t('massPreflightMissing', { n: missing })}
@@ -1065,8 +1094,8 @@ export function MassLiveView({ planName }: { planName: string | null }) {
                       )}
                     </ul>
                   )}
-                </section>
-              </div>
+                </FooterCell>
+              </OutputsCard>
             </div>
 
             <aside className="flex min-w-0 flex-col gap-5">

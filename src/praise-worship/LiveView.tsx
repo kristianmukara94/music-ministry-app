@@ -12,6 +12,7 @@ import { PwStageFace, type Shown } from './CurrentNextPreview';
 import { IntroSlideToggle } from './IntroSlideToggle';
 import { SecondaryControls } from './SecondaryControls';
 import { CardSlideHotEdit } from './CardSlideHotEdit';
+import { NoSongQuickAssign } from './NoSongQuickAssign';
 import { subIndexChip } from '../../shared/stage-chips.js';
 import { runOnAir } from '../golive/onAir';
 import { useGoLiveT } from '../golive/strings';
@@ -24,7 +25,11 @@ import { TypographyCard } from '../golive/console/TypographyCard';
 import { pwCardTarget, pwSongTarget } from '../golive/console/editTargets';
 import { SlideEditorModal, type EditorCue } from '../golive/console/SlideEditorModal';
 import { FloatingProgram } from '../golive/console/FloatingProgram';
-import { OutputsCard } from '../golive/console/OutputsCard';
+import { FooterCell, OutputsCard } from '../golive/console/OutputsCard';
+import { AutoAdvanceToggle } from '../golive/console/AutoAdvance';
+import { ResponsePad } from '../golive/console/ResponsePad';
+import { responseLangOf } from '../../shared/golive-quick.js';
+import { useUi } from '../state/ui';
 import { useCueMeta } from '../golive/console/cueMeta';
 import { frameOwnLook, pwLookKey } from '../../shared/slide-look.js';
 import { useConsoleKeys, useSegmentTimer } from '../golive/console/hooks';
@@ -108,13 +113,18 @@ function LiveLineup({
   onPick: (index: number) => void;
 }) {
   const t = usePwT();
+  const list = useRef<HTMLOListElement>(null);
+  // Keeps the segment on air in view as the lineup advances.
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
+  }, [segment]);
   return (
     <section aria-labelledby="pw-live-lineup" className="flex min-w-0 flex-col rounded-[10px] border border-line bg-panel p-4">
       <div className="mb-3 flex items-baseline justify-between px-1">
         <h2 id="pw-live-lineup" className="text-lg font-bold tracking-tight">{t('lineup')}</h2>
         <span className="font-mono text-xs text-muted">{t('doneOf', { done: segment, total: session.segments.length })}</span>
       </div>
-      <ol className="flex flex-col gap-1">
+      <ol ref={list} className="flex flex-col gap-1">
         {session.segments.map((s, i) => {
           const done = i < segment;
           const current = i === segment;
@@ -122,7 +132,7 @@ function LiveLineup({
           const noSong = segmentStatus(s) === 'needs_song';
           const songs = lineupSongs(s, hymns);
           return (
-            <li key={`${s.key}-${i}`}>
+            <li key={`${s.key}-${i}`} className="relative">
               <button
                 type="button"
                 // Selects the segment without playing it: its slides show in the console, to check and edit, while the projector keeps what
@@ -147,7 +157,8 @@ function LiveLineup({
                     <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={s.name}>{s.name}</span>
                   </span>
                   {/* Under the name, not beside it, so a short column never squeezes the segment's name onto two lines. */}
-                  {noSong && <span className="mt-0.5 self-start rounded-full border border-accent/40 bg-accent/10 px-2 py-px text-[10px] font-extrabold tracking-wide text-accent uppercase">{t('noSongBadge')}</span>}
+                  {/* The NO SONG pill's place in the row. The pill itself is a button of its own over this spot (a button cannot hold one). */}
+                  {noSong && <span aria-hidden className="mt-0.5 h-[18px]" />}
                   {/* Spans, not a list: a button may only hold phrasing content. The button's name still reads every title. */}
                   {songs.length > 0 && (
                     <span data-lineup-songs className="mt-0.5 flex flex-col gap-0.5">
@@ -176,6 +187,12 @@ function LiveLineup({
                 </span>
                 <span className="flex min-h-8 shrink-0 items-center font-mono text-xs text-muted">{runtimeOf(s)}m</span>
               </button>
+              {/* NO SONG: a click opens a song picker in place, and the song picked is attached to this segment. */}
+              {noSong && (
+                <div className="absolute bottom-2 left-14">
+                  <NoSongQuickAssign segment={s} index={i} label={t('noSongBadge')} />
+                </div>
+              )}
             </li>
           );
         })}
@@ -199,6 +216,7 @@ export function LiveView() {
   usePw((s) => s.prayers);
   usePw((s) => s.day);
   const live = useLive((s) => s.state);
+  const uiLang = useUi((s) => s.lang);
   const now = useNow().getTime();
   // The focus view counts only while this session is live: there is nothing to focus on before Go Live.
   const focused = usePw((s) => s.isGoLiveFocused) && Boolean(session && live.pw?.sessionId === session.id);
@@ -347,6 +365,7 @@ export function LiveView() {
         onPick={(v) => jumpTo(Number(v))}
         timer={{ elapsedMs: timer.elapsedMs, plannedMs: planned || null, running: timer.running, onToggle: timer.toggle, onReset: timer.reset }}
         status={outputStatus(live, onAir)}
+        segmentAction={segment ? <NoSongQuickAssign segment={segment} index={segmentIndex} label={tg('attachItem')} variant="attach" /> : null}
         tools={
           <>
             <span className="flex items-baseline gap-1.5">
@@ -385,6 +404,7 @@ export function LiveView() {
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-accent px-4 py-2 text-accent">
               <AlertTriangle size={18} aria-hidden />
               <span className="flex-1">{t('noSongBanner')}</span>
+              <NoSongQuickAssign segment={segment} index={segmentIndex} label={tg('assignSong')} variant="banner" />
               <button type="button" className="min-h-9 font-semibold underline underline-offset-2" onClick={() => setPwState({ tab: 'plan', selected: segmentIndex, isGoLiveFocused: false })}>
                 {t('fixInPlanner')}
               </button>
@@ -423,6 +443,7 @@ export function LiveView() {
                     next={nextAt ? <PwStageFace shown={shownAt(session, deck, nextAt)} /> : null}
                     upNext={upNext}
                     onPushNext={atEnd ? null : () => void stepLive(1)}
+                    onNextSegment={segmentIndex + 1 < session.segments.length ? () => jumpTo(segmentIndex + 1) : null}
                   />
                   <TransportBar
                     onBack={() => void stepLive(-1)}
@@ -430,7 +451,18 @@ export function LiveView() {
                     backDisabled={atStart}
                     nextDisabled={atEnd}
                     counter={`${cuePad2(at.slide + 1)} / ${cuePad2(steps.length)}`}
+                    autoAdvance={
+                      // Loops the segment's slides; the closing black step is left out of the rotation.
+                      <AutoAdvanceToggle
+                        scope={segment.key}
+                        index={at.slide}
+                        count={steps[steps.length - 1]?.kind === 'black' ? steps.length - 1 : steps.length}
+                        active={pw.onAir === true && !covered}
+                        goTo={(i) => jumpTo(segmentIndex, i)}
+                      />
+                    }
                   />
+                  <ResponsePad defaultLang={responseLangOf(null, uiLang)} />
                 </section>
                 {browsing ? (
                   <>
@@ -465,29 +497,28 @@ export function LiveView() {
                 )}
                 {/* What the congregation and livestream see, then where the lineup goes next: under the stage, so the side column stays the
                     editing tools and neither column runs on far past the other. */}
-                <OutputsCard titleId="pw-outputs" />
-                <div className="grid grid-cols-1 gap-5 @2xl/work:grid-cols-2">
-                  <section aria-labelledby="pw-next-up" className={`${CARD} flex flex-col gap-1 p-4`}>
+                <OutputsCard titleId="pw-outputs">
+                  <FooterCell labelledBy="pw-next-up">
                     <h2 id="pw-next-up" className="text-[11px] font-semibold tracking-wider text-accent uppercase">{t('nextUp')}</h2>
                     {nextSegment ? (
-                      <>
-                        <p className="text-xl font-bold tracking-tight">{nextSegment.name}</p>
-                        <p className={`text-sm font-semibold ${STATUS_TONE[segmentStatus(nextSegment)]}`}>{t(`status_${segmentStatus(nextSegment)}`)}</p>
-                      </>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="line-clamp-2 text-base leading-snug font-bold tracking-tight break-words" title={nextSegment.name}>{nextSegment.name}</span>
+                        <span className={`text-xs font-semibold ${STATUS_TONE[segmentStatus(nextSegment)]}`}>{t(`status_${segmentStatus(nextSegment)}`)}</span>
+                      </div>
                     ) : (
-                      <p className="text-muted">{t('endOfLineup')}</p>
+                      <p className="text-sm text-muted">{t('endOfLineup')}</p>
                     )}
-                  </section>
-                  <section aria-labelledby="pw-preflight" className={`${CARD} flex flex-col gap-2 p-4`}>
+                  </FooterCell>
+                  <FooterCell labelledBy="pw-preflight">
                     <h2 id="pw-preflight" className="text-[11px] font-semibold tracking-wider text-accent uppercase">{t('preflight')}</h2>
-                    <p>{missingSongs === 0 ? t('preflightOk') : missingSongs === 1 ? t('preflightSongsOne') : t('preflightSongs', { n: missingSongs })}</p>
+                    <p className="text-sm">{missingSongs === 0 ? t('preflightOk') : missingSongs === 1 ? t('preflightSongsOne') : t('preflightSongs', { n: missingSongs })}</p>
                     {missingSongs > 0 && (
-                      <button type="button" className="min-h-11 self-start font-semibold text-accent underline underline-offset-2" onClick={() => setPwState({ tab: 'plan', isGoLiveFocused: false })}>
+                      <button type="button" className="min-h-8 self-start text-sm font-semibold text-accent underline underline-offset-2" onClick={() => setPwState({ tab: 'plan', isGoLiveFocused: false })}>
                         {t('fixInPlanner')}
                       </button>
                     )}
-                  </section>
-                </div>
+                  </FooterCell>
+                </OutputsCard>
               </div>
 
               <aside className="flex min-w-0 flex-col gap-5">

@@ -1,17 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { Scissors, X } from 'lucide-react';
-import { liveLyrics } from '../live/liveSongEdits';
+import { splitCutStanza, stripChords } from '../../shared/chords.js';
+import { songSlidesOf } from '../../shared/song-slides.js';
+import { bridge } from '../live/bridge';
+import { liveLyrics, saveSongDefault, setLiveStanzas, type LiveStanza } from '../live/liveSongEdits';
 import { useLive } from '../live/store';
 import type { Hymn } from '../lyrics/types';
 import { StanzaEditBox } from './HotEditForms';
+import { saveSplitSong } from '../lyrics/saveSplitSong';
+import { applySplitToSession } from './store';
 import { usePwT } from './strings';
 import { useLiveHotEditor } from './useLiveHotEditor';
 
+const comparable = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Whether stanza `position` of `hymn` is the one the badge was pressed on: its words, without chords, are the slide's. */
+function isShown(hymn: Hymn | null, position: number, shown: string | undefined): hymn is Hymn {
+  const stanza = hymn && !hymn.deletedAt ? hymn.stanzas[position] : undefined;
+  if (!stanza) return false;
+  return shown === undefined || comparable(stripChords(stanza.lyricsText)) === comparable(shown);
+}
+
 /**
- * Splitting a stanza that is cut off on the slide. It opens in the operator window when the "Text cut off" badge is pressed on the mirror or
- * a preview (in this window or the mirror's own), with the stanza's words in the edit box: Auto-split at midpoint makes it two slides, or the
- * words can be changed and saved. Either way the change is for this service only (live/liveSongEdits), so Song Lyrics keeps the song as it
- * is, and the slide on screen and the cue lists take the change.
+ * Splits the cut-off stanza and saves it at once. Pressed on Song Lyrics' preview, the song's own stanzas are split. Anywhere else, the split is saved as the song's slide arrangement and its words are not written. No word changes either way. Resolves to the number of slides made,
+ * or the song to open in the edit box when the stanza has no two lines to part.
+ */
+async function splitAndSave({ hymnId, position, text: shown, origin }: { hymnId: number; position: number; text?: string; origin?: 'lyrics' }): Promise<{ made: number } | { edit: Hymn }> {
+  const [played, stored] = await Promise.all([liveLyrics.getHymn(hymnId), bridge.lyrics.getHymn(hymnId)]);
+  // Only a press on Song Lyrics' own preview writes the song's words. A press on the mirror or a console never does, whatever page is open.
+  const inLibrary = origin === 'lyrics' && isShown(stored, position, shown);
+  const hymn = inLibrary ? stored : isShown(played, position, shown) ? played : null;
+  if (!hymn) throw new Error('That stanza has changed since the warning showed. Show the slide again.');
+  const stanza = hymn.stanzas[position];
+  const parts = splitCutStanza(stanza.lyricsText);
+  if (!parts) return { edit: hymn };
+  const pieces: LiveStanza[] = parts.map((lyricsText, k) => ({ ...(k === 0 ? { id: stanza.id } : {}), stanzaType: stanza.stanzaType, lyricsText }));
+  const next: LiveStanza[] = [...hymn.stanzas.slice(0, position), ...pieces, ...hymn.stanzas.slice(position + 1)];
+  let saved: Hymn | null;
+  if (!inLibrary) {
+    const live = await setLiveStanzas(hymn, next);
+    await saveSongDefault(hymnId, songSlidesOf(live, { pagesOf: (s) => (s.pages?.length ? s.pages : [s.lyricsText]) }));
+    saved = (await liveLyrics.getHymn(hymnId)) ?? live;
+  } else {
+    saved = await saveSplitSong(hymnId, next);
+  }
+  // An open lineup that sings the song in its own order gets each new part after the one before it.
+  const ids = saved?.stanzas.slice(position, position + parts.length).map((s) => s.id) ?? [];
+  for (let k = 1; k < ids.length; k += 1) applySplitToSession(hymnId, ids[k - 1], ids[k]);
+  return { made: parts.length };
+}
+
+/**
+ * The "Text cut off" badge, pressed on the mirror or a preview (in this window or the mirror's own): the operator window splits the stanza
+ * into shorter ones at its line breaks and saves the song at once (see splitAndSave), and says so. A stanza with no two lines to part opens
+ * in the edit box instead, to be shortened or broken by hand for this service.
  */
 export function SplitStanzaDialog() {
   const t = usePwT();
@@ -32,16 +74,12 @@ export function SplitStanzaDialog() {
     setDone(0);
     setFailed(null);
     setHymn(null);
-    liveLyrics
-      .getHymn(request.hymnId)
-      .then((loaded) => {
-        if (!loaded || loaded.deletedAt) setFailed('This song is not in the library any more.');
-        else setHymn(loaded);
-      })
+    splitAndSave(request)
+      .then((result) => ('edit' in result ? setHymn(result.edit) : setDone(result.made)))
       .catch((err) => setFailed(err instanceof Error ? err.message : String(err)));
   }, [request?.seq]);
 
-  // The edit box opens on the stanza once the song is loaded.
+  // The edit box opens on a stanza that could not be split by itself.
   useEffect(() => {
     if (open && hymn && !hot.editing && !done && hymn.stanzas[open.position]) hot.startEdit(open.position);
   }, [open, hymn?.id]);
@@ -60,7 +98,21 @@ export function SplitStanzaDialog() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  useEffect(() => {
+    if (!done) return undefined;
+    const timer = window.setTimeout(() => setOpen(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [done]);
+
   if (!open) return null;
+  if (done) {
+    return (
+      <p role="status" className="fixed bottom-6 left-1/2 z-[80] -translate-x-1/2 rounded-lg border border-ok/40 bg-surface px-4 py-2 text-sm font-semibold text-ok shadow-2xl">
+        {t('splitDone', { n: done })}
+      </p>
+    );
+  }
+  if (!hymn && !failed) return null;
   const stanza = hymn?.stanzas[open.position];
 
   const split = async () => setDone(await hot.commitSplit(open.position));
@@ -86,22 +138,11 @@ export function SplitStanzaDialog() {
         </header>
         {failed && <p role="alert" className="text-sm text-danger">{failed}</p>}
         {hot.error && <p role="alert" className="text-sm text-danger">{hot.error}</p>}
-        {done ? (
-          <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">
-            {t('splitDone', { n: done })}
-          </p>
-        ) : (
+        {stanza && (
           <>
             <p className="text-sm text-muted">{t('splitHint')}</p>
             {stanza && hot.editing && <StanzaEditBox t={t} hot={hot} stanza={stanza} live={false} onSave={() => void save()} onSplit={() => void split()} onSmartBreak={() => void smartBreak()} />}
           </>
-        )}
-        {done && (
-          <div className="flex justify-end">
-            <button type="button" onClick={close} className="h-9 rounded-md border border-accent bg-accent px-4 text-sm font-bold text-on-accent">
-              {t('closeDialog')}
-            </button>
-          </div>
         )}
       </div>
     </div>

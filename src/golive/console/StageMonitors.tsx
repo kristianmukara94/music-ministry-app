@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { Pencil } from 'lucide-react';
+import { HelpCircle, Pencil } from 'lucide-react';
 import { useLive } from '../../live/store';
 import { LowerThirdStage } from '../../output/LowerThirdView';
 import { lyricBottomOf } from '../../../shared/lyric-area.js';
@@ -17,6 +18,8 @@ interface Props {
   upNext: string;
   /** Push Next: puts the next slide on screen (the link, and a click on the next monitor). Null when there is no next slide. */
   onPushNext: (() => void) | null;
+  /** Next Segment: jumps to the first slide of the upcoming segment. Null when there is none. */
+  onNextSegment?: (() => void) | null;
   /** Under the welcome screen the program monitor shows the slide waiting under it, with this note. */
   coverNote?: string | null;
   /** Edit Live Slide: opens the Output Preview Editor on the slide on air. Null when it has nothing to edit. */
@@ -30,9 +33,46 @@ interface Props {
 }
 
 const LINK =
-  'inline-flex h-6 items-center gap-1 rounded-md border border-line bg-panel-2 px-2 text-[11px] font-semibold text-fg/85 transition hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+  'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line bg-panel-2 px-2 text-[11px] font-semibold text-fg/85 transition hover:border-accent/60 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
 const PUSH =
-  'inline-flex h-6 items-center gap-1 rounded-md border border-accent/60 bg-accent/10 px-2 text-[11px] font-bold text-accent transition hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+  'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-accent/60 bg-accent/10 px-2 text-[11px] font-bold text-accent transition hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+
+/** The "? Shortcuts" trigger in the program header: the key legend opens in a popover, one chip per shortcut. Escape or a click outside closes it. */
+function ShortcutsPopover() {
+  const t = useGoLiveT();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onDown = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" className={LINK}>
+        <HelpCircle size={11} aria-hidden />
+        {t('consoleShortcutsBtn')}
+      </button>
+      {open && (
+        <ul aria-label={t('consoleShortcuts')} className="absolute top-full right-0 z-30 mt-1 flex w-64 flex-col gap-1 rounded-lg border border-fg/20 bg-surface p-2 shadow-2xl">
+          {t('consoleShortcuts')
+            .split(' · ')
+            .map((part) => (
+              <li key={part} className="rounded-md border border-line bg-canvas/60 px-2 py-1 text-[11px] text-muted">
+                {part}
+              </li>
+            ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * The two stage monitors: CURRENT SLIDE · PROGRAM (7 parts) and NEXT SLIDE · PREVIEW (5 parts), side by side on a wide console and stacked on
@@ -45,6 +85,7 @@ export function StageMonitors({
   next,
   upNext,
   onPushNext,
+  onNextSegment = null,
   coverNote = null,
   onEditLive = null,
   onEditNext = null,
@@ -61,8 +102,9 @@ export function StageMonitors({
       <div className="grid grid-cols-1 gap-4 @2xl/monitors:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <figure className="flex min-w-0 flex-col gap-2">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className={`${EYEBROW} text-accent`}>{t('consoleProgram')}</span>
-            <span className="flex items-center gap-3">
+            <span className={`${EYEBROW} min-w-0 truncate text-accent`}>{t('consoleProgram')}</span>
+            <span className="flex shrink-0 flex-nowrap items-center gap-2">
+              <ShortcutsPopover />
               {onEditLive && (
                 <button type="button" onClick={onEditLive} title={t('consoleEditLiveTip')} aria-keyshortcuts="E" className={LINK}>
                   <Pencil size={11} aria-hidden />
@@ -110,17 +152,17 @@ export function StageMonitors({
         </figure>
         <figure className="flex min-w-0 flex-col gap-2">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className={`${EYEBROW} text-muted`}>{t('consolePreview')}</span>
-            <span className="flex items-center gap-3">
+            <span className={`${EYEBROW} min-w-0 truncate text-muted`}>{t('consolePreview')}</span>
+            <span className="flex shrink-0 flex-nowrap items-center gap-2">
               {onEditNext && (
                 <button type="button" onClick={onEditNext} title={t('consoleEditNextTip')} className={LINK}>
                   <Pencil size={11} aria-hidden />
                   {t('consoleEditNext')}
                 </button>
               )}
-              {onPushNext && (
-                <button type="button" onClick={onPushNext} title={t('consolePushNextTip')} className={PUSH}>
-                  {t('consolePushNext')}
+              {onNextSegment && (
+                <button type="button" onClick={onNextSegment} title={t('consoleNextSegmentTip')} className={PUSH}>
+                  {t('consoleNextSegment')}
                 </button>
               )}
             </span>
@@ -140,19 +182,12 @@ export function StageMonitors({
               {t('consoleEndOfRun')}
             </div>
           )}
-          <p className="line-clamp-2 text-[11px] text-muted">{upNext}</p>
+          {/* One line, cut with an ellipsis: a long verse or title never runs past the card. The whole text is in its tooltip. */}
+          <p className="block max-w-full truncate overflow-hidden text-[11px] text-ellipsis whitespace-nowrap text-muted" title={upNext}>
+            {upNext}
+          </p>
         </figure>
       </div>
-      {/* The key legend, full width under both monitors: one chip per shortcut, so a phrase never breaks across lines. */}
-      <ul aria-label={t('consoleShortcuts')} className="mt-3 flex flex-wrap gap-1.5">
-        {t('consoleShortcuts')
-          .split(' · ')
-          .map((part) => (
-            <li key={part} className="rounded-md border border-line bg-canvas/60 px-2 py-0.5 text-[11px] whitespace-nowrap text-muted">
-              {part}
-            </li>
-          ))}
-      </ul>
     </div>
   );
 }

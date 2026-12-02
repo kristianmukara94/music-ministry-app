@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { dispatch, useLive } from '../../live/store';
 import { useGoLiveT } from '../strings';
@@ -10,6 +11,8 @@ interface Props {
   nextDisabled: boolean;
   /** "03 / 12": the slide on air in its item. Null for an item of one slide. */
   counter: string | null;
+  /** Auto-Advance for the item on air, beside the counter. Absent: no toggle. */
+  autoAdvance?: ReactNode;
 }
 
 /** Lower Third / Blackout / Hide Text, as the console's B, L and H keys run them. */
@@ -24,7 +27,7 @@ export const consoleOutputActions = {
  * the right, each reading On or Off from the live state. While a lower third is on air its button splits, as the top bar's does, with Pause
  * (or Resume) as its second half.
  */
-export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, counter }: Props) {
+export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, counter, autoAdvance }: Props) {
   const t = useGoLiveT();
   const band = useLive((s) => s.state.lowerThird);
   const blackout = useLive((s) => s.state.projector.live.kind === 'blackout');
@@ -41,6 +44,7 @@ export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, count
           {t('consoleNext')}
         </button>
         {counter && <span className="ml-1 font-mono text-xs text-muted tabular-nums">{counter}</span>}
+        {autoAdvance}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {bandOn ? (
