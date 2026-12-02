@@ -1,5 +1,6 @@
 import type { SourceLine } from '../../shared/song-batch.js';
 import type { TextStyle } from '../../shared/text-style';
+import type { CleanupSong } from '../../shared/hymnal-cleanup.js';
 import type { SongSlide, SongSlides } from '../../shared/song-slides.js';
 import type { SlideLook } from '../../shared/slide-look.js';
 import type { CategoryTargetMode, PrimaryCategory } from '../../shared/song-taxonomy.js';
@@ -173,6 +174,12 @@ export interface LyricsApi {
   listDeletedHymns(): Promise<DeletedHymn[]>;
   /** Puts a deleted hymn back, with the same id. Returns false if it is not in the recycle bin. */
   undoDeleteHymn(id: number): Promise<boolean>;
+  /** Every song in the library with its words, for the cleanup tool. */
+  hymnalAudit(): Promise<CleanupSong[]>;
+  /** Changes the language and primary song category of several songs at once, without touching their words. Resolves to how many changed. */
+  updateHymnTags(changes: { id: number; language?: HymnLanguage; songCategory?: string }[]): Promise<number>;
+  /** Takes chord lines and bracketed chords out of these songs' stored words. */
+  stripSongChords(ids: number[]): Promise<{ changed: number; skipped: number }>;
   listSetlists(): Promise<Setlist[]>;
   createSetlist(input: { name: string; date: string }): Promise<Setlist>;
   deleteSetlist(id: number): Promise<boolean>;

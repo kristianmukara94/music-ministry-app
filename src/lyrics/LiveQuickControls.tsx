@@ -97,6 +97,29 @@ function TextCaseControl({ t }: { t: LyT }) {
 }
 
 /**
+ * Chords: Off / Stage. The congregation's screens never show guitar chords; Stage also shows them on the Stage Mirror feed for the musicians.
+ */
+function ChordsSwitch({ t }: { t: LyT }) {
+  const stage = useLive((s) => s.state.settings.stageChords === true);
+  const [error, setError] = useState<string | null>(null);
+  const toggle = () => {
+    setError(null);
+    bridge.projector.save({ stageChords: !stage }).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  };
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={stage}
+      title={error ?? t('chordsHint')}
+      className={`${BTN} ${error ? 'border-danger text-danger' : stage ? 'border-accent bg-accent/20 text-accent' : OFF}`}
+    >
+      {t('chords')}: {t(stage ? 'chordsStage' : 'chordsOff')}
+    </button>
+  );
+}
+
+/**
  * The Live Cues emergency bar: Blackout, Clear Text, the Lower 3rd switch and the slide text size. They run the same live actions as the top
  * bar, so every window sees the change. B and C work as keys while `keys` is on (Go Live is armed and no dialog is open), and never while typing.
  */
@@ -133,7 +156,7 @@ export function LiveQuickControls({ hymn, keys, t }: { hymn: Hymn | null; keys: 
   }, [keys]);
 
   return (
-    <div role="toolbar" aria-label={t('quickControls')} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-canvas/40 p-3">
+    <div role="toolbar" aria-label={t('quickControls')} className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-canvas/40 p-3 short:gap-1 short:p-1.5">
       <button
         type="button"
         onClick={blackout}
@@ -171,6 +194,7 @@ export function LiveQuickControls({ hymn, keys, t }: { hymn: Hymn | null; keys: 
         </span>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
+        <ChordsSwitch t={t} />
         <TextCaseControl t={t} />
         <BalanceLinesSwitch t={t} />
         <FontSizeStepper t={t} />

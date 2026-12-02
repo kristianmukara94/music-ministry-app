@@ -295,7 +295,7 @@ export interface LiveState {
   /** The latest command from a phone. `seq` changes on every command, so the operator window can tell a new one. */
   remoteCmd?: RemoteCommand & { seq: number };
   /** The last request to split a stanza that is cut off on the slide. `seq` counts requests, so asking twice opens it twice. */
-  splitRequest?: { hymnId: number; position: number; seq: number };
+  splitRequest?: { hymnId: number; position: number; text?: string; origin?: 'lyrics'; seq: number };
   /** What the open panel offers a phone. Set by the panel while it is open. */
   remotePanel?: RemotePanel;
   pwLineup?: { key: string; name: string; minutes: number }[];
@@ -371,7 +371,7 @@ export type LiveAction =
   | { type: 'pw/load'; sessionId: number }
   | { type: 'pw/cursor'; segmentKey: string; slide: number; now: number }
   | { type: 'pw/end' }
-  | { type: 'operator/splitStanza'; hymnId: number; position: number }
+  | { type: 'operator/splitStanza'; hymnId: number; position: number; text?: string; origin?: 'lyrics' }
   /** A phone asked to step the Praise & Worship lineup (`delta`), or jump to a slide of the segment on air (`index`, 0-based). The operator window carries it out, since only it holds the lineup's slides. */
   | { type: 'remote/pwstep'; delta?: 1 | -1; index?: number; segment?: number }
   | { type: 'remote/command'; command: RemoteCommand }

@@ -66,6 +66,8 @@ export const PROJECTOR_SETTINGS_DEFAULTS = {
    * 'lowercase' (see applyFrameTextCase in text-fit.js). It never changes the song, prayer or reading in its library.
    */
   textCase: 'original',
+  /** Whether the Stage Mirror feed (musicians and choir) shows the songs' guitar chords. The congregation's screens never do. */
+  stageChords: false,
   /**
    * The alignment of slide text on the projector, the TV and the previews: 'left', 'center' or 'right' for every slide, or null to keep each
    * slide's own (centred unless its style says otherwise). The Go Live console's Text Alignment sets it.
@@ -132,6 +134,7 @@ export function sanitizeProjectorSettings(raw) {
     edgeToEdge: typeof p.edgeToEdge === 'boolean' ? p.edgeToEdge : PROJECTOR_SETTINGS_DEFAULTS.edgeToEdge,
     balanceLines: typeof p.balanceLines === 'boolean' ? p.balanceLines : PROJECTOR_SETTINGS_DEFAULTS.balanceLines,
     textCase: TEXT_CASES.includes(p.textCase) ? p.textCase : PROJECTOR_SETTINGS_DEFAULTS.textCase,
+    stageChords: p.stageChords === true,
     slideAlign: ['left', 'center', 'right'].includes(p.slideAlign) ? p.slideAlign : null,
     showSlotTitle: typeof p.showSlotTitle === 'boolean' ? p.showSlotTitle : PROJECTOR_SETTINGS_DEFAULTS.showSlotTitle,
     backgroundEverywhere: typeof p.backgroundEverywhere === 'boolean' ? p.backgroundEverywhere : PROJECTOR_SETTINGS_DEFAULTS.backgroundEverywhere,

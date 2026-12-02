@@ -3,6 +3,7 @@ import { CornerDownLeft, Search } from 'lucide-react';
 import { useT } from '../i18n/strings';
 import { allMassParts, massPartName } from '../liturgy/massOrder';
 import { setUi, useUi } from '../state/ui';
+import { goToView } from '../golive/leaveGuard';
 import { dispatch } from '../live/store';
 import { projectMassPart } from './actions';
 import { NAV } from './Sidebar';
@@ -24,7 +25,7 @@ export function CommandPalette() {
   const [cursor, setCursor] = useState(0);
 
   const commands = useMemo<Command[]>(() => [
-    ...NAV.map((n) => ({ id: `nav-${n.key}`, group: t('palette.go'), label: t(n.label), run: () => setUi({ view: n.key }) })),
+    ...NAV.map((n) => ({ id: `nav-${n.key}`, group: t('palette.go'), label: t(n.label), run: () => goToView(n.key) })),
     ...allMassParts().map((p) => ({ id: `mass-${p.id}`, group: t('palette.project'), label: massPartName(p, lang), run: () => projectMassPart(p.id) })),
     // The parish nameplate, from the parish profile. Left out until a name is set up.
     ...(churchName

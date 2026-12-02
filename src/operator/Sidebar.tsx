@@ -8,6 +8,7 @@ import { LICENSE_LOCKED_TIP, useLicense, useProjectionLocked } from '../live/lic
 import { activeNavKey, lineupCount, navHotkeyCombo, outputPills, type OutputPill, type OutputPillKey } from '../../shared/sidebar-nav.js';
 import { LANGS, useT, type StringKey } from '../i18n/strings';
 import { exportSettings, importSettings, setUi, useUi, type ViewKey } from '../state/ui';
+import { goToView } from '../golive/leaveGuard';
 import { toggleFullscreen } from './actions';
 import { DatabaseStatus } from '../system/DatabaseStatus';
 import { useChurchName, useMinistryName } from '../context/ChurchProfileContext';
@@ -174,7 +175,7 @@ export function Sidebar() {
         <button type="button" onClick={() => setLibraryOpen(true)} className={`${iconButton} ${iconIdle}`} aria-label="Library" title="Library">
           <FolderOpen size={20} strokeWidth={1.7} />
         </button>
-        <button type="button" onClick={() => setUi({ view: 'settings' })} className={`${iconButton} ${view === 'settings' ? 'bg-accent text-on-accent' : iconIdle}`}
+        <button type="button" onClick={() => goToView('settings')} className={`${iconButton} ${view === 'settings' ? 'bg-accent text-on-accent' : iconIdle}`}
           aria-label={t('nav.settings')} title={t('nav.settings')} aria-current={view === 'settings' ? 'page' : undefined}>
           <Settings size={20} strokeWidth={1.7} />
         </button>
@@ -182,7 +183,7 @@ export function Sidebar() {
 
       {/* Brand: the crest and the app name, in gold. Clicking it returns to the dashboard. */}
       {/* It is a shortcut home, not the current-page marker: that is the Service Console item below. */}
-      <button type="button" onClick={() => setUi({ view: 'dashboard' })} title={t('nav.dashboard')}
+      <button type="button" onClick={() => goToView('dashboard')} title={t('nav.dashboard')}
         className={`mt-2 mb-1 flex shrink-0 items-center rounded-xl px-1 py-1 text-left transition hover:bg-fg/[0.04] focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none focus-visible:ring-inset short:mt-1 short:mb-0 short:py-0.5 ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
         <ChurchEmblem alt={churchName || 'APCCMMA'} className="h-14 w-14 short:h-11 short:w-11" />
         {!collapsed && (
@@ -225,7 +226,7 @@ export function Sidebar() {
               // Go Live carries a pulse while the congregation can see something.
               const onAir = key === 'goLive' && (outputs.projector || outputs.preview);
               return (
-                <button key={key} type="button" onClick={() => setUi({ view: key })}
+                <button key={key} type="button" onClick={() => goToView(key)}
                   title={[name, hint && `(${hint})`, count > 0 && `· ${countLabel}`].filter(Boolean).join(' ')}
                   disabled={soon} aria-current={active ? 'page' : undefined} aria-keyshortcuts={hint ?? undefined}
                   className={`relative flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 text-[15px] leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${

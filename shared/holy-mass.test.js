@@ -165,6 +165,11 @@ test('Go Live never writes the Liturgical Content Hub, the Lectionary or Song Ly
     assert.doesNotMatch(source, /bridge\.lyrics\.(editLyrics|editHymn|splitStanza|deleteHymn|saveHymn)/, `${file} never writes Song Lyrics`);
     assert.doesNotMatch(source, /bridge\.lectionary\.(save|set|update|delete)/, `${file} never writes the Lectionary`);
   }
+  // The one exception: the cut-off badge on Song Lyrics' own preview splits the stored song, through saveSplitSong and nowhere else.
+  const split = read('src/praise-worship/SplitStanzaDialog.tsx');
+  assert.match(split, /const inLibrary = origin === 'lyrics' && isShown\(stored, position, shown\);/);
+  assert.match(split, /if \(!inLibrary\) \{[\s\S]*?saveSongDefault\([\s\S]*?\} else \{\s+saved = await saveSplitSong\(/);
+  assert.match(read('src/lyrics/LiveOutputCard.tsx'), /<SplitOrigin\.Provider value="lyrics">/);
   // The Hub and the pickers leave Go Live's copies out, and still read the notes table itself.
   assert.match(read('src/notes/NotesPrayersView.tsx'), /list\.filter\(\(n\) => !isGoLiveCopy\(n\)\)/);
   assert.match(read('src/golive/MassLiveView.tsx'), /if \(!isGoLiveCopy\(note\)\)/);

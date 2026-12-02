@@ -9,7 +9,7 @@ import { useLive } from '../live/store';
  */
 export function CastStageView() {
   const state = useLive((s) => s.state);
-  const snap = useMemo(() => remoteViewSnapshot(state), [state]);
+  const snap = useMemo(() => remoteViewSnapshot(state, Date.now(), { chords: state.settings.stageChords === true }), [state]);
   const showing = snap.screen === 'live';
   const hidden = snap.screen === 'off' || snap.screen === 'blackout';
   const nextLines = snap.nextLines.length > 0 ? snap.nextLines : snap.next ? [snap.next] : [];
@@ -21,7 +21,7 @@ export function CastStageView() {
         <span className="text-[34px] font-semibold text-[#aaa]">{showing ? (snap.position ?? '') : ''}</span>
       </div>
       <div className="flex flex-col items-center justify-center overflow-hidden text-center text-[92px] leading-[1.18] font-bold">
-        {showing && snap.lines.map((line, i) => <p key={i}>{line === '' ? '\u00a0' : line}</p>)}
+        {showing && snap.lines.map((line, i) => <p key={i} className="whitespace-pre-wrap">{line === '' ? '\u00a0' : line}</p>)}
       </div>
       <div className="min-h-[150px] border-t-[3px] border-[#444] pt-5 text-[40px] leading-tight text-[#bbb]">
         {nextLines.length > 0 && (

@@ -84,7 +84,9 @@ test('a song not loaded yet is left out, and a song card with no song keeps its 
   assert.deepEqual(lineupSongs(songCard([1]), { 1: { title: '  ' } }), []);
   assert.deepEqual(lineupSongs(songCard([]), HYMNS), []);
   assert.equal(segmentStatus(songCard([])), 'needs_song');
-  assert.match(liveView, /\{noSong && <span className="[^"]*">\{t\('noSongBadge'\)\}<\/span>\}/);
+  // The badge is a button of its own (the inline song picker), laid over its place in the row, since a button cannot hold another.
+  assert.match(liveView, /\{noSong && <span aria-hidden className="[^"]*" \/>\}/, 'the badge keeps its place in the row');
+  assert.match(liveView, /<NoSongQuickAssign segment=\{s\} index=\{i\} label=\{t\('noSongBadge'\)\} \/>/);
 });
 
 test('the Live lineup draws each song title and marks the song on air on the current segment', () => {

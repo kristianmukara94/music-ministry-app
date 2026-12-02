@@ -17,4 +17,4 @@ export interface RemoteViewSnapshot {
   projectorLive?: boolean;
 }
 
-export function remoteViewSnapshot(state: LiveState, now?: number): RemoteViewSnapshot;
+export function remoteViewSnapshot(state: LiveState, now?: number, options?: { chords?: boolean }): RemoteViewSnapshot;

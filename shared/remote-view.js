@@ -1,5 +1,6 @@
 import { outputLookOf, presentedFrame, secondaryFrame, slotTitleShown } from './live.js';
 import { welcomeBackground } from './welcome-settings.js';
+import { stripChords } from './chords.js';
 import { planAppearanceFor, planBackgroundShown, planSettingsOverlay } from './plan-appearance.js';
 // Remote view: the settings for the two phone viewers, the snapshot of the live screen they show, and the control requests
 // the Primary viewer may send. Shared by the main process (saved to config.json, sent to phones) and tested without
@@ -92,7 +93,9 @@ const counted = (current, total) => (total > 1 ? `${current} of ${total}` : null
  * What a projector frame says on screen: its title, where it is in its set, and its text lines.
  * Frames with nothing to read (an image, the announcements) give a title and no lines.
  */
-export function presentFrame(frame, welcome) {
+export function presentFrame(frame, welcome, { chords = false } = {}) {
+  // Song words as a viewer reads them: without chords, except on the musicians' feed.
+  const words = (text) => (chords ? text : stripChords(text));
   switch (frame.kind) {
     case 'welcome':
       return { title: 'Welcome', position: null, lines: welcomeLines(frame, welcome) };
@@ -105,7 +108,7 @@ export function presentFrame(frame, welcome) {
         lines: linesOf((frame.slides[frame.index] ?? []).map((line) => line.text).join('\n')),
       };
     case 'lyrics':
-      return { title: frame.title, position: frame.label || null, lines: linesOf(frame.text) };
+      return { title: frame.title, position: frame.label || null, lines: linesOf(words(frame.text)) };
     case 'psalm':
       // The response stays on screen while the verses change, so the congregation sees both.
       return {
@@ -131,7 +134,7 @@ export function presentFrame(frame, welcome) {
     case 'pw': {
       const slide = frame.slide;
       // A PowerPoint slide has no words to send: the phone shows its name.
-      const lines = slide.kind === 'title' ? [slide.label, slide.subtitle] : slide.kind === 'picture' ? [slide.label] : linesOf(slide.text);
+      const lines = slide.kind === 'title' ? [slide.label, slide.subtitle] : slide.kind === 'picture' ? [slide.label] : linesOf(slide.kind === 'lyrics' ? words(slide.text) : slide.text);
       return { title: frame.segmentName, position: counted(frame.index + 1, frame.total), lines: linesOf(lines.join('\n')) };
     }
     case 'image':
@@ -155,8 +158,8 @@ export function sectionsOf(frame) {
  * singers see what is coming even when the projector is off. `nextLines` is the slide after this one, and `sections`
  * is where this slide sits in its set. `paused` says the operator has paused the projector. Nothing else is included.
  */
-export function remoteViewSnapshot(state, now = Date.now()) {
-  return { ...snapshotOf(state, { live: primaryDrives(state), frame: state.projector.live, paused: state.projector.paused }, now), ...screenFlags(state) };
+export function remoteViewSnapshot(state, now = Date.now(), options = {}) {
+  return { ...snapshotOf(state, { live: primaryDrives(state), frame: state.projector.live, paused: state.projector.paused }, now, options), ...screenFlags(state) };
 }
 
 /**
@@ -248,7 +251,7 @@ function frameSnapshot(state, frame, base) {
 const STEPPED_BY_PANEL = new Set(['lyrics', 'text', 'rosary']);
 
 /** The snapshot of one display's target: its live switch, the frame it shows, and whether it is paused. */
-function snapshotOf(state, target, now) {
+function snapshotOf(state, target, now, options = {}) {
   const current = state.queueCursor >= 0 ? state.queue[state.queueCursor] : null;
   const next = state.queue[state.queueCursor + 1] ?? null;
   const base = {
@@ -271,7 +274,7 @@ function snapshotOf(state, target, now) {
   // A solid black intro slide is a blackout for the phones and the TV: a blank screen, with no text or media.
   if (frame.kind === 'blackout' || frame.kind === 'black') return { ...base, screen: 'blackout' };
 
-  const shown = presentFrame(frame, outputLookOf(state).welcome);
+  const shown = presentFrame(frame, outputLookOf(state).welcome, options);
   // For Praise & Worship, what comes after this is the next item of its lineup, not of the Mass queue.
   const lineup = frame.kind === 'pw' && !frame.massSong ? base.lineup : null;
   const nextInLineup = lineup && lineup.current >= 0 ? lineup.items[lineup.current + 1]?.name ?? null : undefined;
@@ -289,7 +292,7 @@ function snapshotOf(state, target, now) {
   const following = sections && !sections.steps && sections.index + 1 < sections.count
     ? frame.kind === 'image'
       ? { lines: [frame.deck.slides[sections.index + 1].title] }
-      : presentFrame({ ...frame, index: frame.index + 1 }, outputLookOf(state).welcome)
+      : presentFrame({ ...frame, index: frame.index + 1 }, outputLookOf(state).welcome, options)
     : null;
   return {
     ...base,

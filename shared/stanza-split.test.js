@@ -57,8 +57,8 @@ test('the warning is drawn on the mirror and the previews, never on the projecto
   assert.match(view, /<OnAirLook\.Provider value=\{!props\.mirror\}>/, 'the projector is the audience view; the mirror is not');
   assert.match(view, /export function FramePreview[\s\S]*?<OnAirLook\.Provider value=\{false\}>/, 'previews are operator views');
   assert.match(view, /const audience = useContext\(OnAirLook\);/);
-  assert.match(view, /\{!audience && isTruncated && song && <TextCutBadge song=\{song\} \/>\}/);
-  assert.match(view, /onClick=\{\(\) => dispatch\(\{ type: 'operator\/splitStanza', hymnId: song\.hymnId, position: song\.position \}\)\}/);
+  assert.match(view, /\{!audience && isTruncated && song && <TextCutBadge song=\{song\} text=\{text\} \/>\}/);
+  assert.match(view, /onClick=\{\(\) => dispatch\(\{ type: 'operator\/splitStanza', hymnId: song\.hymnId, position: song\.position, text, \.\.\.\(origin \? \{ origin \} : \{\}\) \}\)\}/);
   assert.match(read('src/App.tsx'), /case 'projector':\s+return <ProjectorView \/>;/, 'the projector window renders without mirror');
   const hook = read('src/output/useTextAutoFit.ts');
   assert.match(hook, /const cut = size <= Math\.ceil\(floor\) && text\.scrollHeight > roomHeight \+ 1;/, 'cut off means at the floor and still too tall');
@@ -69,7 +69,8 @@ test('the badge opens the split in the operator window, and every edit box offer
   assert.match(read('src/operator/OperatorApp.tsx'), /<SplitStanzaDialog \/>/);
   const dialog = read('src/praise-worship/SplitStanzaDialog.tsx');
   assert.match(dialog, /if \(!request \|\| request\.seq <= seen\.current\) return;/, 'requests from before the window opened are not replayed');
-  assert.match(dialog, /hot\.startEdit\(open\.position\)/, 'the box opens with the stanza in it');
+  assert.match(dialog, /splitCutStanza\(stanza\.lyricsText\)/, 'the press splits at once');
+  assert.match(dialog, /hot\.startEdit\(open\.position\)/, 'a stanza that cannot be split opens in the box instead');
   const forms = read('src/praise-worship/HotEditForms.tsx');
   assert.match(forms, /disabled=\{hot\.busy \|\| !hot\.canSplit\}/);
   assert.match(read('src/praise-worship/QuickCuePanel.tsx'), /onSplit=\{\(\) => void hot\.commitSplit\(i\)\}/);

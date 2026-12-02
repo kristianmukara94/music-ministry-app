@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { ChevronDown, FileUp, FolderTree, Music, PenLine, Plus } from 'lucide-react';
+import { ChevronDown, Eraser, FileUp, FolderTree, Music, PenLine, Plus } from 'lucide-react';
 import type { AddSongTab } from './AddSongModal';
 import type { LyT } from './strings';
 
@@ -35,6 +35,7 @@ export function HymnLibraryHeader({
   onTab,
   count,
   onAdd,
+  onCleanup,
   t,
 }: {
   tab: LibraryTab;
@@ -42,6 +43,8 @@ export function HymnLibraryHeader({
   /** How many songs the list shows, beside the Library tab. */
   count: number;
   onAdd: (how: AddSongTab) => void;
+  /** Opens Clean & Auto-Tag Hymnal. */
+  onCleanup: () => void;
   t: LyT;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -134,6 +137,16 @@ export function HymnLibraryHeader({
           <div role="menu" aria-label={t('addSong')} onKeyDown={onMenuKey} className="absolute top-full right-0 z-30 mt-1.5 w-72 rounded-lg border border-fg/15 bg-surface p-1.5 shadow-2xl shadow-black/60">
             <MenuItem icon={<PenLine size={16} aria-hidden />} label={t('composeOption')} hint={t('composeOptionHint')} onSelect={() => choose('type')} itemRef={(el) => (items.current[0] = el)} />
             <MenuItem icon={<FileUp size={16} aria-hidden />} label={t('importOption')} hint={t('importOptionHint')} onSelect={() => choose('import')} itemRef={(el) => (items.current[1] = el)} />
+            <MenuItem
+              icon={<Eraser size={16} aria-hidden />}
+              label={t('cleanupOption')}
+              hint={t('cleanupOptionHint')}
+              onSelect={() => {
+                setMenuOpen(false);
+                onCleanup();
+              }}
+              itemRef={(el) => (items.current[2] = el)}
+            />
           </div>
         )}
       </div>

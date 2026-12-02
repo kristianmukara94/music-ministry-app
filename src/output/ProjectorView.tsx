@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { stripFrameChords } from '../../shared/chords.js';
 import type { Frame, MediaFrame, SlideLine } from '../../shared/live.js';
 import { presentedFrame, slotTitleShown } from '../../shared/live.js';
 import { OnAirLook, PlanLook, PlanLookOverride, useOutput } from './outputState';
@@ -51,6 +52,9 @@ const useSlideScale = (): number => useOutput((s) => s.settings.slideFontScale);
 const useBalanceLines = (): boolean => useOutput((s) => s.settings.balanceLines !== false);
 /** The case slide text is drawn in (the projector setting): as typed, UPPERCASE or lowercase. */
 const useTextCase = () => useOutput((s) => textCaseOf(s.settings.textCase));
+/** Set by Song Lyrics' own preview, so a split pressed there saves the song itself. Everywhere else it is null (see SplitStanzaDialog). */
+export const SplitOrigin = createContext<'lyrics' | null>(null);
+
 /** Edge-to-edge (the Go Live MAX pill): song lyrics fill the slide at the largest size that fits (see EDGE_TO_EDGE in text-fit.js). */
 const useEdgeToEdge = (): boolean => useOutput((s) => s.settings.edgeToEdge === true);
 
@@ -449,10 +453,12 @@ function FrameView({ frame, sharedBackground = false }: { frame: Frame; sharedBa
   );
 }
 
-function FrameViewBody({ frame: given, sharedBackground = false }: { frame: Frame; sharedBackground?: boolean }) {
+function FrameViewBody({ frame: raw, sharedBackground = false }: { frame: Frame; sharedBackground?: boolean }) {
+  // Guitar chords stay in the song's words and are never drawn. They come out here, before the text case: UPPERCASE would make "am" a chord.
+  const given = useMemo(() => stripFrameChords(raw), [raw]);
   // The slide's own look (the Output Preview Editor's "This Slide"), when it has one: each of its settings replaces the projector's for this
   // slide only. See shared/slide-look.js.
-  const lookKey = useOutput((s) => slideLookKeyOf(s, given));
+  const lookKey = useOutput((s) => slideLookKeyOf(s, raw));
   // A look set on air goes over the one the slide brings from its song's default arrangement (frameOwnLook).
   const saved = useOutput((s) => slideLookAt(s, lookKey)) ?? frameOwnLook(given);
   const draft = useContext(DraftLook);
@@ -750,7 +756,7 @@ function SongLyricsSlide({ label, text, style, slideFont, slideScale, fontScale 
       >
         {shown}
       </p>
-      {!audience && isTruncated && song && <TextCutBadge song={song} />}
+      {!audience && isTruncated && song && <TextCutBadge song={song} text={text} />}
     </div>
   );
 }
@@ -763,15 +769,16 @@ function edgeToEdgePadding(bandOn: boolean) {
 
 /**
  * The operator's warning on a stanza whose last lines are cut off: drawn on the mirror and the previews, never on the projector (see
- * OnAirLook). Pressing it asks the operator window to open the stanza for splitting, which works from the mirror's own window too.
+ * OnAirLook). Pressing it asks the operator window to split the stanza and save the song, which works from the mirror's own window too.
  */
-function TextCutBadge({ song }: { song: { hymnId: number; position: number } }) {
+function TextCutBadge({ song, text }: { song: { hymnId: number; position: number }; text: string }) {
+  const origin = useContext(SplitOrigin);
   const lang = useUi((s) => s.lang);
   return (
     <button
       type="button"
       data-operator-only
-      onClick={() => dispatch({ type: 'operator/splitStanza', hymnId: song.hymnId, position: song.position })}
+      onClick={() => dispatch({ type: 'operator/splitStanza', hymnId: song.hymnId, position: song.position, text, ...(origin ? { origin } : {}) })}
       title={pwT(lang, 'textCutOffTip')}
       className="absolute right-[1.5cqw] bottom-[1.5cqh] z-20 inline-flex items-center gap-[0.5cqw] rounded-full border border-amber-300/70 bg-amber-500/90 px-[1.1cqw] py-[0.5cqh] text-[max(10px,1.05cqw)] font-bold text-stone-950 shadow-lg transition hover:bg-amber-400 focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:outline-none"
     >

@@ -603,7 +603,7 @@ function reduce(s, a) {
     // The operator asked, from a mirror or a preview, to split a stanza cut off on the slide. The operator window opens the split for it.
     case 'operator/splitStanza':
       return Number.isInteger(a.hymnId) && Number.isInteger(a.position)
-        ? { ...s, splitRequest: { hymnId: a.hymnId, position: a.position, seq: (s.splitRequest?.seq ?? 0) + 1 } }
+        ? { ...s, splitRequest: { hymnId: a.hymnId, position: a.position, ...(typeof a.text === 'string' ? { text: a.text } : {}), ...(a.origin === 'lyrics' ? { origin: a.origin } : {}), seq: (s.splitRequest?.seq ?? 0) + 1 } }
         : s;
 
     case 'remote/command':
