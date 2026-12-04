@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import {
+  ChevronDown,
   Clock,
   Film,
   FolderClosed,
@@ -11,6 +12,8 @@ import {
   MoreHorizontal,
   Music,
   Play,
+  Square,
+  Timer,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -19,7 +22,10 @@ import {
   Zap,
 } from 'lucide-react';
 import type { MediaFrame } from '../../shared/live.js';
-import { MEDIA_EDIT_RANGES, normalizeMediaEditSettings, type MediaEditSettings } from '../../shared/media-editor.js';
+import { MEDIA_EDIT_RANGES, hasActiveMediaEdits, normalizeMediaEditSettings, type MediaEditSettings } from '../../shared/media-editor.js';
+import { countdownClock, type CountdownFrame } from '../../shared/countdown.js';
+import { useNow } from '../operator/useNow';
+import { CountdownBuilder } from './CountdownBuilder';
 import { EditedMediaRenderer } from './EditedMediaRenderer';
 import { MediaStudioModal, type StudioResult } from './MediaStudioModal';
 import { assetFrame } from './frame';
@@ -216,6 +222,33 @@ const SORTS: { id: SortKey; label: string }[] = [
   { id: 'resolution', label: 'Resolution' },
 ];
 
+/** The inspector's one-click readability looks. `vignette` is left as it is where a preset does not name one. */
+const READABILITY_PRESETS: { label: string; tint: number; blur: number; vignette?: number }[] = [
+  { label: 'None (0%)', tint: 0, blur: 0, vignette: 0 },
+  { label: 'Readable Dim (45%)', tint: 45, blur: 0 },
+  { label: 'Soft Blur + Dim (40% / 6px)', tint: 40, blur: 6 },
+];
+
+/** Sample lines for judging contrast in the stage preview. Short scripture acclamations, never projected. */
+const SAMPLE_LINES = ['Glory to God in the highest', 'Sing to the Lord a new song', 'Alleluia, alleluia!'];
+
+/**
+ * The projector's lyric shadow (LEGIBLE_TEXT_SHADOW in output/ProjectorView.tsx: 2px 14px and 3px on a 1920-wide screen), as shares of the
+ * preview's width, so it looks as heavy in the small preview as it does on the screen.
+ */
+const SAMPLE_SHADOW = '0 0.104cqw 0.729cqw rgba(0,0,0,0.85), 0 0 0.156cqw rgba(0,0,0,0.6)';
+/** The dimmer level the preview offers in one click while there is none. */
+const NUDGE_TINT = 45;
+
+const SAMPLE_KEY = 'apccmma.media.sampleLyrics';
+const readSample = () => {
+  try {
+    return localStorage.getItem(SAMPLE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
+
 const PREFS_KEY = 'apccmma.media.view';
 interface Prefs {
   sort: SortKey;
@@ -296,6 +329,12 @@ export function MediaView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fileDrag, setFileDrag] = useState(false);
+  /** The card whose name is being typed over, or null. */
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [importMenu, setImportMenu] = useState(false);
+  const [sampleLyrics, setSampleLyrics] = useState(readSample);
+  const onAir = useLive((s) => s.state.projector.live);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const meta = useMediaMeta(items);
@@ -456,8 +495,9 @@ export function MediaView() {
     }
   };
 
-  const rename = async (m: MediaAsset) => {
-    const name = window.prompt('New name for this file', m.filename);
+  /** Ends inline renaming. A blank or unchanged name, or Escape (null), leaves the item as it was. */
+  const rename = async (m: MediaAsset, name: string | null) => {
+    setRenamingId(null);
     if (name === null || name.trim() === '' || name.trim() === m.filename) return;
     try {
       await api.rename(m.id, name);
@@ -524,6 +564,8 @@ export function MediaView() {
     const base = quickEdit?.id === m.id ? quickEdit.edit : m.edit;
     const edit = normalizeMediaEditSettings({ ...base, ...patch });
     setQuickEdit({ id: m.id, edit });
+    // A staged or live showing follows the slider at once; the save below keeps it.
+    dispatch({ type: 'background/restyle', src: m.src, edit: hasActiveMediaEdits(edit) ? edit : null });
     window.clearTimeout(quickTimer.current);
     quickTimer.current = window.setTimeout(() => {
       api
@@ -534,6 +576,32 @@ export function MediaView() {
     }, 250);
   };
   useEffect(() => () => window.clearTimeout(quickTimer.current), []);
+
+  /** An inspector change. The dimmer also goes to the staged background at once when it is the selected item; the rest waits for Stage. */
+  const changeLook = (patch: Partial<Look>) => {
+    setLook((l) => ({ ...l, ...patch }));
+    const staged = background.staged;
+    if (patch.tint === undefined || !selected || staged?.src !== selected.src) return;
+    // Only the tint changes: the cue and speed stay, so a playing clip keeps its place.
+    const { tint: _before, ...rest } = staged;
+    dispatch({ type: 'background/stage', media: patch.tint > 0 ? { ...rest, tint: patch.tint / 100 } : rest });
+  };
+  const applyPreset = (preset: (typeof READABILITY_PRESETS)[number]) => {
+    if (!selected) return;
+    changeLook({ tint: preset.tint });
+    const edit = quickEdit?.id === selected.id ? quickEdit.edit : selected.edit;
+    const vignette = preset.vignette ?? edit.vignette;
+    if (edit.blur !== preset.blur || edit.vignette !== vignette) quickSave(selected, { blur: preset.blur, vignette });
+  };
+  const toggleSample = () =>
+    setSampleLyrics((on) => {
+      try {
+        localStorage.setItem(SAMPLE_KEY, on ? 'off' : 'on');
+      } catch {
+        /* the choice is simply not remembered */
+      }
+      return !on;
+    });
 
   const menuActions: MediaMenuActions = {
     onEdit: (m) => openStudio(m),
@@ -556,7 +624,10 @@ export function MediaView() {
         .then(() => showNotice(`"${m.filename}" added to the Holy Mass Queue.`))
         .catch(fail),
     onUnfile: (m) => void moveToFolder(m.id, null),
-    onRename: (m) => void rename(m),
+    onRename: (m) => {
+      select(m);
+      setRenamingId(m.id);
+    },
     onReveal: (m) => void api.reveal(m.id).catch(fail),
     onDelete: (m) => void remove(m),
   };
@@ -600,6 +671,25 @@ export function MediaView() {
     // meta changes in place as details arrive; items is the trigger for a fresh probe, and the bump re-renders this view.
   }, [items, prefs.selection, prefs.sort, query, meta, meta.size]);
 
+  // The stage preview is never left empty: on opening, and on moving to another folder, the folder's on-screen item or else its first picture
+  // or video is selected. Selecting only previews; nothing is staged.
+  const scopeKey = `${prefs.selection.kind}:${prefs.selection.id}`;
+  const selectedScope = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded || pendingFocus?.kind === 'media') return;
+    const moved = selectedScope.current !== scopeKey;
+    if (selected && (!moved || visible.some((m) => m.id === selected.id))) {
+      selectedScope.current = scopeKey;
+      return;
+    }
+    const pictures = visible.filter((m) => m.mediaType !== 'audio');
+    const first = pictures.find((m) => m.src === background.staged?.src) ?? pictures.find((m) => m.src === background.live?.src) ?? pictures[0];
+    if (!first) return;
+    selectedScope.current = scopeKey;
+    select(first);
+  }, [loaded, scopeKey, visible, selected, pendingFocus]);
+
+  const countdownView = prefs.selection.kind === 'quick' && prefs.selection.id === 'countdown';
   const scopeLabel =
     prefs.selection.kind === 'folder'
       ? (folders.find((f) => f.id === (prefs.selection as { id: number }).id)?.name ?? 'Folder')
@@ -712,15 +802,61 @@ export function MediaView() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={() => void runImport(null)}
-              disabled={busy}
-              title="Click to choose files, or drop them here: PNG, JPG, GIF, WebP, SVG, MP4, MOV, MKV, WebM, MP3, WAV, AAC, FLAC, OGG"
-              className="flex h-8 items-center gap-1.5 rounded-md border border-dashed border-accent bg-accent px-3 text-[11px] font-extrabold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:opacity-50"
+            <div
+              className="relative flex"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setImportMenu(false);
+              }}
+              onKeyDown={(e) => e.key === 'Escape' && setImportMenu(false)}
             >
-              <Upload size={13} aria-hidden /> {busy ? t('importing') : `+ ${t('importMedia')}`}
-            </button>
+              <button
+                type="button"
+                onClick={() => void runImport(null)}
+                disabled={busy}
+                title="Click to choose files, or drop them here: PNG, JPG, GIF, WebP, SVG, MP4, MOV, MKV, WebM, MP3, WAV, AAC, FLAC, OGG"
+                className="flex h-8 items-center gap-1.5 rounded-l-md border border-accent bg-accent px-3 text-[11px] font-extrabold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:opacity-50"
+              >
+                <Upload size={13} aria-hidden /> {busy ? t('importing') : `+ ${t('importMedia')}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportMenu((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={importMenu}
+                aria-label="More ways to add media"
+                title="More ways to add media"
+                className="grid h-8 w-7 place-items-center rounded-r-md border border-l-on-accent/30 border-accent bg-accent text-on-accent transition hover:brightness-110"
+              >
+                <ChevronDown size={14} aria-hidden />
+              </button>
+              {importMenu && (
+                <div role="menu" className="absolute top-full right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-fg/20 bg-surface p-1 shadow-2xl">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={busy}
+                    onClick={() => {
+                      setImportMenu(false);
+                      void runImport(null);
+                    }}
+                    className="flex items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm font-semibold text-fg/90 hover:bg-fg/10 disabled:opacity-40"
+                  >
+                    <Upload size={13} aria-hidden /> Import files…
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setImportMenu(false);
+                      setBuilderOpen(true);
+                    }}
+                    className="flex items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm font-semibold text-fg/90 hover:bg-fg/10"
+                  >
+                    <Timer size={13} aria-hidden /> New Countdown…
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex items-baseline justify-between gap-3 px-4 pt-3">
@@ -742,8 +878,26 @@ export function MediaView() {
             </div>
           )}
 
+          {onAir.kind === 'countdown' && <RunningCountdown frame={onAir} onStop={() => dispatch({ type: 'projector/clear' })} />}
+
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6">
-            {!loaded ? null : items.length === 0 ? (
+            {/* A countdown is built, not imported, so this view offers the builder whether or not the library has timer files. */}
+            {countdownView && (
+              <button
+                type="button"
+                onClick={() => setBuilderOpen(true)}
+                className="mb-3 flex w-full items-center gap-3 rounded-[10px] border-2 border-dashed border-accent/60 bg-accent/10 px-4 py-4 text-left transition hover:border-accent hover:bg-accent/20"
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-on-accent">
+                  <Timer size={20} aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-extrabold text-fg">+ Create Pre-Mass Countdown</span>
+                  <span className="block text-xs text-muted">Choose a length and a title, then start it on the projector over your background.</span>
+                </span>
+              </button>
+            )}
+            {!loaded || (countdownView && visible.length === 0 && !query) ? null : items.length === 0 ? (
               <EmptyLibrary title={t('emptyTitle')} body={t('emptyBody')} busy={busy} importLabel={busy ? t('importing') : t('importMedia')} onImport={() => void runImport(null)} />
             ) : visible.length === 0 ? (
               <p className="py-10 text-center text-sm text-faint">{query ? `Nothing in ${scopeLabel} matches "${query}".` : `${scopeLabel} is empty. Drag media here from the grid, or import into it.`}</p>
@@ -764,10 +918,12 @@ export function MediaView() {
                     onMenu={(e) => openMenu(e, m)}
                     onMenuButton={(e) => openMenuFromButton(e, m)}
                     onDelete={() => void remove(m)}
-                    onEdit={() => openStudio(m)}
+                    folderName={folders.find((f) => f.id === m.folderId)?.name}
+                    renaming={renamingId === m.id}
+                    onStartRename={() => setRenamingId(m.id)}
+                    onRename={(name) => void rename(m, name)}
                     deleteLabel={t('deleteLabel', { name: m.filename })}
                     editedLabel={t('edited')}
-                    editLabel={t('editInStudio')}
                   />
                 ))}
               </ul>
@@ -794,7 +950,10 @@ export function MediaView() {
           meta={selected ? meta.get(selected.src) : undefined}
           folders={folders}
           look={look}
-          onLook={(patch) => setLook((l) => ({ ...l, ...patch }))}
+          onLook={changeLook}
+          onPreset={applyPreset}
+          sampleLyrics={sampleLyrics}
+          onToggleSample={toggleSample}
           liveFrame={background.live}
           stagedFrame={background.staged}
           onStage={() => selected && stage(selected)}
@@ -806,9 +965,69 @@ export function MediaView() {
 
       {menu && <MediaContextMenu state={menu} onClose={closeMenu} actions={menuActions} editLabel={t('editInStudio')} />}
       <LowerThirdDrawer open={drawerOpen} onClose={closeDrawer} />
+      {builderOpen && <CountdownBuilder onClose={() => setBuilderOpen(false)} />}
       {/* Portalled to <body> by the modal itself, so nothing on this page can trap or blur it. */}
       {studioAsset && <MediaStudioModal key={studioAsset.id} asset={studioAsset} onClose={() => setStudioId(null)} onSaved={onStudioSaved} />}
     </div>
+  );
+}
+
+/** The countdown that is on the projector, with its clock and a Stop. */
+function RunningCountdown({ frame, onStop }: { frame: CountdownFrame; onStop: () => void }) {
+  const now = useNow().getTime();
+  return (
+    <div role="status" className="mx-4 mt-2 flex items-center gap-3 rounded-md border border-danger/50 bg-danger/10 px-3 py-1.5 text-xs">
+      <Timer size={14} aria-hidden className="shrink-0 text-danger" />
+      <span className="min-w-0 flex-1 truncate font-semibold text-fg">{frame.title}</span>
+      <span className="font-mono text-sm font-bold text-fg tabular-nums">{countdownClock(frame, now)}</span>
+      <button type="button" onClick={onStop} className="flex h-6 items-center gap-1 rounded bg-danger px-2 text-[10px] font-extrabold tracking-wide text-white uppercase hover:brightness-110">
+        <Square size={10} aria-hidden /> Stop
+      </button>
+    </div>
+  );
+}
+
+/** A name typed over in place. Enter or clicking away keeps it; Escape drops it. The extension is left out of the first selection. */
+function NameEditor({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
+  const [value, setValue] = useState(name);
+  // Enter and Escape both unmount the box, which blurs it; only the first answer counts.
+  const done = useRef(false);
+  const finish = (next: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(next);
+  };
+  return (
+    <input
+      autoFocus
+      value={value}
+      maxLength={200}
+      aria-label={`New name for ${name}`}
+      onFocus={(e) => e.currentTarget.setSelectionRange(0, extOf(name) ? name.lastIndexOf('.') : name.length)}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => finish(value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') finish(value);
+        else if (e.key === 'Escape') finish(null);
+      }}
+      className="h-7 min-w-0 flex-1 rounded border border-accent bg-panel-2 px-2 text-[13px] font-semibold text-fg outline-none"
+    />
+  );
+}
+
+/** Stage and Go Live, directly on a card. */
+function QuickActions({ name, isLive, onStage, onTakeLive }: { name: string; isLive: boolean; onStage: () => void; onTakeLive: () => void }) {
+  const button = 'pointer-events-auto flex h-7 items-center gap-1 rounded px-2 text-[10px] font-extrabold tracking-wide uppercase shadow-lg hover:brightness-110';
+  return (
+    <>
+      <button type="button" onClick={onStage} aria-label={`Stage ${name}`} className={`${button} bg-warn text-canvas`}>
+        <Layers size={11} aria-hidden /> Stage
+      </button>
+      <button type="button" onClick={onTakeLive} aria-label={`Go live with ${name}`} className={`${button} bg-danger text-white`}>
+        <Zap size={11} aria-hidden /> {isLive ? 'Update' : 'Go Live'}
+      </button>
+    </>
   );
 }
 
@@ -1096,10 +1315,12 @@ function AssetCard({
   onMenu,
   onMenuButton,
   onDelete,
-  onEdit,
+  folderName,
+  renaming,
+  onStartRename,
+  onRename,
   deleteLabel,
   editedLabel,
-  editLabel,
 }: {
   asset: MediaAsset;
   mode: ViewMode;
@@ -1113,10 +1334,14 @@ function AssetCard({
   onMenu: (e: MouseEvent) => void;
   onMenuButton: (e: MouseEvent<HTMLButtonElement>) => void;
   onDelete: () => void;
-  onEdit: () => void;
+  /** The season or folder the item is filed in, shown as a badge. */
+  folderName: string | undefined;
+  renaming: boolean;
+  onStartRename: () => void;
+  /** Null drops the typed name. */
+  onRename: (name: string | null) => void;
   deleteLabel: string;
   editedLabel: string;
-  editLabel: string;
 }) {
   const [hover, setHover] = useState(false);
   const isAudio = m.mediaType === 'audio';
@@ -1155,27 +1380,42 @@ function AssetCard({
     </button>
   );
 
+  const folderBadge = folderName ? (
+    <span title={`Folder: ${folderName}`} className="max-w-[10rem] truncate rounded border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] leading-none font-bold text-accent">
+      {folderName}
+    </span>
+  ) : null;
+  const renameHint = `${m.filename} · double-click the name to rename`;
+
   if (mode === 'list') {
     return (
       <li
-        draggable
+        draggable={!renaming}
         onDragStart={onDragStart}
         onContextMenu={onMenu}
         className={`group flex items-center gap-3 rounded-md border bg-panel px-2 py-1.5 transition ${ring}`}
       >
-        <button type="button" onClick={onClick} onDoubleClick={() => !isAudio && onStage()} aria-pressed={selected} title={action} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span className="aspect-video h-9 shrink-0 overflow-hidden rounded bg-canvas">
-            <Thumb asset={m} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg" title={m.filename}>
+        <button type="button" onClick={onClick} onDoubleClick={() => !isAudio && onStage()} aria-pressed={selected} aria-label={`${m.filename}. ${action}`} title={action} className="aspect-video h-9 shrink-0 overflow-hidden rounded bg-canvas">
+          <Thumb asset={m} />
+        </button>
+        {renaming ? (
+          <NameEditor name={m.filename} onDone={onRename} />
+        ) : (
+          <button type="button" onClick={onClick} onDoubleClick={onStartRename} title={renameHint} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-fg">
             {m.filename}
-          </span>
+          </button>
+        )}
+          {folderBadge}
           {m.edited && <Badge tone="edited">{editedLabel}</Badge>}
           {stateBadge}
           <span className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-faint md:inline">{resolution ?? (isAudio ? 'Audio' : '')}</span>
           <span className="w-12 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">{duration ?? ''}</span>
           <span className="hidden w-12 shrink-0 text-right font-mono text-[11px] text-faint lg:inline">{format ?? ''}</span>
-        </button>
+        {!isAudio && (
+          <span className="hidden shrink-0 gap-1 group-focus-within:flex group-hover:flex">
+            <QuickActions name={m.filename} isLive={isLive} onStage={onStage} onTakeLive={onTakeLive} />
+          </span>
+        )}
         {menuButton}
       </li>
     );
@@ -1183,13 +1423,14 @@ function AssetCard({
 
   return (
     <li
-      draggable
+      draggable={!renaming}
       onDragStart={onDragStart}
       onContextMenu={onMenu}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       className={`group relative overflow-hidden rounded-[10px] border bg-panel transition ${ring}`}
     >
+      <div className="relative">
       <button
         type="button"
         onClick={onClick}
@@ -1216,8 +1457,22 @@ function AssetCard({
           {duration && <Badge>{duration}</Badge>}
         </span>
       </button>
-      <div className="flex items-center gap-1 px-2.5 py-1.5" onDoubleClick={() => !isAudio && onEdit()} title={isAudio ? undefined : `${m.filename} · ${editLabel} (double-click)`}>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg">{m.filename}</span>
+      {!isAudio && (
+        // Beside the thumbnail button, not inside it. Only the two buttons take the pointer, so the rest of the picture still selects.
+        <div className="pointer-events-none invisible absolute inset-0 flex items-center justify-center gap-1.5 group-focus-within:visible group-hover:visible">
+          <QuickActions name={m.filename} isLive={isLive} onStage={onStage} onTakeLive={onTakeLive} />
+        </div>
+      )}
+      </div>
+      {folderBadge && <div className="flex px-2.5 pt-1.5">{folderBadge}</div>}
+      <div className="flex items-center gap-1 px-2.5 py-1.5">
+        {renaming ? (
+          <NameEditor name={m.filename} onDone={onRename} />
+        ) : (
+          <span onDoubleClick={onStartRename} title={renameHint} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg">
+            {m.filename}
+          </span>
+        )}
         {menuButton}
         <button
           type="button"
@@ -1295,6 +1550,9 @@ function Inspector({
   folders,
   look,
   onLook,
+  onPreset,
+  sampleLyrics,
+  onToggleSample,
   liveFrame,
   stagedFrame,
   onStage,
@@ -1312,6 +1570,9 @@ function Inspector({
   folders: MediaFolder[];
   look: Look;
   onLook: (patch: Partial<Look>) => void;
+  onPreset: (preset: (typeof READABILITY_PRESETS)[number]) => void;
+  sampleLyrics: boolean;
+  onToggleSample: () => void;
   liveFrame: MediaFrame | null;
   stagedFrame: MediaFrame | null;
   onStage: () => void;
@@ -1328,6 +1589,8 @@ function Inspector({
 
   const isVideo = asset?.mediaType === 'video';
   const isAudio = asset?.mediaType === 'audio';
+  // A still picture has nothing to play, so it gets no speed or end-behaviour controls.
+  const playable = isVideo || isAudio;
   const isLive = Boolean(asset && liveFrame?.src === asset.src);
   const isStaged = Boolean(asset && stagedFrame?.src === asset.src);
   const liveLookDiffers = isLive && liveFrame !== null && !sameLook(lookOf(liveFrame), look);
@@ -1375,9 +1638,11 @@ function Inspector({
                 className={`absolute inset-0 ${previewEnded ? 'invisible' : ''}`}
               />
               <div aria-hidden data-testid="tint-overlay" className="absolute inset-0 bg-black transition-opacity" style={{ opacity: tint }} />
-              <p aria-hidden className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-[6cqw] text-center text-[6cqw] leading-tight font-bold text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.8)]">
-                Glory to God in the highest
-              </p>
+              {sampleLyrics && (
+                <p aria-hidden data-testid="sample-lyrics" className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-[6cqw] text-center text-[5.5cqw] leading-snug font-bold whitespace-pre-line text-white" style={{ textShadow: SAMPLE_SHADOW }}>
+                  {SAMPLE_LINES.join('\n')}
+                </p>
+              )}
             </>
           ) : isAudio && asset ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-3">
@@ -1397,6 +1662,17 @@ function Inspector({
             <span className="absolute top-1.5 left-1.5">
               <Badge tone="staged">● STAGED</Badge>
             </span>
+          )}
+          {asset && !isAudio && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sampleLyrics}
+              onClick={onToggleSample}
+              className={`absolute right-1.5 bottom-1.5 rounded px-1.5 py-1 text-[10px] leading-none font-bold ${sampleLyrics ? 'bg-accent text-on-accent' : 'bg-black/70 text-white'}`}
+            >
+              Show Sample Lyrics
+            </button>
           )}
         </div>
       </div>
@@ -1445,25 +1721,52 @@ function Inspector({
         </dl>
       )}
 
-      <div className={SECTION}>Playback &amp; contrast</div>
+      <div className={SECTION}>{playable ? 'Playback & contrast' : 'Contrast'}</div>
       <div className="flex flex-col gap-3 px-4">
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-center justify-between text-xs text-fg/70">
-            Text contrast dimmer
-            <span className="font-mono text-fg tabular-nums">{look.tint}%</span>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={80}
-            step={5}
-            value={look.tint}
-            disabled={!asset || isAudio}
-            onChange={(e) => onLook({ tint: Number(e.target.value) })}
-            aria-valuetext={`${look.tint} percent dark tint`}
-            className="w-full accent-[var(--color-accent)] disabled:opacity-40"
-          />
-        </label>
+        <div role="group" aria-label="Readability presets" className="flex flex-wrap gap-1.5">
+          {READABILITY_PRESETS.map((p) => {
+            const active = look.tint === p.tint && (edit?.blur ?? 0) === p.blur && (p.vignette === undefined || (edit?.vignette ?? 0) === p.vignette);
+            return (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => onPreset(p)}
+                disabled={!asset || isAudio}
+                aria-pressed={active}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 bg-panel-2 text-fg/80 hover:text-fg'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="flex items-center justify-between text-xs text-fg/70">
+              Text contrast dimmer
+              <span className="font-mono text-fg tabular-nums">{look.tint}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={80}
+              step={5}
+              value={look.tint}
+              disabled={!asset || isAudio}
+              onChange={(e) => onLook({ tint: Number(e.target.value) })}
+              aria-valuetext={`${look.tint} percent dark tint`}
+              className="w-full accent-[var(--color-accent)] disabled:opacity-40"
+            />
+          </label>
+          {asset && !isAudio && sampleLyrics && look.tint === 0 && (
+            // Only the dimmer changes: blur and vignette stay as the operator set them.
+            <button type="button" onClick={() => onLook({ tint: NUDGE_TINT })} className="self-end text-[11px] font-bold text-accent underline underline-offset-2 hover:brightness-125">
+              Apply {NUDGE_TINT}% Dim
+            </button>
+          )}
+        </div>
         {/* Quick backdrop softening. These change the item's saved edits, so a staged or live showing softens at once. */}
         {(['blur', 'vignette'] as const).map((field) => {
           const value = edit?.[field] ?? 0;
@@ -1490,24 +1793,28 @@ function Inspector({
             </label>
           );
         })}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-fg/70">Playback speed</span>
-          <Segmented
-            label="Playback speed"
-            value={look.rate}
-            options={rateOptions.map((r) => ({
-              id: r,
-              label: RATES.includes(r) ? `${r.toFixed(1)}×` : `${r.toFixed(2)}×`,
-              hint: r === editSpeed && editSpeed !== 1 ? `${t('editedSpeed')} (${t('studioTitle')})` : undefined,
-            }))}
-            onChange={(rate) => onLook({ rate })}
-            disabled={!isVideo}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-fg/70">At the end</span>
-          <Segmented label="Loop mode" value={look.playback} options={PLAYBACKS} onChange={(playback) => onLook({ playback })} disabled={!isVideo} />
-        </div>
+        {playable && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-fg/70">Playback speed</span>
+              <Segmented
+                label="Playback speed"
+                value={look.rate}
+                options={rateOptions.map((r) => ({
+                  id: r,
+                  label: RATES.includes(r) ? `${r.toFixed(1)}×` : `${r.toFixed(2)}×`,
+                  hint: r === editSpeed && editSpeed !== 1 ? `${t('editedSpeed')} (${t('studioTitle')})` : undefined,
+                }))}
+                onChange={(rate) => onLook({ rate })}
+                disabled={!isVideo}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-fg/70">At the end</span>
+              <Segmented label="Loop mode" value={look.playback} options={PLAYBACKS} onChange={(playback) => onLook({ playback })} disabled={!isVideo} />
+            </div>
+          </>
+        )}
         {(liveLookDiffers || stagedLookDiffers) && (
           <p className="rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[11px] text-warn">
             {liveLookDiffers ? 'Changed from what is on screen. Take live again to update it.' : 'Changed from what is staged. Stage again to update it.'}

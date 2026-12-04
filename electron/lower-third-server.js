@@ -43,6 +43,8 @@ export function lanAddress() {
 export function createLowerThirdServer({ distDir, port = LOWER_THIRD_PORT, host = '0.0.0.0', isExpired = () => false, churchLogoFile = () => null }) {
   const clients = new Set();
   let latest = { lowerThird: null, lowerStyle: null };
+  // The last message sent to the connected browser sources. A new connection is sent `latest` itself, whatever this holds.
+  let lastSent = null;
 
   /** One request. A failure ends that request only: an uncaught error here would put an error box in front of the operator. */
   const handle = (req, res) => {
@@ -143,7 +145,11 @@ export function createLowerThirdServer({ distDir, port = LOWER_THIRD_PORT, host 
     /** Sends the new lower third and look to every connected browser source. The latest is sent to new connections. */
     push(payload) {
       latest = payload;
+      // Every live change comes through here (each slide). One that leaves the lower third and its look as they were sends nothing, so the
+      // browser sources do not draw the same lower third again.
       const data = `data: ${JSON.stringify(payload)}\n\n`;
+      if (data === lastSent) return;
+      lastSent = data;
       for (const client of clients) client.write(data);
     },
 

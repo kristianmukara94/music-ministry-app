@@ -51,7 +51,7 @@ export function SlideCard({
   live: boolean;
   /** Waiting in the staged slot, not yet live. */
   staged?: boolean;
-  /** The folder's name, shown on the preview when the grid mixes folders. */
+  /** The folder's name, shown under the preview when the grid mixes folders. */
   folderLabel: string | null;
   /** A small mark beside the title for the kind of slide (a text slide, a PowerPoint picture). */
   kindIcon?: ReactNode;
@@ -123,17 +123,17 @@ export function SlideCard({
                 Staged
               </span>
             )}
-            {folderLabel && (
-              <span className="absolute right-2 bottom-2 flex max-w-[60%] items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white/90">
-                <Folder size={10} className="shrink-0" aria-hidden />
-                <span className="truncate">{folderLabel}</span>
-              </span>
-            )}
           </div>
         </div>
         <div className="flex items-center gap-2 px-3 py-2.5">
           {reorderable && <GripVertical size={14} className="shrink-0 text-faint" aria-hidden />}
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{name}</span>
+          {folderLabel && (
+            <span className="flex max-w-[45%] min-w-0 items-center gap-1 rounded border border-line bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-muted" title={folderLabel}>
+              <Folder size={10} className="shrink-0" aria-hidden />
+              <span className="truncate">{folderLabel}</span>
+            </span>
+          )}
           {kindIcon}
         </div>
       </button>

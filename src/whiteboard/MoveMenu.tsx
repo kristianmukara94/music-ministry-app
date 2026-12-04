@@ -13,6 +13,8 @@ export function MoveMenu({
   className = 'top-11 right-2',
   onPick,
   onClose,
+  unfiled = true,
+  extra,
 }: {
   folders: WhiteboardFolder[];
   current?: number | null;
@@ -21,6 +23,10 @@ export function MoveMenu({
   className?: string;
   onPick: (folderId: number | null) => void;
   onClose: () => void;
+  /** Whether Unfiled is offered (announcement folders have no Unfiled). */
+  unfiled?: boolean;
+  /** A second group of folders from the other library, with its own handler. */
+  extra?: { title: string; folders: { id: number; name: string }[]; onPick: (folderId: number) => void };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -65,7 +71,24 @@ export function MoveMenu({
     >
       <p className="px-2.5 pt-1 pb-1.5 text-[10px] font-bold tracking-wider text-faint uppercase">{title}</p>
       {folders.map((f) => item(f.name, f.id, Folder))}
-      {item('Unfiled', null, Inbox)}
+      {unfiled && item('Unfiled', null, Inbox)}
+      {extra && extra.folders.length > 0 && (
+        <>
+          <p className="border-t border-line px-2.5 pt-2 pb-1.5 text-[10px] font-bold tracking-wider text-faint uppercase">{extra.title}</p>
+          {extra.folders.map((f) => (
+            <button
+              key={`extra-${f.id}`}
+              type="button"
+              role="menuitem"
+              onClick={() => extra.onPick(f.id)}
+              className="flex min-h-9 w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none"
+            >
+              <Folder size={14} className="shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+            </button>
+          ))}
+        </>
+      )}
     </div>
   );
 }

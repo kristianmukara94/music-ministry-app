@@ -11,5 +11,5 @@ export function templateStart(id: TemplateId): { title: string; content: string;
   if (id === 'scripture') {
     return { title: SCRIPTURE_TEMPLATE.title, content: SCRIPTURE_TEMPLATE.content, design: { ...SCRIPTURE_TEMPLATE.design, verses: [] } };
   }
-  return { title: SLIDE_TEMPLATES[id].title, content: SLIDE_TEMPLATES[id].content, design: { ...SLIDE_DESIGN_DEFAULTS, verses: [] } };
+  return { title: SLIDE_TEMPLATES[id].title, content: SLIDE_TEMPLATES[id].content, design: { ...SLIDE_DESIGN_DEFAULTS, ...SLIDE_TEMPLATES[id].design, verses: [] } };
 }

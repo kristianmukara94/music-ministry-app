@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronRight, FileUp, Folder, Image as ImageIcon, Inbox, Layers, ListPlus, Megaphone, Monitor, Pause, Play, Plus, Presentation, Type, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, FileUp, Folder, Image as ImageIcon, Inbox, Layers, ListPlus, Megaphone, Monitor, Pause, Play, Plus, Presentation, Type, X } from 'lucide-react';
 import type { Frame } from '../../shared/live.js';
 import { revealStaged } from '../live/previewChannel';
 import { SLIDE_DRAG_TYPE, parseGridColumns, selectionKey, type GridColumns } from '../../shared/slide-selection.js';
@@ -10,12 +10,14 @@ import {
   clickKeySelection,
   destinationFor,
   existingView,
+  groupByDeck,
   isSystemFolder,
   itemKey,
   itemsInView,
   moveKey,
   parseDeckView,
   parseItemKey,
+  pickedDecks,
   searchItems,
   splitKeys,
   stepIndex,
@@ -165,7 +167,16 @@ export function UnifiedDeckView() {
   const [textFolder, setTextFolder] = useState<number | null>(null);
   const [editor, setEditor] = useState<{ key: number; mode: 'create' | 'edit'; folderId: number | null; initial: WhiteboardSlideInput } | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [targetDecks, setTargetDecks] = useState<PictureDeck[] | null>(null);
+  const [targetDecks, setTargetDecks] = useState<{ decks: PictureDeck[]; massOnly?: boolean; noun?: string; note?: string } | null>(null);
+  // Imported presentations folded away, and the one being played on its own (its slides' keys).
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [playScope, setPlayScope] = useState<string[] | null>(null);
+  // The slide picked for the operator when a folder opens: ready for the keys, but not yet counted on the projector.
+  const [autoKey, setAutoKey] = useState<string | null>(null);
+  const autoSelected = useRef<DeckView | null>(null);
+  // The folder a Service Queue request is opening, until it is the one shown.
+  const requestedView = useRef<DeckView | null>(null);
+  const gridRef = useRef<HTMLElement>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [deleteKeys, setDeleteKeys] = useState<string[] | null>(null);
@@ -254,8 +265,33 @@ export function UnifiedDeckView() {
   }, [entries]);
 
   const inView = useMemo(() => itemsInView(items, view), [items, view]);
-  const visible = useMemo(() => searchItems(inView, query), [inView, query]);
+  const matching = useMemo(() => searchItems(inView, query), [inView, query]);
+
+  /** The file an item was imported from. A Whiteboard card's is its picture's (an edited one's, the picture it was made from). */
+  const sourceOf = useMemo(() => {
+    const bySlide = new Map(annSlides.map((s) => [s.id, s.sourceName ?? null]));
+    return (item: DeckItem) => {
+      if (item.source === 'ann') return bySlide.get(item.id) ?? null;
+      const card = wbSlides.find((s) => s.id === item.id);
+      const picture = card?.slideId ?? Number(/\/(\d+)$/.exec(card?.originalImage ?? '')?.[1]);
+      return bySlide.get(picture) ?? null;
+    };
+  }, [annSlides, wbSlides]);
+  // Presentations are grouped inside one folder, and not while a search narrows the list.
+  const grouped = parseDeckView(view).folder !== undefined && !query.trim();
+  const blocks = useMemo(
+    () => (grouped ? groupByDeck(matching, sourceOf) : matching.map((item) => ({ type: 'slide' as const, item }))),
+    [grouped, matching, sourceOf],
+  );
+  /** Every item in the order drawn: numbers, picking and ranges follow it. */
+  const visible = useMemo(() => blocks.flatMap((b) => (b.type === 'deck' ? b.items : [b.item])), [blocks]);
   const visibleKeys = useMemo(() => visible.map((i) => i.key), [visible]);
+  /** The slides on screen (folded presentations left out): what the keys and the whole-deck playback step through. */
+  const openKeys = useMemo(
+    () => blocks.flatMap((b) => (b.type === 'slide' ? [b.item.key] : collapsed.has(b.key) ? [] : b.items.map((i) => i.key))),
+    [blocks, collapsed],
+  );
+  const stepList = playScope ?? openKeys;
 
   const counts = useMemo(() => {
     const ann = new Map<number, number>();
@@ -321,32 +357,43 @@ export function UnifiedDeckView() {
     return entry.source === 'ann' ? showsAnnouncement(frame, entry.slide) : showsWhiteboard(frame, entry.slide);
   };
 
-  const currentIndex = activeKey == null ? -1 : visibleKeys.indexOf(activeKey);
+  const currentIndex = activeKey == null ? -1 : stepList.indexOf(activeKey);
 
   /** Stages the item, and takes it live when `take` is set. */
   const showKey = (key: string, take: boolean) => {
     const frame = frameOf(key);
     if (!frame) return;
     setActiveKey(key);
+    setAutoKey(null);
     // Staged, it shows in the floating PREVIEW panel; taken, it goes straight to the screen.
     if (take) dispatch({ type: 'projector/stage', frame });
     else revealStaged(frame);
     if (take) dispatch({ type: 'projector/take' });
   };
   const showIndex = (index: number, take: boolean) => {
-    const key = visibleKeys[index];
+    const key = stepList[index];
     if (key) showKey(key, take);
   };
   /** Moves one slide on. Past the last slide it wraps to the first when looping, otherwise the timer stops. */
   const stepForward = (take: boolean) => {
-    const next = stepIndex(currentIndex, visibleKeys.length, 1, playback.loop);
-    if (next < 0) setPlaying(false);
-    else showIndex(next, take);
+    const next = stepIndex(currentIndex, stepList.length, 1, playback.loop);
+    if (next < 0) {
+      setPlaying(false);
+      setPlayScope(null);
+    } else showIndex(next, take);
   };
   /** Starts the timer: takes the staged slide live, or the first slide shown when none is staged. */
   const startPlaying = () => {
-    if (visibleKeys.length === 0) return;
+    if (stepList.length === 0) return;
+    setAutoKey(null);
     showIndex(currentIndex >= 0 ? currentIndex : 0, true);
+    setPlaying(true);
+  };
+  /** Plays one imported presentation from its first slide, and stays inside it. */
+  const playDeck = (keys: string[]) => {
+    setPlayScope(keys);
+    setAutoKey(null);
+    showKey(keys[0], true);
     setPlaying(true);
   };
   /** Starts or stops the timer. */
@@ -357,6 +404,7 @@ export function UnifiedDeckView() {
   /** Takes the deck off the projector and stops the timer. The libraries are not changed. */
   const clearProjector = () => {
     setPlaying(false);
+    setPlayScope(null);
     setActiveKey(null);
     dispatch({ type: 'projector/clear' });
   };
@@ -368,12 +416,18 @@ export function UnifiedDeckView() {
     if (!playing) return;
     const timer = window.setInterval(() => stepRef.current(true), playback.interval * 1000);
     return () => window.clearInterval(timer);
-  }, [playing, playback.interval, playback.loop, activeKey, visibleKeys]);
+  }, [playing, playback.interval, playback.loop, activeKey, stepList]);
 
   // The slide counter goes to the projector while this deck is open. Leaving the deck clears it.
   useEffect(() => {
-    dispatch({ type: 'counter/set', counter: { show: playback.showCount, index: currentIndex + 1, total: visibleKeys.length } });
-  }, [playback.showCount, currentIndex, visibleKeys.length]);
+    // A slide only picked for the operator is not on the screen, so it is not counted there.
+    const index = activeKey === autoKey ? 0 : currentIndex + 1;
+    dispatch({ type: 'counter/set', counter: { show: playback.showCount, index, total: stepList.length } });
+  }, [playback.showCount, currentIndex, stepList.length, activeKey, autoKey]);
+  // Choosing a slide outside the presentation being played ends its hold on the keys and the timer.
+  useEffect(() => {
+    if (playScope && ((activeKey && !playScope.includes(activeKey)) || playScope.some((k) => !entries.has(k)))) setPlayScope(null);
+  }, [activeKey, playScope, entries]);
   useEffect(() => () => dispatch({ type: 'counter/set', counter: null }), []);
   useEffect(() => savePlayback(playback), [playback]);
 
@@ -382,16 +436,36 @@ export function UnifiedDeckView() {
     if (!loaded || pendingSlide.current == null) return;
     const id = pendingSlide.current;
     pendingSlide.current = null;
+    // The request chooses the slide, so the folder it opens does not pick its first one.
     const card = wbSlides.find((s) => s.slideId === id);
     const slide = annSlides.find((s) => s.id === id);
     if (card) {
-      setView(card.folderId == null ? 'wb:unfiled' : `wb:${card.folderId}`);
+      const home: DeckView = card.folderId == null ? 'wb:unfiled' : `wb:${card.folderId}`;
+      requestedView.current = home;
+      setView(home);
       showKey(itemKey('wb', card.id), false);
     } else if (slide) {
+      requestedView.current = `ann:${slide.folderId}`;
       setView(`ann:${slide.folderId}`);
       showKey(itemKey('ann', slide.id), false);
     } else setError('That slide is no longer in the library.');
   }, [loaded]);
+
+  // Opening a folder picks its first slide, so Play, the notes and the keys work at once. Nothing is staged and the projector is not touched.
+  useEffect(() => {
+    if (requestedView.current) {
+      if (requestedView.current !== view) return;
+      requestedView.current = null;
+      autoSelected.current = view;
+    }
+    if (!loaded || autoSelected.current === view || openKeys.length === 0) return;
+    autoSelected.current = view;
+    if (activeKey && openKeys.includes(activeKey)) return;
+    setActiveKey(openKeys[0]);
+    setAutoKey(openKeys[0]);
+    // Focus leaves the sidebar link that opened the deck, so Enter goes to the slide.
+    gridRef.current?.focus({ preventScroll: true });
+  }, [loaded, view, openKeys]);
 
   // Keep the staged card in view as the keys step through the deck. "nearest" moves only as far as needed.
   useEffect(() => {
@@ -460,9 +534,10 @@ export function UnifiedDeckView() {
   stepKeys.current = (e) => {
     if (e.defaultPrevented) return;
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || useUi.getState().paletteOpen) return;
-    if (anyDialog() || visibleKeys.length === 0) return;
+    if (anyDialog() || stepList.length === 0) return;
     if (e.key === 'Enter') {
-      if (currentIndex < 0) return;
+      // A focused button or link keeps its own Enter, so it never also puts a slide on the projector.
+      if (currentIndex < 0 || (e.target as HTMLElement).closest('button, a, [role="button"]')) return;
       e.preventDefault();
       showIndex(currentIndex, true);
       return;
@@ -471,8 +546,10 @@ export function UnifiedDeckView() {
     const back = ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key);
     if (!forward && !back) return;
     e.preventDefault();
-    const from = currentIndex < 0 ? (forward ? -1 : visibleKeys.length) : currentIndex;
-    showIndex(Math.min(Math.max(from + (forward ? 1 : -1), 0), visibleKeys.length - 1), false);
+    const from = currentIndex < 0 ? (forward ? -1 : stepList.length) : currentIndex;
+    // Focus stays on the grid, not on the card left behind, so Enter takes the slide now staged.
+    gridRef.current?.focus({ preventScroll: true });
+    showIndex(Math.min(Math.max(from + (forward ? 1 : -1), 0), stepList.length - 1), false);
   };
 
   useEffect(() => {
@@ -572,14 +649,18 @@ export function UnifiedDeckView() {
     setTemplatesOpen(false);
     setEditor((current) =>
       current
-        ? { ...current, key: Date.now(), initial: { ...templateStart(id), id: current.initial.id, design: current.initial.design } }
+        ? // A new slide takes the template's look; a saved one keeps its own.
+          { ...current, key: Date.now(), initial: { ...templateStart(id), id: current.initial.id, ...(current.mode === 'edit' ? { design: current.initial.design } : {}) } }
         : { key: Date.now(), mode: 'create', folderId: dest.store === 'wb' ? dest.folderId : null, initial: templateStart(id) },
     );
   };
 
   const saveSlide = async (input: WhiteboardSlideInput) => {
     // A new slide goes where the editor was opened for. An existing one keeps the folder it is in.
-    await wbApi.save(input.id == null ? { ...input, folderId: editor?.folderId ?? null } : input);
+    const folderId = editor?.folderId ?? null;
+    await wbApi.save(input.id == null ? { ...input, folderId } : input);
+    // Made from a view that does not list it (an announcements folder), so say where it went.
+    if (input.id == null && parseDeckView(view).store === 'ann') setNotice(`Slide saved to Whiteboard › ${wbFolderName(folderId)}.`);
     setEditor(null);
     setError(null);
     await reload('wb');
@@ -747,15 +828,60 @@ export function UnifiedDeckView() {
   const addToGoLive = (slide: WhiteboardSlide) => {
     if (slide.slideId == null) return;
     setError(null);
-    setTargetDecks([deckSlice({ slideId: slide.slideId, folderId: slide.folderId, title: slide.title }, wbSlides, wbFolderTitle)]);
+    setTargetDecks({ decks: [deckSlice({ slideId: slide.slideId, folderId: slide.folderId, title: slide.title }, wbSlides, wbFolderTitle)] });
   };
+
+  /** An item as the queue needs it: the picture or announcement slide behind it (none for a designed Whiteboard slide). */
+  const queueSlide = (item: DeckItem) => {
+    const entry = entries.get(item.key)!;
+    return entry.source === 'wb'
+      ? { title: entry.slide.title, slideId: entry.slide.slideId, folderId: entry.slide.folderId }
+      : { title: entry.slide.name, slideId: entry.slide.id, folderId: entry.slide.folderId };
+  };
+  const pickedForQueue = useMemo(() => pickedDecks(items.filter((i) => checked.has(i.key)).map(queueSlide)), [items, checked, entries]);
+  const queueChecked = () => {
+    const { decks, skipped } = pickedForQueue;
+    if (decks.length === 0) return;
+    setError(null);
+    setTargetDecks({
+      decks,
+      // Praise & Worship plays Whiteboard pictures only.
+      massOnly: items.some((i) => i.source === 'ann' && checked.has(i.key)),
+      noun: 'slide',
+      note: skipped > 0 ? `${plural(skipped, 'designed Whiteboard slide is', 'designed Whiteboard slides are')} left out: only pictures and announcement slides can be queued.` : undefined,
+    });
+  };
+
+  /** "+ Queue Deck": the whole presentation as one queue row, or, when it holds text slides, one row each. */
+  const queueDeck = (name: string, members: DeckItem[]) => {
+    const { decks } = pickedDecks(members.map(queueSlide));
+    if (decks.length === 0) return;
+    const pictures = members.every((i) => {
+      const entry = entries.get(i.key)!;
+      return entry.source === 'wb' ? entry.slide.slideId != null : entry.slide.slideType === 'image';
+    });
+    const whole = { key: `deck:${decks[0].slideIds[0]}`, folderId: decks[0].folderId, title: name, slideIds: decks.map((d) => d.slideIds[0]), presentation: true };
+    setError(null);
+    setTargetDecks({
+      decks: pictures ? [whole] : decks,
+      massOnly: members.some((i) => i.source === 'ann'),
+      noun: pictures ? 'PowerPoint' : 'slide',
+    });
+  };
+
+  const toggleDeck = (key: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   const visibleWb = useMemo(() => visible.filter((i) => i.source === 'wb').map((i) => entries.get(i.key)!.slide as WhiteboardSlide), [visible, entries]);
   const hasPictures = visibleWb.some((s) => s.slideId != null);
   const addAllToGoLive = () => {
     const decks = decksOf(visibleWb, wbFolderTitle);
     if (decks.length === 0) return;
     setError(null);
-    setTargetDecks(decks);
+    setTargetDecks({ decks });
   };
 
   // ── Reordering ──
@@ -888,6 +1014,7 @@ export function UnifiedDeckView() {
     setView(next);
     setQuery('');
     setMoveFor(null);
+    setPlayScope(null);
     // A pick never carries into another folder, where its slides would be out of sight but still deleted with the rest.
     clearSelection();
   };
@@ -943,9 +1070,8 @@ export function UnifiedDeckView() {
       <button
         type="button"
         onClick={() => setTemplatesOpen(true)}
-        disabled={dest.store === 'ann'}
         className={HEADER_BTN}
-        title={dest.store === 'ann' ? 'Templates make Whiteboard slides. Open a Whiteboard folder, or choose one under "New slides go to".' : `Start a Whiteboard slide in ${destLabel} from a template`}
+        title="Start a Whiteboard slide from a parish or general template"
       >
         <Layers size={14} aria-hidden /> Templates
       </button>
@@ -957,7 +1083,7 @@ export function UnifiedDeckView() {
           <ListPlus size={14} aria-hidden /> Add PowerPoint to Go Live
         </button>
       )}
-      <button type="button" onClick={togglePlay} disabled={visibleKeys.length === 0 && !playing} className={PLAY_BTN} title="Takes the staged slide (or the first shown) live and steps through the deck on the autoplay timer">
+      <button type="button" onClick={togglePlay} disabled={stepList.length === 0 && !playing} className={PLAY_BTN} title="Takes the staged slide (or the first shown) live and steps through the deck on the autoplay timer">
         {playing ? <Pause size={14} aria-hidden /> : <Play size={14} fill="currentColor" aria-hidden />}
         {playing ? 'Pause deck' : 'Play deck to projector'}
       </button>
@@ -1018,7 +1144,7 @@ export function UnifiedDeckView() {
         playback={playback}
         onPlayback={setPlayback}
         current={currentIndex + 1}
-        total={visibleKeys.length}
+        total={stepList.length}
         onFirst={() => showIndex(0, playing)}
         onNext={() => stepForward(playing)}
         onTogglePlay={togglePlay}
@@ -1074,8 +1200,10 @@ export function UnifiedDeckView() {
         />
 
         <section
+          ref={gridRef}
+          tabIndex={-1}
           aria-label={viewTitle}
-          className={`relative min-h-0 min-w-0 flex-1 overflow-y-auto p-6 ${fileDragOver ? 'ring-2 ring-accent ring-inset' : ''}`}
+          className={`outline-none relative min-h-0 min-w-0 flex-1 overflow-y-auto p-6 ${fileDragOver ? 'ring-2 ring-accent ring-inset' : ''}`}
           onDragOver={(e) => {
             if (!isFileDrag(e)) return;
             e.preventDefault();
@@ -1125,6 +1253,13 @@ export function UnifiedDeckView() {
                   onDelete={askDeleteChecked}
                   // Only Whiteboard slides can change folder; with none picked there is nowhere to move them.
                   folders={pickedWb.length > 0 ? wbFolders : []}
+                  annFolders={pickedAnnCount > 0 ? annTree.filter((f) => !f.locked) : []}
+                  onMoveAnn={(target) => {
+                    setBulkMoveOpen(false);
+                    void moveAnnTo(splitKeys(checked).ann, target, pickedWb.length);
+                  }}
+                  onQueue={queueChecked}
+                  queueable={pickedForQueue.decks.length}
                   currentFolder={pickedFolder}
                   moveOpen={bulkMoveOpen}
                   onMoveOpen={(open) => {
@@ -1168,7 +1303,43 @@ export function UnifiedDeckView() {
               )}
 
               <ul className={`grid ${GRID_CLASS[columns]}`}>
-                {visible.map((item, i) => {
+                {blocks.flatMap((block, b) => {
+                  const rows: ReactNode[] = [];
+                  if (block.type === 'deck') {
+                    const folded = collapsed.has(block.key);
+                    const keys = block.items.map((it) => it.key);
+                    const all = keys.every((k) => checked.has(k));
+                    const canQueue = block.items.some((it) => queueSlide(it).slideId != null);
+                    rows.push(
+                      <li key={`head:${block.key}`} className="col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={all}
+                          onChange={() => setChecked((current) => new Set(all ? [...current].filter((k) => !keys.includes(k)) : [...current, ...keys]))}
+                          aria-label={`Select every slide of ${block.name}`}
+                          className="size-4 cursor-pointer accent-accent"
+                        />
+                        <button type="button" onClick={() => toggleDeck(block.key)} aria-expanded={!folded} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-bold text-fg">
+                          <ChevronDown size={15} className={`shrink-0 transition-transform ${folded ? '-rotate-90' : ''}`} aria-hidden />
+                          <Presentation size={14} className="shrink-0 text-accent" aria-hidden />
+                          <span className="truncate" title={block.name}>{block.name}</span>
+                          <span className="shrink-0 font-mono text-xs font-semibold text-muted tabular-nums">{plural(keys.length, 'slide', 'slides')}</span>
+                        </button>
+                        <button type="button" onClick={() => playDeck(keys)} className={HEADER_BTN}>
+                          <Play size={13} fill="currentColor" aria-hidden /> Play Deck
+                        </button>
+                        <button type="button" onClick={() => queueDeck(block.name, block.items)} disabled={!canQueue} className={HEADER_BTN}>
+                          <Plus size={13} aria-hidden /> Queue Deck
+                        </button>
+                      </li>,
+                    );
+                    if (folded) return rows;
+                  } else if (blocks[b - 1]?.type === 'deck') {
+                    // Slides after a presentation start on their own row, so they do not read as part of it.
+                    rows.push(<li key={`end:${block.item.key}`} aria-hidden className="col-span-full border-t border-line" />);
+                  }
+                  for (const item of block.type === 'deck' ? block.items : [block.item]) {
+                  const i = visibleKeys.indexOf(item.key);
                   const entry = entries.get(item.key)!;
                   const wb = entry.source === 'wb' ? entry.slide : null;
                   const folderLabel =
@@ -1182,7 +1353,7 @@ export function UnifiedDeckView() {
                             : null
                       : null;
                   const isLive = shows(liveFrame, item.key);
-                  return (
+                  rows.push(
                     <li
                       key={item.key}
                       ref={(el) => {
@@ -1289,8 +1460,10 @@ export function UnifiedDeckView() {
                       {wb && moveFor === item.key && (
                         <MoveMenu folders={wbFolders} current={wb.folderId} onPick={(target) => void moveTo([wb.id], target)} onClose={() => setMoveFor(null)} />
                       )}
-                    </li>
+                    </li>,
                   );
+                  }
+                  return rows;
                 })}
               </ul>
             </>
@@ -1340,10 +1513,12 @@ export function UnifiedDeckView() {
         />
       )}
       {clearOpen && <ClearUnfiledDialog count={unfiledCount} busy={clearing} onConfirm={() => void clearUnfiled()} onCancel={() => setClearOpen(false)} />}
-      {templatesOpen && <TemplateModal onPick={pickTemplate} onClose={() => setTemplatesOpen(false)} />}
+      {templatesOpen && (
+        <TemplateModal onPick={pickTemplate} onClose={() => setTemplatesOpen(false)} saveTo={`Whiteboard › ${wbFolderName(dest.store === 'wb' ? dest.folderId : null)}`} />
+      )}
       {targetDecks && (
         <TargetSlotSelectorModal
-          decks={targetDecks}
+          {...targetDecks}
           onClose={() => setTargetDecks(null)}
           onDone={(message) => {
             setTargetDecks(null);

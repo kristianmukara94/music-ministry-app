@@ -50,19 +50,24 @@ export function deckSlice(slide, slides, folderName = () => null) {
 /** The source ids of rows that play part of a deck. They differ from the folder deck's, so a slice and its whole deck can both go in. */
 const ALONE = ':only';
 const FROM = ':from';
+/** The source id of a row that plays one imported presentation: its folder's pictures that came from the same file, and no others. */
+const DECK = ':deck';
 
 /**
- * What an Announcements row plays: { slideId, alone, from }. `alone` marks a single picture with no deck around it (rows from older builds);
- * `from` marks a deck slice, which plays its folder from this picture to the end (see deckSlice). Null for a source id that names no slide.
+ * What an Announcements row plays: { slideId, alone, from, deck? }. `alone` marks a single picture with no deck around it (rows from older builds);
+ * `from` marks a deck slice, which plays its folder from this picture to the end (see deckSlice); `deck` (only present when true) marks one
+ * imported presentation. Null for a source id that names no slide.
  */
 export function announcementSource(sourceId) {
-  const match = /^(\d+)(:only|:from)?$/.exec(String(sourceId ?? ''));
-  return match ? { slideId: Number(match[1]), alone: match[2] === ALONE, from: match[2] === FROM } : null;
+  const match = /^(\d+)(:only|:from|:deck)?$/.exec(String(sourceId ?? ''));
+  return match ? { slideId: Number(match[1]), alone: match[2] === ALONE, from: match[2] === FROM, ...(match[2] === DECK ? { deck: true } : {}) } : null;
 }
 
 /** The Mass plan row that plays a deck: its first picture, which carries the rest of its folder, or the rest of it from a slice's first picture. */
 export function deckRow(deck) {
   const n = deck.slideIds.length;
+  if (deck.only) return { module: 'announcements', sourceId: `${deck.slideIds[0]}${ALONE}`, label: deck.title };
+  if (deck.presentation) return { module: 'announcements', sourceId: `${deck.slideIds[0]}${DECK}`, label: `${deck.title} (${n} ${n === 1 ? 'slide' : 'slides'})` };
   if (deck.from) {
     return { module: 'announcements', sourceId: `${deck.slideIds[0]}${FROM}`, label: `${deck.title} (Slide ${deck.from.at + 1} of ${deck.from.of} • ${n} ${n === 1 ? 'slide' : 'slides'})` };
   }

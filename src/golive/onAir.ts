@@ -23,6 +23,8 @@ export function onAirLabel(live: LiveState['projector']['live']): string | null 
     case 'blackout':
     case 'black':
       return 'Black screen';
+    case 'countdown':
+      return live.title;
     case 'pw':
       return live.segmentName;
     case 'whiteboard':

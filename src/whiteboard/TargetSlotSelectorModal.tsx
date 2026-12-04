@@ -86,7 +86,24 @@ export function MassSlotPicker({ value, onChange }: { value: string | null; onCh
  * after slot keeps what fills it and plays the deck after it; Replace existing puts the deck in its place. Nothing on the projector changes,
  * except when the item replaced is on air: then the new deck goes on air in its place.
  */
-export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: PictureDeck[]; onClose: () => void; onDone: (message: string) => void }) {
+export function TargetSlotSelectorModal({
+  decks,
+  massOnly = false,
+  noun = 'PowerPoint',
+  note,
+  onClose,
+  onDone,
+}: {
+  decks: PictureDeck[];
+  /** These slides cannot play in Praise & Worship (only Whiteboard pictures can), so only the Holy Mass is offered. */
+  massOnly?: boolean;
+  /** What one of `decks` is called: "PowerPoint", or "slide" for picked slides. */
+  noun?: string;
+  /** A line about anything left out. */
+  note?: string;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
   const planLoaded = useLive((s) => s.state.queuePlanId != null);
   const [flow, setFlow] = useState<'mass' | 'pw'>('mass');
   const [slot, setSlot] = useState<string | null>(null);
@@ -135,14 +152,14 @@ export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: Pic
         const { added, skipped, replaced } = await replaceSlotInFlow(decks, slot);
         const target = slotById(slot);
         const where = target ? `${target.position}. ${target.name}` : 'the slot';
-        const what = decks.length === 1 ? `"${decks[0].title}"` : plural(added, 'PowerPoint', 'PowerPoints');
+        const what = decks.length === 1 ? `"${decks[0].title}"` : plural(added, noun, `${noun}s`);
         const left = skipped > 0 ? ` ${plural(skipped, 'was', 'were')} already in it.` : '';
         onDone(`${replaced ? `Replaced "${replaced}" with` : 'Added'} ${what} at ${where}.${left}`);
       } else if (flow === 'mass' && slot) {
         const { added, skipped } = await insertDeckIntoFlow(decks, { kind: 'slot', slot });
         const target = slotById(slot);
         const left = skipped > 0 ? ` ${plural(skipped, 'was', 'were')} already in it.` : '';
-        onDone(`Added ${plural(added, 'PowerPoint', 'PowerPoints')} to the Holy Mass, at ${target ? `${target.position}. ${target.name}` : 'the slot'}.${left}`);
+        onDone(`Added ${plural(added, noun, `${noun}s`)} to the Holy Mass, at ${target ? `${target.position}. ${target.name}` : 'the slot'}.${left}`);
       } else if (session && segmentKey) {
         const added = await chainPicturesInto(session.id, segmentKey, decks.map((d) => d.slideIds));
         const card = session.segments.find((s) => s.key === segmentKey)?.name ?? 'the card';
@@ -159,18 +176,19 @@ export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: Pic
       <div onClick={(e) => e.stopPropagation()} className="flex max-h-[92vh] w-full max-w-xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
         <header className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="target-slot-title" className="text-lg font-bold tracking-tight text-fg">Add PowerPoint to Go Live</h2>
+            <h2 id="target-slot-title" className="text-lg font-bold tracking-tight text-fg">Add to Go Live Queue</h2>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
               <Presentation size={13} aria-hidden />
-              {decks.length === 1 ? decks[0].title : plural(decks.length, 'deck', 'decks')} · {plural(slideCount, 'slide', 'slides')}
+              {decks.length === 1 ? decks[0].title : plural(decks.length, 'item', 'items')} · {plural(slideCount, 'slide', 'slides')}
             </p>
+            {note && <p className="mt-1 text-xs text-warn">{note}</p>}
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="grid size-8 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>
 
-        <div role="tablist" aria-label="Flow" className="flex gap-2">
+        <div role="tablist" aria-label="Flow" className={massOnly ? 'hidden' : 'flex gap-2'}>
           <button type="button" role="tab" aria-selected={flow === 'mass'} onClick={() => setFlow('mass')} className={TAB(flow === 'mass')}>
             <Church size={14} aria-hidden /> Holy Mass
           </button>
@@ -184,7 +202,7 @@ export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: Pic
             <>
               <p className="mb-3 text-xs text-muted">
                 {planLoaded
-                  ? 'Choose a slot. An empty slot takes the PowerPoint; for a filled one, replace what is there or play it after.'
+                  ? 'Choose a slot. An empty slot takes the slides; for a filled one, replace what is there or play them after.'
                   : 'No Holy Mass plan is loaded in the queue. A "Quick passages" plan for today will be made for it.'}
               </p>
               <MassSlotPicker value={slot} onChange={setSlot} />
@@ -229,8 +247,8 @@ export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: Pic
 
         {filler && (
           <p role="note" className={`rounded-md border px-3 py-2 text-xs ${fillerOnAir ? 'border-warn/50 bg-warn/10 text-warn' : 'border-fg/15 bg-panel-2 text-fg/70'}`}>
-            This slot holds <span className="font-semibold text-fg">"{filler.label}"</span>. Replace existing takes it out; Insert after slot keeps it and plays the PowerPoint next.
-            {fillerOnAir && ' It is on screen now: Replace puts the new PowerPoint on screen in its place.'}
+            This slot holds <span className="font-semibold text-fg">"{filler.label}"</span>. Replace existing takes it out; Insert after slot keeps it and plays the new slides next.
+            {fillerOnAir && ' It is on screen now: Replace puts the new slides on screen in its place.'}
           </p>
         )}
 
@@ -246,10 +264,10 @@ export function TargetSlotSelectorModal({ decks, onClose, onDone }: { decks: Pic
           </button>
           {filler ? (
             <>
-              <button type="button" onClick={() => void add('insert')} disabled={!ready || busy} className={BTN} title="Keep what fills the slot and play the PowerPoint after it">
+              <button type="button" onClick={() => void add('insert')} disabled={!ready || busy} className={BTN} title="Keep what fills the slot and play the new slides after it">
                 <ListPlus size={15} aria-hidden /> Insert after slot
               </button>
-              <button type="button" onClick={() => void add('replace')} disabled={!ready || busy} className={PRIMARY} title={`Take "${filler.label}" out and put the PowerPoint in its place`}>
+              <button type="button" onClick={() => void add('replace')} disabled={!ready || busy} className={PRIMARY} title={`Take "${filler.label}" out and put the new slides in its place`}>
                 <Replace size={15} aria-hidden /> {busy ? 'Working…' : 'Replace existing'}
               </button>
             </>

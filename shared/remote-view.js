@@ -1,3 +1,4 @@
+import { countdownEndLabel } from './countdown.js';
 import { outputLookOf, presentedFrame, secondaryFrame, slotTitleShown } from './live.js';
 import { welcomeBackground } from './welcome-settings.js';
 import { stripChords } from './chords.js';
@@ -101,6 +102,9 @@ export function presentFrame(frame, welcome, { chords = false } = {}) {
       return { title: 'Welcome', position: null, lines: welcomeLines(frame, welcome) };
     case 'announcements':
       return { title: 'Announcements', position: null, lines: [] };
+    case 'countdown':
+      // These viewers are sent only changes, so they get the time it ends rather than a clock that would stand still.
+      return { title: 'Countdown', position: null, lines: [frame.title, `Countdown ends at ${countdownEndLabel(frame)}`] };
     case 'deck':
       return {
         title: frame.title,

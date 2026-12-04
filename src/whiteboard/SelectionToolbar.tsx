@@ -1,4 +1,4 @@
-import { CheckSquare, FolderInput, Trash2, X } from 'lucide-react';
+import { CheckSquare, FolderInput, ListPlus, Trash2, X } from 'lucide-react';
 import { MoveMenu } from './MoveMenu';
 import type { WhiteboardFolder } from './types';
 
@@ -21,6 +21,10 @@ export function SelectionToolbar({
   moveOpen,
   onMoveOpen,
   onMove,
+  annFolders,
+  onMoveAnn,
+  onQueue,
+  queueable,
 }: {
   /** How many slides are picked. */
   count: number;
@@ -31,7 +35,7 @@ export function SelectionToolbar({
   onSelectAll: () => void;
   onClear: () => void;
   onDelete: () => void;
-  /** The folders the picked slides can be moved to. With none there is nowhere to move them, so the button is not shown. */
+  /** The Whiteboard folders the picked Whiteboard slides can be moved to (empty when none is picked). */
   folders: WhiteboardFolder[];
   /** The folder every picked slide is already in, or undefined when they are spread over several. */
   currentFolder: number | null | undefined;
@@ -39,6 +43,12 @@ export function SelectionToolbar({
   onMoveOpen: (open: boolean) => void;
   /** A folder was picked (null for Unfiled). */
   onMove: (folderId: number | null) => void;
+  /** The announcement folders the picked announcement slides can be moved to (empty when none is picked). */
+  annFolders: { id: number; name: string }[];
+  onMoveAnn: (folderId: number) => void;
+  onQueue: () => void;
+  /** How many of the picked slides can go into the Go Live queue. */
+  queueable: number;
 }) {
   return (
     <div
@@ -61,12 +71,12 @@ export function SelectionToolbar({
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={onSelectAll} disabled={allShown} className={GHOST} title="Select every slide shown (Ctrl+A)">
-          <CheckSquare size={13} aria-hidden /> Select all shown
+          <CheckSquare size={13} aria-hidden /> Select All
         </button>
         <button type="button" onClick={onClear} className={GHOST} title="Clear the selection (Esc)">
           <X size={13} aria-hidden /> Clear selection
         </button>
-        {folders.length > 0 && (
+        {(folders.length > 0 || annFolders.length > 0) && (
           <div className="relative">
             <button
               type="button"
@@ -82,16 +92,27 @@ export function SelectionToolbar({
             </button>
             {moveOpen && (
               <MoveMenu
-                folders={folders}
-                current={currentFolder}
+                folders={folders.length > 0 ? folders : annFolders.map((f) => ({ ...f, count: 0 }))}
+                current={folders.length > 0 ? currentFolder : undefined}
                 title={`Move ${count} ${count === 1 ? 'slide' : 'slides'} to`}
                 className="top-10 right-0"
-                onPick={onMove}
+                unfiled={folders.length > 0}
+                extra={folders.length > 0 ? { title: 'Announcement slides to', folders: annFolders, onPick: onMoveAnn } : undefined}
+                onPick={(target) => (folders.length > 0 ? onMove(target) : onMoveAnn(target as number))}
                 onClose={() => onMoveOpen(false)}
               />
             )}
           </div>
         )}
+        <button
+          type="button"
+          onClick={onQueue}
+          disabled={queueable === 0}
+          title={queueable === 0 ? 'Designed Whiteboard slides cannot be queued. Pick announcement or PowerPoint slides.' : 'Add the selected slides to the Go Live queue'}
+          className={GHOST}
+        >
+          <ListPlus size={13} aria-hidden /> Add to Go Live Queue
+        </button>
         <button
           type="button"
           onClick={onDelete}

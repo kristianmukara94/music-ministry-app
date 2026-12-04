@@ -191,7 +191,7 @@ function StatusWidget({ icon: Icon, eyebrow, tone, badge, detail, emphasis = fal
   );
 }
 
-const FRAME_LABEL: Record<Exclude<Frame['kind'], 'deck' | 'image' | 'text' | 'lyrics' | 'psalm' | 'rosary' | 'whiteboard' | 'pw'>, StringKey> = {
+const FRAME_LABEL: Record<Exclude<Frame['kind'], 'deck' | 'image' | 'text' | 'lyrics' | 'psalm' | 'rosary' | 'whiteboard' | 'pw' | 'countdown'>, StringKey> = {
   idle: 'frame.idle',
   blackout: 'frame.blackout',
   // A black intro slide is a blank projector, so it shows the same label as a blackout.
@@ -202,7 +202,7 @@ const FRAME_LABEL: Record<Exclude<Frame['kind'], 'deck' | 'image' | 'text' | 'ly
 
 /** What a frame shows, in a few words: a slide's title, the Rosary's section, or the name of a screen (Blackout, Welcome). */
 export function frameTitle(frame: Frame, t: (key: StringKey) => string): string {
-  return frame.kind === 'deck' || frame.kind === 'image' || frame.kind === 'text' || frame.kind === 'lyrics' || frame.kind === 'psalm'
+  return frame.kind === 'deck' || frame.kind === 'image' || frame.kind === 'text' || frame.kind === 'lyrics' || frame.kind === 'psalm' || frame.kind === 'countdown'
     ? frame.title
     : frame.kind === 'rosary'
       ? frame.section

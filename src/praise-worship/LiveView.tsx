@@ -71,6 +71,12 @@ export function clock(ms: number) {
   return h ? `${String(h).padStart(2, '0')}:${mmss}` : mmss;
 }
 
+/** A console's session time, since `since` (none yet: zero). Re-renders every second on its own, so the console around it does not. */
+export function SessionClock({ since }: { since: number | null | undefined }) {
+  const now = useNow().getTime();
+  return <span className="font-mono text-sm text-fg tabular-nums">{clock(since ? now - since : 0)}</span>;
+}
+
 /**
  * A segment's steps as cues for Jump to Cue. A song's slides carry its title (their tab) and their section chip (V1, C1.2) for the C and V
  * keys; a title card and the end-of-segment black step take no number key.
@@ -217,7 +223,6 @@ export function LiveView() {
   usePw((s) => s.day);
   const live = useLive((s) => s.state);
   const uiLang = useUi((s) => s.lang);
-  const now = useNow().getTime();
   // The focus view counts only while this session is live: there is nothing to focus on before Go Live.
   const focused = usePw((s) => s.isGoLiveFocused) && Boolean(session && live.pw?.sessionId === session.id);
   useFocusEscape(focused);
@@ -363,14 +368,14 @@ export function LiveView() {
         options={session.segments.map((s, i) => ({ value: String(i), label: s.name }))}
         value={String(segmentIndex)}
         onPick={(v) => jumpTo(Number(v))}
-        timer={{ elapsedMs: timer.elapsedMs, plannedMs: planned || null, running: timer.running, onToggle: timer.toggle, onReset: timer.reset }}
+        timer={{ scope: timer.scope, plannedMs: planned || null, running: timer.running, onToggle: timer.toggle, onReset: timer.reset }}
         status={outputStatus(live, onAir)}
         segmentAction={segment ? <NoSongQuickAssign segment={segment} index={segmentIndex} label={tg('attachItem')} variant="attach" /> : null}
         tools={
           <>
             <span className="flex items-baseline gap-1.5">
               <span className="text-[11px] text-muted">{t('sessionTime')}</span>
-              <span className="font-mono text-sm text-fg tabular-nums">{clock(pw.liveSince ? now - pw.liveSince : 0)}</span>
+              <SessionClock since={pw.liveSince} />
             </span>
             <IntroSlideToggle />
           </>

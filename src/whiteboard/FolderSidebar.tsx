@@ -26,6 +26,8 @@ const ROW =
 const COUNT = 'shrink-0 rounded-full border border-fg/15 bg-panel px-2 py-0.5 font-mono text-xs tabular-nums';
 const ICON_BTN =
   'grid size-7 shrink-0 place-items-center rounded text-muted transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+/** A section heading's own buttons, narrower so the heading beside them is never cut. */
+const SECTION_BTN = ICON_BTN.replace('size-7', 'size-6');
 /** A name that wraps to a second line before it is cut, so a long name stays readable; the row's tooltip shows the whole of it. */
 const NAME = 'min-w-0 flex-1 line-clamp-2 leading-snug [overflow-wrap:anywhere]';
 
@@ -128,7 +130,7 @@ function SectionRow({ id, icon, label, count, active, expanded, onClick, onToggl
         aria-controls={id}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
         title={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
-        className={ICON_BTN}
+        className={SECTION_BTN}
       >
         <ChevronDown size={14} className={`transition-transform duration-150 ${expanded ? '' : '-rotate-90'}`} aria-hidden />
       </button>
@@ -137,15 +139,15 @@ function SectionRow({ id, icon, label, count, active, expanded, onClick, onToggl
         onClick={onClick}
         aria-current={active ? 'true' : undefined}
         title={`${label}: every slide (${count})`}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[11px] font-bold tracking-[0.08em] uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+        className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1.5 text-left text-xs font-bold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
           active ? 'bg-accent/10 text-accent' : 'text-faint hover:bg-fg/[0.06] hover:text-fg'
         }`}
       >
         <span className="shrink-0">{icon}</span>
-        <span className={NAME}>{label}</span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
         <span className="shrink-0 font-mono text-[11px] font-semibold tracking-normal tabular-nums">{count}</span>
       </button>
-      <button type="button" onClick={onAdd} aria-label={`New folder in ${label}`} title={`New folder in ${label}`} className={ICON_BTN}>
+      <button type="button" onClick={onAdd} aria-label={`New folder in ${label}`} title={`New folder in ${label}`} className={SECTION_BTN}>
         <FolderPlus size={14} aria-hidden />
       </button>
     </div>

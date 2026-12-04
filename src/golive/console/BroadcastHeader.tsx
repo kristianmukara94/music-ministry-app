@@ -4,6 +4,7 @@ import { clockOf, pad2, timerProgress, type OutputStatus } from '../../../shared
 import { timerTone } from '../../../shared/golive-quick.js';
 import { useGoLiveT } from '../strings';
 import { CARD, BTN, BTN_ACTIVE, STATUS_TONE } from './styles';
+import { useSegmentElapsed, type TimerScope } from './hooks';
 
 export interface SegmentOption {
   value: string;
@@ -26,7 +27,8 @@ interface Props {
   onPick: (value: string) => void;
   disabled?: boolean;
   timer: {
-    elapsedMs: number;
+    /** Which console's segment timer: its time is read in the readouts below, which alone re-render every second. */
+    scope: TimerScope;
     plannedMs: number | null;
     running: boolean;
     onToggle: () => void;
@@ -49,9 +51,6 @@ interface Props {
  */
 export function BroadcastHeader({ titleId, live, at, total, role, options, value, onPick, disabled, timer, status, actions, tools, alert, segmentAction }: Props) {
   const t = useGoLiveT();
-  const progress = timerProgress(timer.elapsedMs, timer.plannedMs);
-  // Amber in the last stretch of the planned length, red once past it. With no plan (the Holy Mass) it stays neutral.
-  const tone = timerTone(timer.elapsedMs, timer.plannedMs);
   const statusLabel = {
     onAir: t('consoleStatusOnAir'),
     hidden: t('consoleStatusHidden'),
@@ -105,52 +104,77 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
       </div>
       {alert}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3">
-        <div
-          role="group"
-          aria-label={t('consoleTimer')}
-          data-timer-tone={tone}
-          className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition-colors ${
-            tone === 'over' ? 'border-danger/70 bg-danger/10' : tone === 'warn' ? 'border-warn/70 bg-warn/10' : 'border-line bg-canvas/60'
-          }`}
-        >
-          <div className="flex flex-col">
-            <span id={`${titleId}-timer`} className="text-[11px] text-muted">
-              {t('consoleTimer')}
-            </span>
-            <span className={`font-mono text-base font-semibold tabular-nums ${tone === 'over' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'}`} aria-live="off">
-              {clockOf(timer.elapsedMs / 1000)} / {timer.plannedMs ? clockOf(timer.plannedMs / 1000) : '--:--'}
-            </span>
-            {tone !== 'normal' && (
-              <span role="status" className={`text-[10px] font-extrabold tracking-wider uppercase ${tone === 'over' ? 'text-danger' : 'text-warn'}`}>
-                {t(tone === 'over' ? 'consoleTimerOver' : 'consoleTimerNear')}
-              </span>
-            )}
-          </div>
-          <button type="button" aria-pressed={timer.running} onClick={timer.onToggle} className={timer.running ? BTN_ACTIVE : BTN}>
-            {timer.running ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
-            {t(timer.running ? 'consoleTimerPause' : 'consoleTimerStart')}
-          </button>
-          <button type="button" onClick={timer.onReset} className={BTN}>
-            <RotateCcw size={13} aria-hidden />
-            {t('consoleTimerReset')}
-          </button>
-        </div>
+        <TimerGroup titleId={titleId} timer={timer} />
         {tools}
       </div>
-      <div
-        role="progressbar"
-        aria-labelledby={`${titleId}-timer`}
-        aria-valuemin={0}
-        aria-valuemax={timer.plannedMs ? Math.round(timer.plannedMs / 1000) : 0}
-        aria-valuenow={Math.round(timer.elapsedMs / 1000)}
-        aria-valuetext={timer.plannedMs ? undefined : t('consoleTimerNoPlan')}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-fg/10"
-      >
-        <div
-          className={`h-full rounded-full transition-[width] duration-300 ${tone === 'warn' ? 'bg-warn' : progress.over ? 'bg-danger' : 'bg-accent'}`}
-          style={{ width: `${progress.percent}%` }}
-        />
-      </div>
+      <TimerTrack titleId={titleId} timer={timer} />
     </header>
+  );
+}
+
+/** Amber in the last stretch of the planned length, red once past it. With no plan (the Holy Mass) it stays neutral. */
+function useTimerReadout(timer: Props['timer']) {
+  const elapsedMs = useSegmentElapsed(timer.scope);
+  return { elapsedMs, tone: timerTone(elapsedMs, timer.plannedMs) };
+}
+
+/** The timer with its Start / Pause and Reset. Re-renders every second on its own, so the console around it does not. */
+function TimerGroup({ titleId, timer }: { titleId: string; timer: Props['timer'] }) {
+  const t = useGoLiveT();
+  const { elapsedMs, tone } = useTimerReadout(timer);
+  return (
+    <div
+      role="group"
+      aria-label={t('consoleTimer')}
+      data-timer-tone={tone}
+      className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition-colors ${
+        tone === 'over' ? 'border-danger/70 bg-danger/10' : tone === 'warn' ? 'border-warn/70 bg-warn/10' : 'border-line bg-canvas/60'
+      }`}
+    >
+      <div className="flex flex-col">
+        <span id={`${titleId}-timer`} className="text-[11px] text-muted">
+          {t('consoleTimer')}
+        </span>
+        <span className={`font-mono text-base font-semibold tabular-nums ${tone === 'over' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'}`} aria-live="off">
+          {clockOf(elapsedMs / 1000)} / {timer.plannedMs ? clockOf(timer.plannedMs / 1000) : '--:--'}
+        </span>
+        {tone !== 'normal' && (
+          <span role="status" className={`text-[10px] font-extrabold tracking-wider uppercase ${tone === 'over' ? 'text-danger' : 'text-warn'}`}>
+            {t(tone === 'over' ? 'consoleTimerOver' : 'consoleTimerNear')}
+          </span>
+        )}
+      </div>
+      <button type="button" aria-pressed={timer.running} onClick={timer.onToggle} className={timer.running ? BTN_ACTIVE : BTN}>
+        {timer.running ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
+        {t(timer.running ? 'consoleTimerPause' : 'consoleTimerStart')}
+      </button>
+      <button type="button" onClick={timer.onReset} className={BTN}>
+        <RotateCcw size={13} aria-hidden />
+        {t('consoleTimerReset')}
+      </button>
+    </div>
+  );
+}
+
+/** The progress track under the header, which turns red past the plan. Re-renders every second on its own. */
+function TimerTrack({ titleId, timer }: { titleId: string; timer: Props['timer'] }) {
+  const t = useGoLiveT();
+  const { elapsedMs, tone } = useTimerReadout(timer);
+  const progress = timerProgress(elapsedMs, timer.plannedMs);
+  return (
+    <div
+      role="progressbar"
+      aria-labelledby={`${titleId}-timer`}
+      aria-valuemin={0}
+      aria-valuemax={timer.plannedMs ? Math.round(timer.plannedMs / 1000) : 0}
+      aria-valuenow={Math.round(elapsedMs / 1000)}
+      aria-valuetext={timer.plannedMs ? undefined : t('consoleTimerNoPlan')}
+      className="h-1.5 w-full overflow-hidden rounded-full bg-fg/10"
+    >
+      <div
+        className={`h-full rounded-full transition-[width] duration-300 ${tone === 'warn' ? 'bg-warn' : progress.over ? 'bg-danger' : 'bg-accent'}`}
+        style={{ width: `${progress.percent}%` }}
+      />
+    </div>
   );
 }

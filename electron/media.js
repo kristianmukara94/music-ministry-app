@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { MEDIA_SCHEME, registerMediaRoute } from './protocol.js';
 import { createVideoThumbnailer } from './video-thumbnailer.js';
 import { getAssetRoot, relPath, resolveAsset } from './assets.js';
+import { LITURGICAL_BACKDROPS } from '../shared/liturgical-backdrops.js';
 import { hasActiveMediaEdits, normalizeMediaEditSettings, parseMediaEditSettings, serializeMediaEditSettings } from '../shared/media-editor.js';
 
 const FILTERS = [
@@ -75,6 +76,21 @@ export const MEDIA_FOLDER_MIGRATIONS = [
  * the Studio, so old libraries, folders and backups load unchanged. See shared/media-editor.js for the JSON shape.
  */
 export const MEDIA_EDITOR_MIGRATIONS = [`ALTER TABLE media_assets ADD COLUMN edit_settings_json TEXT;`];
+
+/**
+ * The Christmas & Easter folder (a folder the operator already made under that name becomes the built-in one), and the record of which
+ * built-in backdrops have been added, so one the parish deletes stays deleted.
+ */
+export const MEDIA_STARTER_MIGRATIONS = [
+  `
+  INSERT INTO media_folders (name, builtin, sort) VALUES ('Christmas & Easter', 1, 15)
+    ON CONFLICT(name) DO UPDATE SET builtin = 1, sort = 15;
+  CREATE TABLE media_starters (key TEXT PRIMARY KEY);
+  `,
+];
+
+/** The date built-in backdrops carry: older than anything imported, so the parish's own media stays first. */
+const STARTER_DATE = '2000-01-01 00:00:00';
 
 /** The largest picture the Studio may save (a baked copy or a poster frame). A 4K PNG is well under this. */
 export const MAX_EDIT_IMAGE_BYTES = 64 * 1024 * 1024;
@@ -222,6 +238,33 @@ export function createMediaService(db, root, deps) {
   return {
     list() {
       return q.list.all().map(toAsset);
+    },
+
+    /**
+     * Adds each built-in liturgical backdrop that has not been added before, filed in its season folder. Resolves to how many were added.
+     * Their cards need no thumbnail: a picture without one shows the file itself. A card that still has an earlier build's name takes the
+     * current one; a name the parish typed is left as it is.
+     */
+    seedStarterBackdrops() {
+      const seen = db.prepare('SELECT 1 FROM media_starters WHERE key = ?');
+      const mark = db.prepare('INSERT INTO media_starters (key) VALUES (?)');
+      const add = db.prepare("INSERT INTO media_assets (filename, file_path, media_type, uploaded_at, folder_id) VALUES (?, ?, 'image', ?, ?)");
+      const retitle = db.prepare('UPDATE media_assets SET filename = ? WHERE file_path = ? AND filename = ?');
+      let added = 0;
+      for (const backdrop of LITURGICAL_BACKDROPS) {
+        const rel = relPath('media', backdrop.file);
+        if (seen.get(backdrop.key)) {
+          if (backdrop.legacyName) retitle.run(backdrop.name, rel, backdrop.legacyName);
+          continue;
+        }
+        const dest = resolveAsset(root, rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, backdrop.svg);
+        add.run(backdrop.name, rel, STARTER_DATE, q.folderByName.get(backdrop.folder)?.id ?? null);
+        mark.run(backdrop.key);
+        added += 1;
+      }
+      return added;
     },
 
     /**
@@ -481,6 +524,13 @@ export function setupMedia(db, { loadRoute, preload, releaseBackground, restyleB
       }
     },
   });
+
+  // A backdrop that cannot be written is only missing from the library; it never stops the app from starting.
+  try {
+    service.seedStarterBackdrops();
+  } catch (err) {
+    console.warn(`[media] Could not add the built-in backdrops: ${err.message}`);
+  }
 
   registerMediaRoute('media', (name) => service.filePath(Number(name)));
   registerMediaRoute('thumb', (name) => service.thumbPath(Number(name)));

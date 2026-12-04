@@ -88,7 +88,8 @@ export function sanitizeTextBox(raw: unknown): WhiteboardTextBox;
 export const BG_IMAGE_PATTERN: RegExp;
 export const SLIDE_DESIGN_DEFAULTS: WhiteboardDesign;
 export const SLIDE_THEME_PRESETS: Record<string, { label: string; values: Partial<WhiteboardDesign> }>;
-export const SLIDE_TEMPLATES: Record<string, { title: string; content: string }>;
+export const SLIDE_TEMPLATES: Record<string, { title: string; content: string; design?: Partial<WhiteboardDesign> }>;
+export const PARISH_TEMPLATE_IDS: readonly string[];
 
 export function sanitizeSlideDesign(raw: unknown): WhiteboardDesign;
 export function cleanSlide(input: { title?: unknown; content?: unknown; design?: unknown }): { title: string; content: string; design: WhiteboardDesign };

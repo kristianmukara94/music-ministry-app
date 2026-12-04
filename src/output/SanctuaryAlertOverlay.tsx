@@ -27,7 +27,10 @@ function useSlidingAlert(live: SanctuaryAlert | null) {
     if (current) {
       setShown(current);
       // One frame at the start position first, so the banner slides in rather than appearing.
-      const frame = requestAnimationFrame(() => requestAnimationFrame(() => setUp(true)));
+      // Both frames are cancelled: an alert taken down within its first frame must not be left "up", or the next one would appear at once.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setUp(true));
+      });
       return () => cancelAnimationFrame(frame);
     }
     setUp(false);

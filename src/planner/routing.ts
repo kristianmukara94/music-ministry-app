@@ -65,10 +65,15 @@ async function announcementItemFrame(sourceId: string): Promise<Frame | null> {
   const slide = list.find((s) => s.id === source.slideId);
   if (!slide) return null;
   const picture = board.find((w) => w.slideId === slide.id && w.image);
+  /** The file a slide was imported from: its own, or for a Whiteboard card its picture's. */
+  const fileOf = (s: object) => {
+    const id = 'slideId' in s ? (s as { slideId: number | null }).slideId : (s as { id: number }).id;
+    return list.find((a) => a.id === id)?.sourceName ?? null;
+  };
   /** The slides around `first` that the row plays: all of its deck, the deck from `first` on, or `first` alone. */
   const around = <T extends { folderId: number | null }>(first: T, deck: T[]) => {
     if (source.alone) return [first];
-    const same = deck.filter((s) => s.folderId === first.folderId);
+    const same = deck.filter((s) => s.folderId === first.folderId && (!source.deck || fileOf(s) === fileOf(first)));
     return source.from ? same.slice(Math.max(0, same.indexOf(first))) : same;
   };
   return picture ? frameForWhiteboardSlide(picture, around(picture, board.filter((w) => w.image))) : announcementFrame(slide, around(slide, list));

@@ -20,8 +20,7 @@ import { slotById } from '../../shared/mass-slots.js';
 import { removeFromFlow, resetMassOrder } from '../planner/plan-api';
 import { SecondaryControls } from '../praise-worship/SecondaryControls';
 import { IntroSlideToggle } from '../praise-worship/IntroSlideToggle';
-import { clock } from '../praise-worship/LiveView';
-import { useNow } from '../operator/useNow';
+import { SessionClock } from '../praise-worship/LiveView';
 import { songTitleFrame } from '../../shared/stage-plan-row.js';
 import { usePwT } from '../praise-worship/strings';
 import { usePlannerT } from '../planner/strings';
@@ -577,8 +576,8 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
   const notes = useNotesById();
   // The Reset order confirmation, while it is open.
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const { liveSince } = useMassClock();
-  const now = useNow().getTime();
+  // Only the session's start: the time since is read by its readout (SessionClock), so this console is not drawn again every second.
+  const liveSince = useMassClock((c) => c.liveSince);
 
   // A confirmation fades on its own, so it never sits over later work.
   useEffect(() => {
@@ -833,13 +832,13 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
         value={cursor >= 0 ? String(cursor) : ''}
         onPick={(v) => void run(() => (cursor >= 0 ? playMassAt(Number(v)) : goLiveMassAt(Number(v), planName)))}
         disabled={busy}
-        timer={{ elapsedMs: timer.elapsedMs, plannedMs: null, running: timer.running, onToggle: timer.toggle, onReset: timer.reset }}
+        timer={{ scope: timer.scope, plannedMs: null, running: timer.running, onToggle: timer.toggle, onReset: timer.reset }}
         status={outputStatus(live, onAir)}
         tools={
           <>
             <span className="flex items-baseline gap-1.5">
               <span className="text-[11px] text-muted">{tp('sessionTime')}</span>
-              <span className="font-mono text-sm text-fg tabular-nums">{clock(liveSince ? now - liveSince : 0)}</span>
+              <SessionClock since={liveSince} />
             </span>
             {planName && (
               <span className="flex max-w-72 min-w-0 items-baseline gap-1.5">

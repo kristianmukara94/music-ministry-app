@@ -98,7 +98,37 @@ export const SLIDE_TEMPLATES = {
   announcement: { title: 'Announcement', content: '- Date\n- Time\n- Place' },
   worship: { title: 'Worship', content: '- Opening Hymn\n- Responsorial Psalm\n- Closing Hymn' },
   prayer: { title: 'Prayer Points', content: '- Prayer 1\n- Prayer 2\n- Prayer 3' },
+  // The Philippine parish starters. Names, dates, amounts and official prayer texts are left in [brackets] for the parish to fill in: the
+  // app never supplies liturgical or CBCP texts of its own.
+  parishWelcome: {
+    title: 'Welcome to Holy Mass',
+    content: ['Welcome to [Parish Name]', '', 'Please observe silence before the Holy Mass.', 'Kindly silence your mobile phones.', 'Let us prepare our hearts in prayer.'].join('\n'),
+    design: { align: 'center', fontFamily: 'serif', bgColor: '#0F172A', textColor: '#FDE68A', pattern: 'gradient' },
+  },
+  parishNotices: {
+    title: 'Parish Announcements',
+    content: ['Holy Mass Schedule', '- Weekdays: [time]', '- Saturday Anticipated Holy Mass: [time]', '- Sunday: [times]', '- Confessions: [day and time]', '', 'This week: [announcement]'].join('\n'),
+    design: { fontSize: 36, bulletColor: '#F59E0B' },
+  },
+  secondCollection: {
+    title: 'Second Collection',
+    content: ['Today\'s second collection is for', '[purpose or beneficiary]', '', 'Thank you for your generosity.', 'May God bless you.'].join('\n'),
+    design: { align: 'center', bgColor: '#451A03', textColor: '#FFFFFF', border: true, borderColor: '#F59E0B' },
+  },
+  massSponsors: {
+    title: 'Mass Sponsors & Thanksgiving',
+    content: ['With gratitude to our Holy Mass sponsors', '- [Sponsor or family name]', '- [Sponsor or family name]', '', 'Holy Mass intention: [thanksgiving, petition or repose of the soul of]'].join('\n'),
+    design: { fontFamily: 'serif', textColor: '#FDE68A', border: true, borderStyle: 'solid', borderColor: '#B45309', borderWidth: 3 },
+  },
+  oratioImperata: {
+    title: 'Oratio Imperata',
+    content: ['[Paste the current official CBCP or diocesan Oratio Imperata text here]', '', 'Issued by: [CBCP or diocese]', 'Date issued: [date]'].join('\n'),
+    design: { align: 'center', fontFamily: 'serif', fontSize: 34, bgColor: '#000000', textColor: '#F5F5F4' },
+  },
 };
+
+/** The ids of the Philippine parish starters, in the order the picker shows them. */
+export const PARISH_TEMPLATE_IDS = ['parishWelcome', 'parishNotices', 'secondCollection', 'massSponsors', 'oratioImperata'];
 
 const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 const clampInt = (value, min, max, fallback) => {

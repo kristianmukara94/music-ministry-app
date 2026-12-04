@@ -164,3 +164,48 @@ export function moveKey(list, fromKey, toKey) {
   next.splice(to, 0, moved);
   return next;
 }
+
+/** The file a presentation came from, without its extension: the name its deck goes by. */
+export const deckName = (sourceName) => String(sourceName ?? '').replace(/\.pptx?$/i, '');
+
+/**
+ * The items shown, with each imported PowerPoint's slides gathered under it. `sourceOf(item)` is the file the item came from, or null. A
+ * file with two or more of the items becomes one deck, placed where its first slide is; every other item stays on its own. Slides of
+ * different folders or libraries never share a deck.
+ * Returns blocks in order: { type: 'slide', item } and { type: 'deck', key, name, items }.
+ */
+export function groupByDeck(items, sourceOf) {
+  const keyOf = (item) => {
+    const file = sourceOf(item);
+    return /\.pptx?$/i.test(file ?? '') ? `${item.source}:${item.folderId}:${file}` : null;
+  };
+  const members = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key) members.set(key, [...(members.get(key) ?? []), item]);
+  }
+  const placed = new Set();
+  const blocks = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = key ? members.get(key) : null;
+    if (!group || group.length < 2) blocks.push({ type: 'slide', item });
+    else if (!placed.has(key)) {
+      placed.add(key);
+      blocks.push({ type: 'deck', key, name: deckName(sourceOf(item)), items: group });
+    }
+  }
+  return blocks;
+}
+
+/**
+ * Picked slides as what goes into a service flow: one single-slide row each, so exactly what was picked plays and no neighbour comes with
+ * it. `slides` are { title, slideId, folderId } in deck order; one with no slideId (a designed Whiteboard slide) cannot be queued and is
+ * left out. Returns { decks, skipped }.
+ */
+export function pickedDecks(slides) {
+  const decks = slides
+    .filter((s) => s.slideId != null)
+    .map((s) => ({ key: `only:${s.slideId}`, folderId: s.folderId ?? null, title: s.title || 'Untitled slide', slideIds: [s.slideId], only: true }));
+  return { decks, skipped: slides.length - decks.length };
+}

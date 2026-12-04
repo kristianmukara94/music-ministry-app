@@ -12,22 +12,32 @@ function act(scope: string, action: TimerAction) {
   useTimers.setState((s) => ({ timers: { ...s.timers, [scope]: timerReducer(s.timers[scope], action, Date.now()) } }));
 }
 
+export type TimerScope = 'pw' | 'mass';
+
 /**
  * The header's segment timer for one console (`scope`): a stopwatch that starts from zero on each new segment (running when the run is on
- * air, as the old segment clock did), with Start / Pause and Reset under the operator's hand. Re-renders every second.
+ * air, as the old segment clock did), with Start / Pause and Reset under the operator's hand. The console re-renders only when the timer is
+ * started, paused or reset: the time on it is read by `useSegmentElapsed`, in the readouts alone, so the whole console is not drawn again
+ * every second.
  */
-export function useSegmentTimer(scope: 'pw' | 'mass', segmentKey: string | null, runOnAir: boolean) {
-  const now = useNow().getTime();
-  const timer = useTimers((s) => s.timers[scope] ?? TIMER_ZERO);
+export function useSegmentTimer(scope: TimerScope, segmentKey: string | null, runOnAir: boolean) {
+  const running = useTimers((s) => (s.timers[scope] ?? TIMER_ZERO).since != null);
   useEffect(() => {
     act(scope, { type: 'segment', key: segmentKey, run: runOnAir });
   }, [scope, segmentKey, runOnAir]);
   return {
-    elapsedMs: timerElapsed(timer, Math.max(now, Date.now())),
-    running: timer.since != null,
+    scope,
+    running,
     toggle: () => act(scope, { type: 'toggle' }),
     reset: () => act(scope, { type: 'reset' }),
   };
+}
+
+/** Milliseconds on a console's segment timer. Re-renders every second, so only a readout should call it. */
+export function useSegmentElapsed(scope: TimerScope) {
+  const now = useNow().getTime();
+  const timer = useTimers((s) => s.timers[scope] ?? TIMER_ZERO);
+  return timerElapsed(timer, Math.max(now, Date.now()));
 }
 
 /**

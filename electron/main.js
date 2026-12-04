@@ -356,6 +356,8 @@ function openPreviewWindow() {
 function holdsContent(frame) {
   if (!frame || ['idle', 'blackout', 'welcome'].includes(frame.kind)) return false;
   if (frame.kind === 'lyrics') return frame.text.trim() !== '';
+  // A countdown that has run out is yesterday's, not something to bring back.
+  if (frame.kind === 'countdown') return frame.endsAt > Date.now();
   return true;
 }
 

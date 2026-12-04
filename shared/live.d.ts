@@ -108,6 +108,8 @@ export type Frame =
       slideAt?: number;
     }
   | { kind: 'announcements'; lang: Lang }
+  /** The Media Library's pre-Mass countdown (shared/countdown.js), over the live background. `endsAt` is when it reads zero, epoch ms. */
+  | { kind: 'countdown'; title: string; durationSec: number; endsAt: number }
   /** `labels`, when set, is the title each slide shows in place of `title`: a slide cut into parts shows its place, "Sanctus (1/2)". */
   /** `key` names what the slides came from (a Lectionary reading's is readingKey's), so its module can tell it is on screen. */
   | { kind: 'deck'; title: string; slides: SlideLine[][]; index: number; passage?: PassageMark; style?: TextStyle | null; labels?: string[]; key?: string; /** A Holy Mass reading's backdrop per slide (shared/card-background.js), drawn over the plan's background. */ cardBackdrops?: (import('./card-background.js').ResolvedCardBackdrop | null)[] }

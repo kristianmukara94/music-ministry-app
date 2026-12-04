@@ -168,3 +168,51 @@ test('the parish logo is served when there is one, and a 404 lets the page fall 
     await server.stop();
   }
 });
+
+test('a live change that leaves the lower third as it was sends the browser sources nothing', async () => {
+  await withServer(async (port, server) => {
+    const messages = [];
+    let req;
+    const until = (count) =>
+      new Promise((resolve, reject) => {
+        req = http.get({ host: '127.0.0.1', port, path: '/api/lower-third/stream', agent: false }, (res) => {
+          res.setEncoding('utf8');
+          let buffer = '';
+          res.on('data', (chunk) => {
+            buffer += chunk;
+            for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+              messages.push(JSON.parse(buffer.slice(0, end).replace(/^data: /, '')));
+              buffer = buffer.slice(end + 2);
+              if (messages.length === 1) {
+                // Connected: the same lower third twice, then a new one.
+                server.push({ lowerThird: { title: 'A' }, lowerStyle: null });
+                server.push({ lowerThird: { title: 'A' }, lowerStyle: null });
+                server.push({ lowerThird: { title: 'B' }, lowerStyle: null });
+              }
+              if (messages.length === count) resolve();
+            }
+          });
+        });
+        req.on('error', reject);
+      });
+    try {
+      await until(3);
+      // Anything sent for the repeat would have been written before B, on the same socket.
+      assert.deepEqual(messages.map((m) => m.lowerThird?.title ?? null), [null, 'A', 'B']);
+    } finally {
+      req.destroy();
+    }
+    // A browser source that connects later is still sent the lower third on screen.
+    const late = await new Promise((resolve, reject) => {
+      const r = http.get({ host: '127.0.0.1', port, path: '/api/lower-third/stream', agent: false }, (res) => {
+        res.setEncoding('utf8');
+        res.once('data', (chunk) => {
+          resolve(JSON.parse(chunk.split('\n\n')[0].replace(/^data: /, '')));
+          r.destroy();
+        });
+      });
+      r.on('error', reject);
+    });
+    assert.equal(late.lowerThird.title, 'B');
+  });
+});

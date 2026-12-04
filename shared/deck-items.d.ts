@@ -31,3 +31,10 @@ export function stepIndex(index: number, length: number, delta: number, loop: bo
 export function splitKeys(keys: Iterable<string>): { ann: number[]; wb: number[] };
 export function clickKeySelection(current: Set<string>, order: string[], anchor: string | null, target: string, shift: boolean): Set<string>;
 export function moveKey(list: string[], fromKey: string, toKey: string): string[];
+export function deckName(sourceName: string | null | undefined): string;
+export type DeckBlock = { type: 'slide'; item: DeckItem } | { type: 'deck'; key: string; name: string; items: DeckItem[] };
+export function groupByDeck(items: DeckItem[], sourceOf: (item: DeckItem) => string | null | undefined): DeckBlock[];
+export function pickedDecks(slides: { title: string; slideId: number | null; folderId: number | null }[]): {
+  decks: { key: string; folderId: number | null; title: string; slideIds: number[]; only: true }[];
+  skipped: number;
+};

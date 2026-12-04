@@ -12,7 +12,7 @@ import { DOCUMENT_EXTENSIONS, findSoffice, pptxToPdf, readDocumentPages, readPpt
 import { renderWithBuiltIn } from './pptx-render.js';
 import { HYMN_DEFAULT_SLIDES_MIGRATIONS, HYMN_DELETE_MIGRATIONS, HYMN_FILING_MIGRATIONS, HYMN_FONT_SCALE_MIGRATIONS, LYRICS_MIGRATIONS, LYRICS_STYLE_MIGRATIONS } from './lyrics.js';
 import { LECTIONARY_ACCLAMATION_MIGRATIONS, LECTIONARY_MIGRATIONS, LECTIONARY_PRAYER_MIGRATIONS, LECTIONARY_STYLE_MIGRATIONS } from './lectionary.js';
-import { MEDIA_AUDIO_MIGRATIONS, MEDIA_EDITOR_MIGRATIONS, MEDIA_FOLDER_MIGRATIONS, MEDIA_MIGRATIONS } from './media.js';
+import { MEDIA_AUDIO_MIGRATIONS, MEDIA_EDITOR_MIGRATIONS, MEDIA_FOLDER_MIGRATIONS, MEDIA_MIGRATIONS, MEDIA_STARTER_MIGRATIONS } from './media.js';
 import { WHITEBOARD_FOLDER_MIGRATIONS, WHITEBOARD_MIGRATIONS, WHITEBOARD_POWERPOINT_MIGRATIONS, WHITEBOARD_RESTORE_MIGRATIONS, WHITEBOARD_LAYER_MIGRATIONS, WHITEBOARD_NOTES_MIGRATIONS, cleanNotes } from './whiteboard.js';
 import { MASS_PLAN_MIGRATIONS, MASS_SLOT_MIGRATIONS, PLAN_BIBLE_MIGRATIONS, PLAN_COMMUNION_MIGRATIONS, PLAN_CUSTOM_MIGRATIONS, MASS_SCHEDULE_MIGRATIONS, PLAN_LANGUAGE_MIGRATIONS, PLAN_NOTES_MIGRATIONS, PLAN_SLOT_TITLE_MIGRATIONS, READING_DISPLAY_MIGRATIONS } from './mass-plans.js';
 import { WEB_HUB_MIGRATIONS } from './web-hub-notes.js';
@@ -168,12 +168,13 @@ const ALL_MIGRATIONS = [
   ...READING_DISPLAY_MIGRATIONS,
   ...ROSARY_CONCLUDING_MIGRATIONS,
   ...BIBLE_NABRE_MIGRATIONS,
+  ...MEDIA_STARTER_MIGRATIONS,
 ];
 
 const SLIDE_SELECT = `
   SELECT s.id, s.folder_id AS folderId, s.slide_type AS slideType, s.original_name AS name,
          s.text_content AS text, s.file_path AS filePath, s.background_image_path AS bgPath,
-         s.notes AS notes, s.title_text AS headline, s.style AS styleJson, s.display_order AS "order"
+         s.notes AS notes, s.title_text AS headline, s.style AS styleJson, s.display_order AS "order", s.source_name AS sourceName
   FROM announcement_slides s`;
 
 /** The newest schema this app knows. A backup from a newer version of the app has a higher number, and is refused. */

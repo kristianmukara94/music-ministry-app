@@ -132,5 +132,5 @@ test('a database built without the column still saves and opens plans, every rea
 test('the column is added at the end of the migration list, once', () => {
   assert.deepEqual(READING_DISPLAY_MIGRATIONS, ['ALTER TABLE mass_plan_items ADD COLUMN display_json TEXT;']);
   const source = readFileSync(new URL('./announcements.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(source, /\.\.\.PLAN_APPEARANCE_MIGRATIONS,\s*\.\.\.READING_DISPLAY_MIGRATIONS,\s*\.\.\.ROSARY_CONCLUDING_MIGRATIONS,\s*\.\.\.BIBLE_NABRE_MIGRATIONS,\s*\];/);
+  assert.match(source, /\.\.\.PLAN_APPEARANCE_MIGRATIONS,\s*\.\.\.READING_DISPLAY_MIGRATIONS,\s*\.\.\.ROSARY_CONCLUDING_MIGRATIONS,\s*\.\.\.BIBLE_NABRE_MIGRATIONS,\s*\.\.\.MEDIA_STARTER_MIGRATIONS,\s*\];/);
 });

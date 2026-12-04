@@ -28,6 +28,8 @@ export interface AnnouncementSlide {
   bgSrc: string | null;
   /** Text slides imported from a PowerPoint notes page. Null when the slide has none. Never shown on the projector. */
   notes: string | null;
+  /** The file a slide was imported from, e.g. "Advent.pptx". Null for slides made here or imported as single pictures. */
+  sourceName?: string | null;
 }
 
 /** What an import added, and the files it skipped with the reason for each. */

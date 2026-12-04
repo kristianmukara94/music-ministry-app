@@ -34,6 +34,7 @@ import { frameOwnLook, frameWithAlign, slideTextAlign, slideLookAt, slideLookKey
 const DraftLook = createContext<SlideLook | null | undefined>(undefined);
 import { withBackdropTheme } from '../../shared/stage-cue.js';
 import { SlideBackgroundLayer } from './BackgroundMedia';
+import { CountdownFace } from './CountdownFace';
 import { EditedMediaRenderer } from '../media/EditedMediaRenderer';
 import { SanctuaryAlertOverlay } from './SanctuaryAlertOverlay';
 import { useTextAutoFit } from './useTextAutoFit';
@@ -85,7 +86,7 @@ export const FOREGROUND_FADE_MS = 300;
 const IDLE: Frame = { kind: 'idle' };
 
 /** Frames made of text. These leave room for a lower third at the bottom left. Pictures and video are left full size. */
-const TEXT_FRAME_KINDS = new Set<Frame['kind']>(['text', 'deck', 'lyrics', 'psalm', 'rosary', 'whiteboard']);
+const TEXT_FRAME_KINDS = new Set<Frame['kind']>(['text', 'deck', 'lyrics', 'psalm', 'rosary', 'whiteboard', 'countdown']);
 
 /**
  * Scripture, readings, psalm responses and citations are set in Cormorant Garamond (serif). Commentary
@@ -497,6 +498,8 @@ function FrameViewBody({ frame: raw, sharedBackground = false }: { frame: Frame;
     case 'welcome':
       // The welcome screen's own content, colours and size, from the Welcome screen settings.
       return <WelcomeFrame />;
+    case 'countdown':
+      return <CountdownFace frame={frame} />;
     case 'announcements':
       // Placeholder until the Announcements module feeds a rotating playlist here.
       return <div className="text-[6cqw] font-black uppercase condensed">{translate(frame.lang, 'proj.announcements')}</div>;
@@ -933,7 +936,7 @@ function legibilitySource({
 }
 
 /** The frames that draw text over the Media Library background. A picture slide covers it, and an empty screen has no text to protect. */
-const TEXT_ON_BACKGROUND = new Set<Frame['kind']>(['text', 'deck', 'lyrics', 'psalm', 'rosary', 'whiteboard', 'pw', 'announcements']);
+const TEXT_ON_BACKGROUND = new Set<Frame['kind']>(['text', 'deck', 'lyrics', 'psalm', 'rosary', 'whiteboard', 'pw', 'announcements', 'countdown']);
 
 /** The text colour a slide chose, when it chose one. */
 function frameTextColor(frame: Frame): string | null {

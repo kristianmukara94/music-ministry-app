@@ -225,6 +225,12 @@ export function BibleDeck() {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<Scope>('all');
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  // Counts word searches, so a slow answer never shows over a newer search or a passage opened since (it would bring back old hits).
+  const searchSeq = useRef(0);
+  const clearHits = () => {
+    searchSeq.current += 1;
+    setHits(null);
+  };
   const [flash, setFlash] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -413,7 +419,7 @@ export function BibleDeck() {
     setSelected([]);
     setBreaks([]);
     setFlash(null);
-    setHits(null);
+    clearHits();
   };
 
   const chooseChapter = (n: number) => {
@@ -443,7 +449,7 @@ export function BibleDeck() {
     setSelected([]);
     setBreaks([]);
     setFlash(null);
-    setHits(null);
+    clearHits();
   };
 
   const scopeValue = (): string => {
@@ -460,7 +466,7 @@ export function BibleDeck() {
       return;
     }
     setError(null);
-    setHits(null);
+    clearHits();
     setTestament(book.testament);
     setBookNumber(book.number);
     setChapter(citation.chapter);
@@ -480,7 +486,7 @@ export function BibleDeck() {
     e.preventDefault();
     const q = query.trim();
     if (!q) {
-      setHits(null);
+      clearHits();
       return;
     }
     // A citation such as "John 3:16" or "Ps 23" goes to the passage. Anything else is searched for as words.
@@ -489,10 +495,12 @@ export function BibleDeck() {
       goToCitation(citation);
       return;
     }
+    const seq = ++searchSeq.current;
     try {
-      setHits(await api.search({ query: q, translationId, scope: scopeValue() }));
+      const found = await api.search({ query: q, translationId, scope: scopeValue() });
+      if (seq === searchSeq.current) setHits(found);
     } catch (err) {
-      setError(errorText(err));
+      if (seq === searchSeq.current) setError(errorText(err));
     }
   };
 
@@ -524,7 +532,7 @@ export function BibleDeck() {
     setSelected([]);
     setBreaks([]);
     setFlash(hit.verse);
-    setHits(null);
+    clearHits();
   };
 
   const currentTranslation = translations?.find((tr) => tr.id === translationId);
@@ -1100,7 +1108,7 @@ export function BibleDeck() {
                 <div className="flex min-h-0 flex-1 flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm text-muted">{t('resultCount', { count: hits.length })}</p>
-                    <button type="button" onClick={() => setHits(null)} className={PILL}>
+                    <button type="button" onClick={() => clearHits()} className={PILL}>
                       {t('backToReading')}
                     </button>
                   </div>

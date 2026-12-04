@@ -7,6 +7,10 @@ export interface PictureDeck {
   slideIds: number[];
   /** A deck slice (see deckSlice): it starts on picture `at` (0-based) of its folder's `of`, and runs to the end. */
   from?: { at: number; of: number };
+  /** One picture on its own: the row plays no neighbours. */
+  only?: boolean;
+  /** One imported presentation: the row plays its folder's pictures from the same file. */
+  presentation?: boolean;
 }
 
 export interface FlowRow {
@@ -31,7 +35,7 @@ export function deckSlice(
   slides: { slideId: number | null; folderId: number | null; title: string }[],
   folderName?: (id: number | null) => string | null | undefined,
 ): PictureDeck;
-export function announcementSource(sourceId: string | number | null | undefined): { slideId: number; alone: boolean; from: boolean } | null;
+export function announcementSource(sourceId: string | number | null | undefined): { slideId: number; alone: boolean; from: boolean; deck?: boolean } | null;
 export function deckRow(deck: PictureDeck): FlowRow;
 export function flowRowsOf(payload: (PictureDeck | FlowRow)[]): FlowRow[];
 export function newFlowRows<R extends { module: string; sourceId: string }>(items: { module: string; sourceId: string }[], rows: R[]): { rows: R[]; duplicates: R[] };
