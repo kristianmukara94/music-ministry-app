@@ -131,9 +131,20 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
   // Shown once a save is tried with something missing, so the form does not start out red.
   const [triedSave, setTriedSave] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  // The draft write the timer is waiting to make, so a form closed before the timer fires still keeps its last keystrokes.
+  const pendingDraft = useRef<(() => number | null) | null>(null);
+  // A save on its way: a second Ctrl+Enter (or key repeat) before the form re-renders must not save the song twice.
+  const saving = useRef(false);
 
   useEffect(() => {
-    api.listSongCategories().then(setSongCategories).catch(() => undefined);
+    let live = true;
+    api
+      .listSongCategories()
+      .then((list) => live && setSongCategories(list))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
   }, []);
 
   const dirty = !same(fields, initial);
@@ -141,18 +152,23 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
   // The draft follows the typing; a form back to how it started has no draft.
   useEffect(() => {
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (dirty) {
-        const savedAt = Date.now();
-        writeDraft(draftKey, { fields, base: initial, savedAt });
-        setDraftSavedAt(savedAt);
-      } else {
+    const write = () => {
+      pendingDraft.current = null;
+      if (!dirty) {
         writeDraft(draftKey, null);
-        setDraftSavedAt(null);
+        return null;
       }
-    }, DRAFT_DELAY_MS);
+      const savedAt = Date.now();
+      writeDraft(draftKey, { fields, base: initial, savedAt });
+      return savedAt;
+    };
+    pendingDraft.current = write;
+    timer.current = window.setTimeout(() => setDraftSavedAt(write()), DRAFT_DELAY_MS);
     return () => window.clearTimeout(timer.current);
   }, [fields]);
+
+  // Closed before the timer fired: the draft is written now.
+  useEffect(() => () => void pendingDraft.current?.(), []);
 
   const set = <K extends keyof SongFields>(key: K, value: SongFields[K]) => {
     setFields((f) => ({ ...f, [key]: value }));
@@ -200,6 +216,8 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
 
   /** Clears the draft and puts the form back as it started. */
   const discardChanges = () => {
+    window.clearTimeout(timer.current);
+    pendingDraft.current = null;
     writeDraft(draftKey, null);
     setFields(initial);
     setDraftNotice(null);
@@ -211,7 +229,8 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
   /** Saves the song. Resolves to true when it was saved; the draft is then cleared. */
   const save = async (): Promise<boolean> => {
     setTriedSave(true);
-    if (!canSave) return false;
+    if (!canSave || saving.current) return false;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -220,6 +239,7 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
       if (hymn) await api.editHymn(hymn.id, input);
       else await api.createHymn(input);
       window.clearTimeout(timer.current);
+      pendingDraft.current = null;
       writeDraft(draftKey, null);
       return true;
     } catch (err) {
@@ -228,6 +248,7 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
       if (!isSongCategoryRefusal(message)) setError(message);
       return false;
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };

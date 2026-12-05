@@ -325,6 +325,8 @@ export function MediaView() {
   /** The inspector's quick Blur / Vignette while they are being saved, so the preview follows the slider at once. */
   const [quickEdit, setQuickEdit] = useState<{ id: number; edit: MediaEditSettings } | null>(null);
   const quickTimer = useRef<number | undefined>(undefined);
+  // The quick-slider save still waiting on its timer, so moving to another item or leaving the page writes it instead of dropping it.
+  const pendingQuick = useRef<{ id: number; save: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -567,15 +569,26 @@ export function MediaView() {
     // A staged or live showing follows the slider at once; the save below keeps it.
     dispatch({ type: 'background/restyle', src: m.src, edit: hasActiveMediaEdits(edit) ? edit : null });
     window.clearTimeout(quickTimer.current);
-    quickTimer.current = window.setTimeout(() => {
+    // Another item's change still waiting is saved now: its timer is the one being replaced.
+    if (pendingQuick.current && pendingQuick.current.id !== m.id) pendingQuick.current.save();
+    const save = () => {
+      pendingQuick.current = null;
       api
         .saveEditSettings(m.id, edit)
         .then(() => reload())
         .then(() => setQuickEdit((current) => (current?.edit === edit ? null : current)))
         .catch(fail);
-    }, 250);
+    };
+    pendingQuick.current = { id: m.id, save };
+    quickTimer.current = window.setTimeout(save, 250);
   };
-  useEffect(() => () => window.clearTimeout(quickTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(quickTimer.current);
+      pendingQuick.current?.save();
+    },
+    [],
+  );
 
   /** An inspector change. The dimmer also goes to the staged background at once when it is the selected item; the rest waits for Stage. */
   const changeLook = (patch: Partial<Look>) => {

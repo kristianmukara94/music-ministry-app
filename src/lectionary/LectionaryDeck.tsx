@@ -172,10 +172,16 @@ export function LectionaryDeck() {
     setNotice(null);
     setDrafts({});
     setUi({ lectionaryDate: date });
+    // Moving through dates quickly: an earlier date's answer arriving last must not replace the day now shown.
+    let live = true;
     api.getDay(date).then((loaded) => {
+      if (!live) return;
       setDay(loaded);
       setDayLabel(loaded.seasonInfo || ordoDay(date).name);
-    }).catch(fail);
+    }).catch((err) => live && fail(err));
+    return () => {
+      live = false;
+    };
   }, [date]);
 
   // Automatic CBCP sync: a date the CBCP's readings are not saved for is fetched (or read from the offline cache) and applied by itself,

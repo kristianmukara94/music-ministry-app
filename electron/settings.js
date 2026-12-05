@@ -282,9 +282,10 @@ export function setupSettings(deps) {
   handle('updateRegistration', (_win, registration) => service.updateRegistration(registration));
   // Progress goes back to the window that asked, so only the Settings page sees it.
   ipcMain.handle('config:changeLocation', (event) =>
-    service.changeLocation(BrowserWindow.fromWebContents(event.sender), (progress) =>
-      event.sender.send('config:migrationProgress', progress),
-    ),
+    service.changeLocation(BrowserWindow.fromWebContents(event.sender), (progress) => {
+      // A window closed during the move has nobody to tell; sending to it would throw and stop the copy half-way.
+      if (!event.sender.isDestroyed()) event.sender.send('config:migrationProgress', progress);
+    }),
   );
   handle('backup', (win) => service.backup(win));
   handle('storageStats', () => service.storageStats());
