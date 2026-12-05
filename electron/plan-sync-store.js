@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import { DEFAULT_TEMPLATE, splitCardBase } from '../shared/pw.js';
 import { slotIdOfNumber } from '../shared/mass-slots.js';
+import { readingsDateOf } from '../shared/planner-prep.js';
 import { MASS_PARTS, MASS_STEP_PARTS } from '../shared/mass-parts.js';
 import { parseWebReference, sourceIdOf } from '../shared/bible-web-ref.js';
 import { resolveBookCode } from '../shared/bible-ref.js';
@@ -387,12 +388,14 @@ export function createPlanSyncStore(db, { onNoteChanged = () => {}, onPraiseChan
     const hubEntryOf = (noteId) => webHub.entryIdOf(sp.id, noteId);
     const noteIdOf = (entryId) => webHub.noteIdOf(sp.id, entryId);
     const localEntries = massEntries(massRows(id), hymnUuidOf, hubEntryOf);
+    // The website names a reading, not its date. A vigil plan holding the next day's readings keeps that date.
+    const readingsDate = readingsDateOf(sp.date, localEntries.map((e) => e.row).filter(Boolean));
     const byKey = new Map(localEntries.map((e) => [e.key, e]));
     // The slot an item fills comes from the website when it names one, and otherwise stays as the laptop had it: the website's own editor
     // rebuilds the steps it shows without a slot, and a server from before slots sends none at all.
     const resolve = (item) => {
       const kept = byKey.get(item.key);
-      const row = kept && sameMassRow(kept.row, item, sp.date, hymnByUuid, noteIdOf, bibleSourceOf) ? kept.row : massRowFrom(item, sp.date, hymnByUuid, noteIdOf, bibleSourceOf);
+      const row = kept && sameMassRow(kept.row, item, readingsDate, hymnByUuid, noteIdOf, bibleSourceOf) ? kept.row : massRowFrom(item, readingsDate, hymnByUuid, noteIdOf, bibleSourceOf);
       if (!row) return null;
       const slot = slotIdOfNumber(item.slot) ?? kept?.row.slot ?? null;
       // How a reading slot is shown comes from the website's item: one without the fields (any older plan) is the reference only.

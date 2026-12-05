@@ -95,7 +95,7 @@ test('the planner auto-fills empty reading slots on opening a plan, with no butt
   assert.match(api, /export async function loadPlanToQueue\(planId: number\): Promise<void> \{\s+const \{ items \} = await fillDailyReadings\(planId\);/);
   const planner = read('src/planner/MassPlanner.tsx');
   assert.match(planner, /return fillDailyReadings\(planId\)\.then/, 'a plan opened or created fills its empty slots');
-  assert.match(planner, /const \{ bible, out \} = await readingsFor\(plan\.items, plan\.liturgicalDate, plan\.language\);/, 'opening a plan drafts and places the day\'s readings');
+  assert.match(planner, /const \{ bible, out \} = await readingsFor\(plan\.items, readingsDate, plan\.language\);/, 'opening a plan drafts and places the day\'s readings');
   assert.match(planner, /if \(out\.slots\.filled\.length > 0 \|\| out\.slots\.moved\.length > 0\)/, 'only a plan that gained a reading is saved');
   // Auto-Fill Readings, New plan and Push to Queue left the toolbar: plans are made from the calendar and fill on opening.
   assert.doesNotMatch(planner, /t\('autoFill'\)|t\('newPlan'\)|t\('loadQueue'\)|<NewPlanForm\b/);

@@ -13,6 +13,7 @@ import {
   type PictureDeck,
 } from '../../shared/flow-insert.js';
 import { withDailyReadings, type DailyReadingsOutcome } from '../../shared/daily-readings.js';
+import { readingsDateOf } from '../../shared/planner-prep.js';
 import { queueOnAir, whenLive } from '../golive/massLive';
 import { queueFromPlan } from './logic';
 import { playQueueAt } from './routing';
@@ -115,8 +116,9 @@ export function syncQueueIfLoaded(planId: number, items: PlanItem[]): void {
  * plan's liturgical date. Only slots with nothing usable in them are filled, unless `replace` (see withDailyReadings). Nothing is saved here.
  */
 export async function autoPopulateDailyReadings(items: PlanItem[], planDate: string, opts: { replace?: boolean } = {}): Promise<DailyReadingsOutcome<PlanItem>> {
-  const day = await bridge.lectionary.getDay(planDate);
-  return withDailyReadings(items, planDate, day, opts);
+  const date = readingsDateOf(planDate, items);
+  const day = await bridge.lectionary.getDay(date);
+  return withDailyReadings(items, date, day, opts);
 }
 
 /**

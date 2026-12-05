@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Church, Guitar, Loader2, PenLine, Plus, RotateCcw, X } from 'lucide-react';
-import { calendarDayOf, monthDedicationKey, monthGrid, planStatusOf, requiredSlotsFor, seasonsOfMonth, shortDayName, type LiturgicalColor } from '../../shared/liturgical-calendar.js';
+import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Guitar, Loader2, PenLine, Play, Plus, RotateCcw, X } from 'lucide-react';
+import { calendarDayOf, isoOfDate, monthDedicationKey, monthGrid, planStatusOf, requiredSlotsFor, seasonsOfMonth, shortDayName, type LiturgicalColor } from '../../shared/liturgical-calendar.js';
 import type { Season } from '../../shared/liturgical-season.js';
+import { massBadgeLabel, needsHolyMass, requiredDateOf, simbangGabiDay, unplannedHolyDays, vigilOf } from '../../shared/planner-prep.js';
 import { ordoDay } from '../services/lectionaryService';
 import type { PwSessionSummary } from '../praise-worship/types';
 import { NO_DRAG } from '../components/appRegion';
@@ -74,9 +75,9 @@ const MAX_NOTE = 120;
  * up to MAX_NOTE characters stays inside the cell's body and never pushes the badges out. The cell's tooltip carries the whole title.
  */
 function dayTitleFit(length: number): string {
-  if (length > 50) return 'text-[10px] leading-[1.15] line-clamp-3';
-  if (length > 30) return 'text-[11px] leading-tight line-clamp-2';
-  return 'text-xs leading-tight line-clamp-2';
+  if (length > 50) return 'text-[10px] leading-snug line-clamp-3';
+  if (length > 30) return 'text-[11px] leading-snug line-clamp-2';
+  return 'text-xs leading-snug line-clamp-2';
 }
 
 // The calendar's own surface: the colours are set on .planner-cal in styles.css (dark glass, or light on a light theme).
@@ -125,7 +126,14 @@ interface Props {
   /** A plan was picked: open it in the Plan Editor. */
   onOpen: (plan: PlanRef) => void;
   /** Create a plan of this kind for the day (a Holy Mass with its time and language), then open it. Rejects with the reason it could not be made. */
-  onCreate: (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule) => Promise<void>;
+  /** `anticipated`: a vigil that takes the next day's readings. */
+  onCreate: (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated?: boolean) => Promise<void>;
+  /** Loads a Holy Mass plan into the Go Live console. Nothing goes on screen. */
+  onGoLive: (id: number, name: string) => void;
+  /** Prepare Sundays & Solemnities: plans the days given. */
+  onPrepare: (isos: string[]) => void;
+  /** How far a running Prepare is, or null. */
+  preparing: { done: number; total: number } | null;
 }
 
 /**
@@ -136,7 +144,7 @@ interface Props {
  * with any Holy Mass lists its Available Holy Mass Schedules (time and language, in the order they are celebrated) with Add Another Holy
  * Mass Schedule, so a second or third Holy Mass on the day is one click away.
  */
-export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange, selectedDate, massPlans, pwSessions, dayNotes, onSaveDayNote, pwProgress, pwSlotCount, onOpen, onCreate }: Props) {
+export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange, selectedDate, massPlans, pwSessions, dayNotes, onSaveDayNote, pwProgress, pwSlotCount, onOpen, onCreate, onGoLive, onPrepare, preparing }: Props) {
   const locale = LOCALE[lang] ?? 'en-US';
   const weeks = useMemo(() => monthGrid(month.year, month.month), [month.year, month.month]);
   const seasons = useMemo(() => seasonsOfMonth(month.year, month.month), [month.year, month.month]);
@@ -161,6 +169,17 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
   const [popover, setPopover] = useState<{ iso: string; top: number; left: number } | null>(null);
   // The day the Create a plan dialog is open for.
   const [createFor, setCreateFor] = useState<string | null>(null);
+  // The day whose Create a plan dialog was opened by + Vigil Holy Mass, so it starts with an evening time and the vigil's name.
+  const [vigilFor, setVigilFor] = useState<string | null>(null);
+  const vigil = createFor !== null && vigilFor === createFor;
+  const vigilName = (iso: string) => {
+    if (vigilOf(iso) === 'christmas') return t('calChristmasVigilName');
+    const next = new Date(`${iso}T12:00:00`);
+    next.setDate(next.getDate() + 1);
+    return t('calVigilName', { name: ordoDay(isoOfDate(next)).name }).slice(0, 120);
+  };
+  // The month's Sundays and solemnities still to come with no Holy Mass.
+  const unplannedDays = useMemo(() => (kind === 'mass' ? unplannedHolyDays(month.year, month.month, massPlans, today) : []), [kind, month.year, month.month, massPlans, today]);
   // The day whose Available Holy Mass Schedules are listed.
   const [schedulesFor, setSchedulesFor] = useState<string | null>(null);
   // The day whose own title is being edited.
@@ -219,27 +238,40 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
   const massBadge = (iso: string, plan: PlanSummary) => {
     const day = days.get(iso)!;
     const filled = new Set(plan.filledSlots ?? []);
-    const done = day.required.filter((id) => filled.has(id)).length;
-    const ready = planStatusOf(iso, plan.filledSlots) === 'ready';
-    // A Holy Mass with a time or language is named by it ("6:00 AM · EN"), so the day's Holy Masses are told apart; one without reads Holy Mass.
+    const countedOn = requiredDateOf(iso, plan.filledSlots);
+    const required = countedOn === iso ? day.required : requiredSlotsFor(countedOn);
+    const done = required.filter((id) => filled.has(id)).length;
+    const ready = planStatusOf(countedOn, plan.filledSlots) === 'ready';
+    // The badge names the Holy Mass's time and language, so a day's Holy Masses are told apart (massBadgeLabel).
+    const label = massBadgeLabel(plan, massByDate.get(iso) ?? [plan], (code, n) => (n ? t('calPillMassN', { n, code }) : t('calPillMass', { code })));
     const schedule = hasSchedule(plan);
     return (
+      <div key={`mass:${plan.id}`} className="group/badge relative flex min-w-0 flex-col">
       <button
-        key={`mass:${plan.id}`}
         type="button"
         onClick={() => onOpen({ kind: 'mass', id: plan.id })}
         aria-label={`${schedule ? t('calOpenSchedule', { schedule: scheduleText(t, plan) }) : t('calOpenMass')}: ${plan.name}`}
         title={schedule ? `${scheduleText(t, plan)}\n${plan.name}` : plan.name}
-        className={`pointer-events-auto z-10 flex min-w-0 flex-col gap-1 rounded-md border border-l-[3px] px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${COLOR_EDGE[day.color]} ${
+        className={`pointer-events-auto z-10 flex w-full min-w-0 flex-col items-stretch gap-1 overflow-hidden rounded-md border border-l-[3px] px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${COLOR_EDGE[day.color]} ${
           ready ? `border-[var(--cal-done)]/60 bg-[var(--cal-done)]/15 ${DONE} hover:bg-[var(--cal-done)]/25` : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT} hover:border-[var(--cal-gold)]`
         }`}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex w-full min-w-0 items-center gap-1.5">
           {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Church size={12} className="shrink-0" aria-hidden />}
-          <span className="truncate">{schedule ? scheduleText(t, plan, true) : ready ? t('calMassReady') : t('calBadgeMass')}</span>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
         </span>
-        {progressLine(done, day.required.length, ready)}
+        {progressLine(done, required.length, ready)}
       </button>
+      <button
+        type="button"
+        onClick={() => onGoLive(plan.id, plan.name)}
+        aria-label={`${t('calGoLive')}: ${plan.name}`}
+        title={t('calGoLiveTip')}
+        className="pointer-events-auto absolute right-0.5 bottom-0.5 z-20 inline-flex items-center gap-1 rounded bg-[var(--cal-gold)] px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[var(--cal-on-gold)] uppercase opacity-0 shadow group-hover/badge:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none"
+      >
+        <Play size={10} fill="currentColor" aria-hidden /> {t('calGoLive')}
+      </button>
+      </div>
     );
   };
 
@@ -254,13 +286,13 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
         onClick={() => onOpen({ kind: 'pw', id: session.id })}
         aria-label={`${t('calOpenPw')}: ${session.name}`}
         title={session.name}
-        className={`pointer-events-auto z-10 flex min-w-0 flex-col gap-1 rounded-md border px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
+        className={`pointer-events-auto z-10 flex w-full min-w-0 flex-col items-stretch gap-1 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
           ready ? `border-[var(--cal-done)]/60 bg-[var(--cal-done)]/15 ${DONE} hover:bg-[var(--cal-done)]/25` : `border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 ${GOLD} hover:bg-[var(--cal-gold)]/25`
         }`}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex w-full min-w-0 items-center gap-1.5">
           {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Guitar size={12} className="shrink-0" aria-hidden />}
-          <span className="truncate">{ready ? t('calPwReady') : t('calBadgePw')}</span>
+          <span className="min-w-0 flex-1 truncate">{ready ? t('calPwReady') : t('calBadgePw')}</span>
           {/* Until the session has been read, only its slot count is known. */}
           {!progress && <span className="ml-auto shrink-0 font-mono tabular-nums opacity-90">{session.segmentCount}</span>}
         </span>
@@ -294,6 +326,28 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
             <CalendarDays size={15} aria-hidden />
             {t('calToday')}
           </button>
+          {unplannedDays.length > 0 && (
+            <>
+              <button
+                type="button"
+                data-testid="planner-unplanned"
+                onClick={() => setCreateFor(unplannedDays[0])}
+                title={t('calUnplannedTip')}
+                className={`inline-flex min-h-8 items-center rounded-full border border-dashed border-[var(--cal-gold)]/70 px-3 py-1 text-xs font-bold ${TEXT} transition hover:bg-[var(--cal-gold)]/20 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`}
+              >
+                {unplannedDays.length === 1 ? t('calUnplannedOne') : t('calUnplanned', { n: unplannedDays.length })}
+              </button>
+              <button
+                type="button"
+                onClick={() => onPrepare(unplannedDays)}
+                disabled={preparing !== null}
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/15 px-3 py-1 text-xs font-extrabold ${GOLD} transition hover:bg-[var(--cal-gold)]/25 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60`}
+              >
+                {preparing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <CalendarPlus size={14} aria-hidden />}
+                {preparing ? t('calPreparing', { done: preparing.done, total: preparing.total }) : t('calPrepare')}
+              </button>
+            </>
+          )}
           <div className="ml-auto flex flex-wrap gap-1.5">
             {seasons.map((season) => (
               <span key={season} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold tracking-wider uppercase ${TEXT} ${SEASON_BADGE[season]}`}>
@@ -320,7 +374,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           <div className="flex flex-col gap-1.5">
             {weeks.map((week) => (
               <div key={week[0]} role="row" className="grid grid-cols-7 gap-1.5">
-                {week.map((iso, weekday) => {
+                {week.map((iso) => {
                   const day = days.get(iso)!;
                   const massOnDay = massByDate.get(iso) ?? [];
                   const pwOnDay = pwByDate.get(iso) ?? [];
@@ -336,7 +390,9 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                   const festive = day.rank !== 'weekday';
                   const solemnity = day.rank === 'solemnity';
                   // A Sunday or solemnity of this month with no Holy Mass planned yet is flagged, and its create button reads Add Mass.
-                  const unplanned = kind === 'mass' && inMonth && count === 0 && (weekday === 0 || solemnity);
+                  const unplanned = kind === 'mass' && inMonth && count === 0 && needsHolyMass(iso);
+                  const simbang = kind === 'mass' ? simbangGabiDay(iso) : null;
+                  const hasVigil = kind === 'mass' && inMonth && vigilOf(iso) !== null;
                   // The parish's own title replaces the Ordo name in the cell; the Ordo name stays in the tooltip and the label.
                   const defaultOrdoTitle = day.rank === 'weekday' ? shortDayName(day.name) : day.name;
                   const customNote = customNoteOf(iso);
@@ -384,17 +440,6 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                           {Number(iso.slice(8))}
                         </span>
                         <div className="mt-1 ml-auto flex min-w-0 items-center gap-1">
-                          {(day.rank === 'solemnity' || day.rank === 'feast') && (
-                            <span
-                              className={`truncate rounded-full border px-2 py-0.5 text-[10px] font-extrabold tracking-wider uppercase ${
-                                day.rank === 'solemnity'
-                                  ? `border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/20 ${GOLD}`
-                                  : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT}`
-                              }`}
-                            >
-                              {t(`calRank_${day.rank}`)}
-                            </span>
-                          )}
                           <button
                             type="button"
                             onClick={() => setNoteFor(iso)}
@@ -411,7 +456,20 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                           </button>
                         </div>
                       </div>
-                      <div className="pointer-events-none relative min-h-0 flex-1 overflow-hidden px-3 pt-1">
+                      <div className="pointer-events-none relative flex-auto px-3 pt-1">
+                        {(day.rank === 'solemnity' || day.rank === 'feast') && (
+                          <span
+                            data-rank-pill
+                            className={`mb-1 inline-block max-w-full rounded-md border px-1.5 py-0.5 text-[10px] leading-tight font-extrabold tracking-wide break-words uppercase ${
+                              day.rank === 'solemnity'
+                                ? `border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/20 ${GOLD}`
+                                : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT}`
+                            }`}
+                          >
+                            {t(`calRank_${day.rank}`)}
+                          </span>
+                        )}
+                        {simbang !== null && <p className={`mb-1 text-[10px] leading-tight font-bold ${GOLD}`}>{t('calSimbang', { n: simbang })}</p>}
                         <p
                           className={`text-left break-words whitespace-normal [overflow-wrap:anywhere] ${dayTitleFit(displayTitle.length)} ${
                             isOverridden ? `font-bold ${GOLD}` : festive ? `font-bold ${TEXT}` : `font-medium ${MUTED}`
@@ -421,7 +479,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                           {displayTitle}
                         </p>
                       </div>
-                      <div className="pointer-events-none relative mt-auto flex flex-none flex-col gap-1 p-1.5 pl-2.5">
+                      <div className="pointer-events-none relative mt-auto flex flex-none flex-col gap-1 px-1.5 pt-2 pb-1.5 pl-2.5">
                         {shownBadges}
                         {moreCount > 0 && <span className={`px-1 text-[11px] font-bold ${MUTED}`}>{t('calMore', { n: moreCount })}</span>}
                         <div className="grid">
@@ -433,17 +491,36 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                               {t('calNoPlanShort')}
                             </span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setCreateFor(iso)}
-                            aria-label={kind === 'mass' && massOnDay.length > 0 ? `${t('addSchedule')}: ${longDate(iso)}` : t('calCreateFor', { date: longDate(iso) })}
-                            className={`pointer-events-auto z-10 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 px-1.5 py-1 text-[11px] font-extrabold tracking-wide uppercase [grid-area:1/1] ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
-                              count === 0 && selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
-                            }`}
-                          >
-                            <Plus size={12} strokeWidth={3} aria-hidden />
-                            {unplanned ? t('calAddMass') : t('calCreatePlan')}
-                          </button>
+                          {/* Create and, on a vigil day, + Vigil Holy Mass share this row, so the day is no taller than its neighbours. */}
+                          <div className="flex min-w-0 gap-0.5 [grid-area:1/1]">
+                            <button
+                              type="button"
+                              onClick={() => setCreateFor(iso)}
+                              aria-label={kind === 'mass' && massOnDay.length > 0 ? `${t('addSchedule')}: ${longDate(iso)}` : t('calCreateFor', { date: longDate(iso) })}
+                              title={hasVigil ? (unplanned ? t('calAddMass') : t('calCreatePlan')) : undefined}
+                              className={`pointer-events-auto z-10 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 py-1 text-[11px] font-extrabold tracking-wide uppercase ${hasVigil ? 'w-5 shrink-0' : 'flex-1 px-1.5'} ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
+                                count === 0 && selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+                              }`}
+                            >
+                              <Plus size={12} strokeWidth={3} aria-hidden />
+                              {!hasVigil && (unplanned ? t('calAddMass') : t('calCreatePlan'))}
+                            </button>
+                            {hasVigil && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVigilFor(iso);
+                                  setCreateFor(iso);
+                                }}
+                                aria-label={`${t('calVigil')}: ${longDate(iso)}`}
+                                title={t('calVigil')}
+                                className={`pointer-events-auto z-10 inline-flex min-w-0 flex-1 items-center justify-center gap-0.5 rounded-md border border-dashed border-[var(--cal-border-hover)] py-1 text-[10px] font-bold tracking-tight ${TEXT} opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:border-[var(--cal-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`}
+                              >
+                                <Plus size={11} strokeWidth={3} className="shrink-0" aria-hidden />
+                                <span className="truncate">{t('calVigil')}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -514,11 +591,13 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
 
       {createFor && createPortal(
         <CreatePlanDialog
-          key={createFor}
+          key={`${createFor}:${vigil}`}
           t={t}
           dateLabel={longDate(createFor)}
           ordoName={days.get(createFor)?.name ?? ordoDay(createFor).name}
-          suggestedName={customNoteOf(createFor) ?? days.get(createFor)?.name ?? ordoDay(createFor).name}
+          suggestedName={vigil ? vigilName(createFor) : (customNoteOf(createFor) ?? days.get(createFor)?.name ?? ordoDay(createFor).name)}
+          initialSchedule={vigil ? { ...EMPTY_SCHEDULE, massTime: vigilOf(createFor) === 'christmas' ? '8:00 PM' : '5:00 PM' } : undefined}
+          vigil={vigil}
           color={(days.get(createFor) ?? calendarDayOf(createFor)).color}
           pwSlotCount={pwSlotCount}
           kinds={[kind]}
@@ -527,9 +606,13 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           onOpenExisting={(id) => {
             setCreateFor(null);
             onOpen({ kind: 'mass', id });
+            setVigilFor(null);
           }}
-          onCreate={(made, name, schedule) => onCreate(made, createFor, name, schedule)}
-          onClose={() => setCreateFor(null)}
+          onCreate={(made, name, schedule, anticipated) => onCreate(made, createFor, name, schedule, anticipated)}
+          onClose={() => {
+            setVigilFor(null);
+            setCreateFor(null);
+          }}
         />,
         document.body,
       )}
@@ -615,19 +698,22 @@ function DayPlansPopover({ t, title, plans, top, left, onOpen, onCreate, onClose
 }
 
 /** Create a plan for a day: a Holy Mass plan (its four parts, with the day's readings) or a Praise & Worship session (the built-in lineup). */
-function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose }: {
+function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose, initialSchedule, vigil }: {
+  /** For + Vigil Holy Mass: the evening time it starts with, and the choice of the next day's readings. */
+  initialSchedule?: MassSchedule; vigil?: boolean;
   t: PlannerT; iso: string; dateLabel: string; ordoName: string; suggestedName: string; color: LiturgicalColor; pwSlotCount: number;
   /** The kinds of plan offered: the calendar's own kind, so each calendar only makes its own plans. */
   kinds: readonly PlanKind[];
   /** The day's Holy Mass plans, for the taken-time warning, and Open Existing beside it. */
   dayPlans: readonly PlanSummary[]; onOpenExisting: (id: number) => void;
-  onCreate: (kind: PlanKind, name: string, schedule?: MassSchedule) => Promise<void>; onClose: () => void;
+  onCreate: (kind: PlanKind, name: string, schedule?: MassSchedule, anticipated?: boolean) => Promise<void>; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // The plan is named after the day's own title when it has one, else its Ordo name.
   const [name, setName] = useState(suggestedName.slice(0, 120));
   // A Holy Mass's time and language. Praise & Worship has none.
-  const [schedule, setSchedule] = useState<MassSchedule>(EMPTY_SCHEDULE);
+  const [schedule, setSchedule] = useState<MassSchedule>(initialSchedule ?? EMPTY_SCHEDULE);
+  const [anticipated, setAnticipated] = useState(true);
   const [busy, setBusy] = useState<PlanKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   // While a plan is being made, Escape and a click outside do nothing: the dialog closes when the editor opens.
@@ -642,7 +728,7 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
     setBusy(kind);
     setError(null);
     try {
-      await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined);
+      await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined, kind === 'mass' && vigil && anticipated);
     } catch (err) {
       setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
       setBusy(null);
@@ -690,6 +776,15 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
           </label>
 
           {kinds.includes('mass') && <ScheduleFields t={t} value={schedule} onChange={setSchedule} />}
+          {vigil && (
+            <div className="flex flex-col gap-1.5">
+              <label className={`flex items-center gap-2.5 text-sm font-bold ${TEXT}`}>
+                <input type="checkbox" checked={anticipated} disabled={busy !== null} onChange={(e) => setAnticipated(e.target.checked)} className="size-4 shrink-0 accent-[var(--cal-gold)]" />
+                {t('calVigilAnticipated')}
+              </label>
+              <p className={`text-sm font-semibold ${GOLD}`}>{t(anticipated ? 'calVigilHintNext' : 'calVigilHint')}</p>
+            </div>
+          )}
           {conflict && <TimeConflictBanner t={t} conflict={conflict} onOpenExisting={onOpenExisting} />}
 
           <div className="flex flex-col gap-2.5">

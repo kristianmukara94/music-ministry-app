@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, CopyPlus, FileUp, History, PenLine, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CopyPlus, Eraser, FileUp, History, PenLine, Trash2, X } from 'lucide-react';
 import { LANGUAGES, sectionHeader } from '../../shared/lyrics-parser.js';
 import { isMetadataLine, splitSongSheet } from '../../shared/lyrics-import.js';
 import { docxT } from '../../shared/docx-import-i18n.js';
 import { MAX_DOCX_BYTES } from '../../shared/docx-song-parser.js';
-import { bridge } from '../live/bridge';
 import { useUi } from '../state/ui';
 import { DocxImportView, type CloseGuard } from './DocxImportView';
 import { useLyT, type LyT } from './strings';
@@ -13,9 +12,8 @@ import { CategorySelectGroup } from './CategorySelectGroup';
 import { useSongEditor, type PreviewStanza, type SongEditor } from './useSongEditor';
 import { PartSelect } from './PartSelect';
 import { slidePart } from '../../shared/lyric-slides.js';
+import { cleanChoirSheet, SONG_KEYS, suggestFromPaste } from '../../shared/song-form.js';
 import { canStepFontScale, fontScalePercent, previewFontCqw, stepFontScale } from '../../shared/song-filing.js';
-
-const api = bridge.lyrics;
 
 const SAMPLE = `[Verse 1]
 Ang Panginoon ang aking pastol
@@ -27,14 +25,9 @@ Aleluya, aleluya
 [Verse 2]
 Sa sariwang pastulan`;
 
-/** The keys a song can be in, major then minor. A song saved in another key keeps it. */
-const KEYS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
-
 const FIELD = 'h-10 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40';
 const CAPTION = 'flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase';
 const ICON = 'grid size-7 place-items-center rounded-md text-muted transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30';
-
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 /**
  * One stanza as the projector shows it: white lines centred on black, at the theme's lyric size times the song's font scale. Long lines wrap
@@ -81,14 +74,12 @@ function FontScaleControl({ value, onChange, t }: { value: number; onChange: (sc
 /** The song form with its lyrics box and, beside it, the slides as they will be cued, which can be moved, repeated or removed. */
 function SongComposer({
   editor: e,
-  hymn,
   active,
   t,
   onClose,
   onSaved,
 }: {
   editor: SongEditor;
-  hymn: Hymn | null;
   active: boolean;
   t: LyT;
   onClose: () => void;
@@ -97,10 +88,31 @@ function SongComposer({
   const { fields, set } = e;
   const lyricsRef = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
+  // The lyrics as they were before Clean Paste, while that clean can still be undone.
+  const [uncleaned, setUncleaned] = useState<{ before: string; after: string } | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
 
   const submit = async () => {
-    if (await e.save()) onSaved();
+    if (await e.save()) {
+      onSaved();
+      return;
+    }
+    // The first thing missing, top of the form down.
+    if (e.problems.includes('titleMissing')) titleRef.current?.focus();
+    else if (e.problems.includes('songCategoryMissing')) document.getElementById('add-song-category')?.focus();
+    else if (e.problems.includes('noStanzas') || e.parseError) lyricsRef.current?.focus();
+  };
+
+  const cleanPaste = () => {
+    const after = cleanChoirSheet(fields.raw);
+    if (after === fields.raw.trim()) {
+      setUncleaned(null);
+      setNotice(t('cleanPasteNothing'));
+      return;
+    }
+    setUncleaned({ before: fields.raw, after });
+    set('raw', after);
+    setNotice(t('cleanPasteDone'));
   };
 
   // Ctrl+Enter saves from anywhere in the form; Escape closes (the draft is kept).
@@ -120,8 +132,8 @@ function SongComposer({
   });
 
   /**
-   * Pasting a song sheet fills the title and the stanzas: the credit lines are dropped, and the title goes in only when the title field is
-   * empty. A plain single-line paste keeps the browser's own paste.
+   * Pasting a song sheet fills the stanzas, and the credit lines are dropped. While the title is empty it also fills the title, and suggests
+   * the language and (when none is chosen) a song category. A plain single-line paste keeps the browser's own paste.
    */
   const pasteSheet = (ev: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = ev.clipboardData.getData('text');
@@ -136,30 +148,19 @@ function SongComposer({
     const end = el.selectionEnd;
     const empty = fields.raw.trim() === '';
     set('raw', empty ? sheet.raw : `${fields.raw.slice(0, start)}${sheet.raw}${fields.raw.slice(end)}`);
-    if (!fields.title.trim() && sheet.title) set('title', sheet.title);
-    setNotice(t('sheetPasted'));
+    let filled = false;
+    if (!fields.title.trim()) {
+      const found = suggestFromPaste(sheet, e.songCategories.map((c) => c.name));
+      if (found.title) set('title', found.title.slice(0, 120));
+      if (found.language) set('language', found.language);
+      if (found.songCategory && fields.categories.length === 0) e.setCategories([found.songCategory]);
+      filled = Boolean(found.title);
+    }
+    setUncleaned(null);
+    setNotice(t(filled ? 'autoFilled' : 'sheetPasted'));
     if (!empty) {
       const caret = start + sheet.raw.length;
       requestAnimationFrame(() => lyricsRef.current?.setSelectionRange(caret, caret));
-    }
-  };
-
-  /** Reads one song from a PDF, Word or text file into the form. Nothing is saved until the operator saves. */
-  const importOne = async () => {
-    e.setError(null);
-    setNotice(null);
-    setImporting(true);
-    try {
-      const result = await api.importFile();
-      if (!result) return;
-      if (fields.raw.trim() && !window.confirm(t('importReplace', { name: result.fileName }))) return;
-      set('raw', result.raw);
-      if (!fields.title.trim()) set('title', result.title);
-      setNotice(t('importedFrom', { name: result.fileName }));
-    } catch (err) {
-      e.setError(errorText(err));
-    } finally {
-      setImporting(false);
     }
   };
 
@@ -184,12 +185,14 @@ function SongComposer({
   const TAGS = [
     { label: t('tagVerse'), tag: `[Verse ${nextVerse}]` },
     { label: t('tagChorus'), tag: '[Chorus]' },
+    { label: t('tagRefrain'), tag: '[Refrain]' },
+    { label: t('tagResponse'), tag: '[Response]' },
     { label: t('tagBridge'), tag: '[Bridge]' },
     { label: t('tagOutro'), tag: '[Outro]' },
   ];
 
   const showProblem = (p: SongEditor['problems'][number]) => e.triedSave && e.problems.includes(p);
-  const keyOptions = fields.musicalKey && !KEYS.includes(fields.musicalKey) ? [fields.musicalKey, ...KEYS] : KEYS;
+  const keyOptions = fields.musicalKey && !SONG_KEYS.includes(fields.musicalKey) ? [fields.musicalKey, ...SONG_KEYS] : SONG_KEYS;
   const required = <span className="text-danger" aria-hidden>*</span>;
   const footerProblem = e.error ?? e.parseError ?? (e.triedSave ? (e.problems.includes('titleMissing') ? t('problemTitle') : e.problems.includes('noStanzas') ? t('problemStanzas') : e.problems.includes('songCategoryMissing') ? t('chooseSongCategory') : null) : null);
 
@@ -222,12 +225,14 @@ function SongComposer({
               <span className={CAPTION}>{t('fieldTitle')} {required}</span>
               <input
                 autoFocus
+                ref={titleRef}
                 maxLength={120}
                 value={fields.title}
                 onChange={(ev) => set('title', ev.target.value)}
                 aria-invalid={showProblem('titleMissing') || undefined}
                 className={`${FIELD} ${showProblem('titleMissing') ? '!border-danger' : ''}`}
               />
+              {showProblem('titleMissing') && <span className="text-[11px] text-danger">{t('problemTitle')}</span>}
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
               <label className="flex flex-col gap-1.5">
@@ -271,6 +276,10 @@ function SongComposer({
                   ))}
                 </select>
               </label>
+              <label className="flex flex-col gap-1.5">
+                <span className={CAPTION}>{t('fieldHymnalCode')}</span>
+                <input maxLength={40} value={fields.hymnalCode} placeholder={t('hymnalCodePlaceholder')} onChange={(ev) => set('hymnalCode', ev.target.value)} className={FIELD} />
+              </label>
             </div>
           </section>
 
@@ -285,14 +294,10 @@ function SongComposer({
                     {label}
                   </button>
                 ))}
-                {!hymn && (
-                  <>
-                    <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-                    <button type="button" onClick={() => void importOne()} disabled={importing} className="flex h-7 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-2.5 text-[11px] font-semibold text-fg/85 transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40">
-                      <FileUp size={12} aria-hidden /> {importing ? t('importing') : t('importOneFile')}
-                    </button>
-                  </>
-                )}
+                <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+                <button type="button" onClick={cleanPaste} disabled={!fields.raw.trim()} title={t('cleanPasteHint')} className="flex h-7 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-2.5 text-[11px] font-semibold text-fg/85 transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40">
+                  <Eraser size={12} aria-hidden /> {t('cleanPaste')}
+                </button>
               </div>
             </div>
             <textarea
@@ -306,8 +311,26 @@ function SongComposer({
               aria-invalid={showProblem('noStanzas') || undefined}
               className={`min-h-[320px] flex-1 resize-y rounded-lg border bg-panel-2 p-3 font-mono text-sm leading-relaxed text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40 ${showProblem('noStanzas') ? 'border-danger' : 'border-fg/15'}`}
             />
+            {(showProblem('noStanzas') || (e.triedSave && e.parseError)) && <p className="text-[11px] text-danger">{e.parseError ?? t('problemStanzas')}</p>}
             <p className="text-xs text-muted">{t('lyricsHelp')}</p>
-            {notice && <p role="status" className="rounded-lg border border-ok/50 bg-ok/10 px-3 py-2 text-sm text-ok">{notice}</p>}
+            {notice && (
+              <p role="status" className="flex items-center justify-between gap-3 rounded-lg border border-ok/50 bg-ok/10 px-3 py-2 text-sm text-ok">
+                {notice}
+                {uncleaned && uncleaned.after === fields.raw && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      set('raw', uncleaned.before);
+                      setUncleaned(null);
+                      setNotice(null);
+                    }}
+                    className="shrink-0 font-semibold underline"
+                  >
+                    {t('cleanPasteUndo')}
+                  </button>
+                )}
+              </p>
+            )}
           </section>
         </div>
 
@@ -368,11 +391,6 @@ function SongComposer({
         <p role="alert" className="min-h-5 min-w-0 flex-1 text-sm text-danger">{footerProblem ?? ''}</p>
         <div className="flex items-center gap-3">
           <span className="hidden text-xs text-faint md:block">{e.draftSavedAt ? t('saveHintDraft') : t('saveHint')}</span>
-          {e.dirty && (
-            <button type="button" onClick={() => window.confirm(t('discardConfirm')) && e.discardChanges()} className="h-10 rounded-md px-3 text-xs font-semibold tracking-wide text-fg/70 uppercase transition hover:text-danger">
-              {t('draftDiscard')}
-            </button>
-          )}
           <button type="button" onClick={onClose} className="h-10 rounded-md border border-fg/15 bg-panel-2 px-4 text-xs font-semibold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg">
             {t('close')}
           </button>
@@ -466,7 +484,7 @@ export function AddSongModal({
           </button>
         </header>
 
-        <SongComposer editor={editor} hymn={hymn} active={tab === 'type'} t={t} onClose={requestClose} onSaved={onSaved} />
+        <SongComposer editor={editor} active={tab === 'type'} t={t} onClose={requestClose} onSaved={onSaved} />
         {!hymn && <DocxImportView active={tab === 'import'} closeGuard={closeGuard} onClose={requestClose} onImported={onImported} />}
       </div>
     </div>

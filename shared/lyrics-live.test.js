@@ -217,7 +217,9 @@ test('stanza chips: verses numbered, a plain chorus is C, bridges and outros hav
   assert.deepEqual(sectionChip('Bridge'), { label: 'B', kind: 'Bridge' });
   assert.deepEqual(sectionChip('Outro'), { label: 'OUT', kind: 'Outro' });
   assert.deepEqual(sectionChip('Tag'), { label: 'T', kind: 'Tag' });
-  assert.deepEqual(sectionChip('Refrain'), { label: 'RE', kind: 'Tag' });
+  assert.deepEqual(sectionChip('Refrain'), { label: 'R', kind: 'Chorus' });
+  assert.deepEqual(sectionChip('Response'), { label: 'RESP', kind: 'Chorus' });
+  assert.deepEqual(sectionChip('Coda'), { label: 'CO', kind: 'Tag' });
 });
 
 test('the setlist running time is a rough guide from the stanza count', () => {

@@ -13,6 +13,11 @@ import { MassPlanner, createMassPlan, templateFor, todayIn } from './MassPlanner
 import { PlannerCalendarView, type CalendarMonth, type PlanKind, type PlanRef, type PwProgress } from './PlannerCalendarView';
 import { PlannerSyncPill } from './PlannerSyncPill';
 import { usePlannerT } from './strings';
+import { openPlanInGoLive } from '../golive/goLive';
+import { formatIsoDay } from '../state/region';
+import { fillPlanReadings, prepareDays } from './prepareDays';
+import { nextDayOf } from '../../shared/planner-prep.js';
+import { notifyLectionaryChanged } from '../services/lectionaryService';
 import { PlanAppearanceButton } from './PlanAppearance';
 import { AnnualCleanupBanner, PlannerCleanupDialog, cleanupNotice } from './PlannerCleanup';
 import { annualCleanupPrompt, dismissCleanupPrompt, readDismissedYear } from '../../shared/planner-cleanup.js';
@@ -73,6 +78,9 @@ export function PlannerView() {
   const [cleanup, setCleanup] = useState<{ year: number | null } | null>(null);
   const [dismissedYear, setDismissedYear] = useState<number | null>(() => readDismissedYear(safeStorage()));
   const [cleanupDone, setCleanupDone] = useState<string | null>(null);
+
+  // Prepare Sundays & Solemnities: how far it is while it runs.
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
 
   const currentYear = Number(today.slice(0, 4));
   const reminder = annualCleanupPrompt({ mass: massPlans, pw: sessions }, currentYear, dismissedYear);
@@ -182,14 +190,23 @@ export function PlannerView() {
   };
 
   /** The calendar's Create a plan: makes the plan for the day, then opens it. A failure is shown in the dialog, which stays open. */
-  const createPlan = async (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule) => {
+  const createPlan = async (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated = false) => {
     setError(null);
     if (kind === 'mass') {
       // A Sunday or solemnity starts from Standard Sunday, any other day from Weekday. Opening it fills the day's readings. Its time and language
       // tell it apart from the day's other Holy Masses.
-      const created = await createMassPlan({ name: name.slice(0, 120), liturgicalDate: iso, template: templateFor(iso), schedule }, lang);
+      // A vigil with the anticipated readings is built as the next day's Holy Mass, saved on this date.
+      const readingsDate = anticipated ? nextDayOf(iso) : iso;
+      const created = await createMassPlan({ name: name.slice(0, 120), liturgicalDate: iso, template: templateFor(readingsDate), schedule }, lang);
+      // The plan exists from here on, so a failure is reported over the editor rather than rejected back to the dialog.
+      let missed = false;
+      if (anticipated) {
+        missed = await fillPlanReadings(created.id, readingsDate).then((r) => r.placed === 0, () => true);
+        notifyLectionaryChanged();
+      }
       setMassPlans(await bridge.plans.list());
       await openPlan({ kind: 'mass', id: created.id });
+      if (missed) setError(t('calVigilNoReadings'));
       return;
     }
     // A new session starts from the built-in lineup.
@@ -198,6 +215,39 @@ export function PlannerView() {
     setPwState({ tab: 'plan', isGoLiveFocused: false });
     setNav({ mode: 'editor', active: { kind: 'pw', id: session.id } });
     setUi({ view: 'praiseWorship' });
+  };
+
+  const goLiveFromCalendar = (id: number, name: string) => {
+    setError(null);
+    openPlanInGoLive(id, () => window.confirm(t('calGoLiveReplace', { name }))).catch((err) => setError(errorText(err)));
+  };
+
+  /** Prepare Sundays & Solemnities: asks first, then makes each day's plan with its readings, and says what could not be done. */
+  const prepare = async (isos: string[]) => {
+    const dayNames = (list: string[]) => list.map((iso) => formatIsoDay(iso, region)).join(', ');
+    if (preparing || !window.confirm(t('calPrepareConfirm', { n: isos.length, days: dayNames(isos) }))) return;
+    setError(null);
+    setCleanupDone(null);
+    setPreparing({ done: 0, total: isos.length });
+    try {
+      const result = await prepareDays(isos, lang, (done, total) => setPreparing({ done, total }));
+      setCleanupDone(
+        [t('calPrepared', { n: result.created }), result.noCbcp.length > 0 && t('calPrepareNoCbcp', { days: dayNames(result.noCbcp) })].filter(Boolean).join(' '),
+      );
+      if (result.failed.length > 0) setError(t('calPrepareFailed', { days: dayNames(result.failed) }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setPreparing(null);
+      reloadLists();
+    }
+  };
+
+  const duplicatesRemoved = (ids: number[]) => {
+    setCleanup(null);
+    if (active?.kind === 'mass' && ids.includes(active.id)) setNav({ mode: 'calendar', active: null });
+    reloadLists();
+    setCleanupDone(t('dup_done', { count: ids.length }));
   };
 
   /**
@@ -414,6 +464,9 @@ export function PlannerView() {
             pwSlotCount={DEFAULT_TEMPLATE.segments.length}
             onOpen={(plan) => void openPlan(plan)}
             onCreate={createPlan}
+            onGoLive={goLiveFromCalendar}
+            onPrepare={(isos) => void prepare(isos)}
+            preparing={preparing}
           />
         </div>
       )}
@@ -453,6 +506,7 @@ export function PlannerView() {
           currentYear={currentYear}
           onClose={() => setCleanup(null)}
           onDeleted={cleanupDeleted}
+          onDuplicatesRemoved={duplicatesRemoved}
         />
       )}
     </div>

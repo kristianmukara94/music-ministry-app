@@ -12,9 +12,11 @@ const TAG_KIND = {
   b: 'Bridge', br: 'Bridge', bridge: 'Bridge',
   t: 'Tag', tag: 'Tag',
   o: 'Outro', outro: 'Outro',
+  refrain: 'Refrain',
+  response: 'Response',
 };
 
-const TAG_FOR_KIND = { Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O' };
+const TAG_FOR_KIND = { Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O', Refrain: 'Refrain', Response: 'Response' };
 
 // A section written as a word: "Verse 1", "VERSE 1:", "Chorus", "Refrain". The colon or full stop is optional.
 const WORD_HEADER = /^\s*(verse|chorus|refrain|bridge|tag|outro)\s*(\d*)\s*[:.]?\s*$/i;
@@ -40,7 +42,7 @@ export function sectionHeader(line) {
 export function toTaggedLyrics(stanzas) {
   return stanzas
     .map((s) => {
-      const m = s.stanzaType.match(/^(Verse|Chorus|Bridge|Tag|Outro)\s*(\d*)$/);
+      const m = s.stanzaType.match(/^(Verse|Chorus|Refrain|Response|Bridge|Tag|Outro)\s*(\d*)$/);
       const tag = m ? `[${TAG_FOR_KIND[m[1]]}${m[2]}]` : `[${s.stanzaType}]`;
       return `${tag}\n${s.lyricsText}`;
     })

@@ -2,7 +2,7 @@ import { CONTINUATION, PART_CHOICES } from '../../shared/lyric-slides.js';
 
 /** Which part a slide is, as a colour: verses carry the accent, a chorus is green, a bridge blue, a tag, outro, coda or ending amber. */
 export const partTone = (type: string) =>
-  /^Chorus/.test(type)
+  /^(Chorus|Refrain|Response)/.test(type)
     ? 'border-ok/50 text-ok'
     : /^Bridge/.test(type)
       ? 'border-info/50 text-info'

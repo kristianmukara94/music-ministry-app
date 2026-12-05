@@ -17,6 +17,7 @@ export interface SongFields {
   title: string;
   composer: string;
   musicalKey: string;
+  hymnalCode: string;
   language: HymnLanguage;
   /** The primary song category: always the first of `categories`, kept for the code that reads one category. */
   songCategory: string;
@@ -62,6 +63,7 @@ const fieldsOf = (hymn: Hymn | null | undefined): SongFields => ({
   title: hymn?.title ?? '',
   composer: hymn?.composer ?? '',
   musicalKey: hymn?.musicalKey ?? '',
+  hymnalCode: hymn?.hymnalCode ?? '',
   language: hymn?.language ?? 'EN',
   songCategory: hymn?.songCategory ?? '',
   categories: normalizeCategories(hymn?.categories ?? [hymn?.songCategory]),
@@ -86,7 +88,7 @@ function readDraft(key: string): StoredDraft | null {
       const { category: _slot, ...rest } = f as SongFields & { category?: unknown };
       // A draft from before songs had several categories or their own font size has one category and the theme's size.
       const categories = normalizeCategories(Array.isArray(rest.categories) ? rest.categories : [rest.songCategory]);
-      return { ...rest, categories, songCategory: categories[0] ?? '', fontScale: clampFontScale(rest.fontScale), primaryCategory: normalizePrimary(rest.primaryCategory) };
+      return { ...rest, hymnalCode: rest.hymnalCode ?? '', categories, songCategory: categories[0] ?? '', fontScale: clampFontScale(rest.fontScale), primaryCategory: normalizePrimary(rest.primaryCategory) };
     };
     return { ...draft, fields: clean(draft.fields), base: clean(draft.base ?? draft.fields) };
   } catch {

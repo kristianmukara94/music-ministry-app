@@ -57,6 +57,8 @@ export interface Hymn {
   category: HymnCategory;
   language: HymnLanguage;
   musicalKey: string;
+  /** The parish's hymnal number or code. Empty when not set. */
+  hymnalCode?: string;
   /** The song category for the Mass, from the operator's list. Empty when none is set. */
   songCategory: string;
   primaryCategory: PrimaryCategory;
@@ -95,6 +97,8 @@ export interface NewHymn {
   category?: HymnCategory;
   language: HymnLanguage;
   musicalKey: string;
+  /** The parish's hymnal number or code. Left out, an edit keeps it. */
+  hymnalCode?: string;
   /** Must be on the song category list, or empty. The primary category: put first in `categories`. */
   songCategory?: string;
   /** Every category to file the song under, each on the song category list. Left out, an edit keeps the song's other categories. */

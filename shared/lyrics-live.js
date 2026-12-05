@@ -114,7 +114,7 @@ export function goLiveNowCutsRun(projector) {
   return kind !== 'idle' || projector.beforeBlackout != null;
 }
 
-const SECTION_LETTER = { Verse: 'V', Chorus: 'C', Bridge: 'B', Outro: 'OUT', Tag: 'T', Intro: 'IN', 'Pre-Chorus': 'PC' };
+const SECTION_LETTER = { Verse: 'V', Chorus: 'C', Bridge: 'B', Outro: 'OUT', Tag: 'T', Refrain: 'R', Response: 'RESP', Intro: 'IN', 'Pre-Chorus': 'PC' };
 
 /**
  * The chip for a stanza: its short label (V1, V2, C, C2, B, OUT) and its section kind, which picks the chip's colour. A plain "Chorus" is C and a
@@ -122,10 +122,10 @@ const SECTION_LETTER = { Verse: 'V', Chorus: 'C', Bridge: 'B', Outro: 'OUT', Tag
  */
 export function sectionChip(stanzaType) {
   const text = String(stanzaType ?? '').trim();
-  const m = /^(Verse|Chorus|Bridge|Outro|Tag|Intro|Pre-Chorus)\s*(\d*)$/i.exec(text);
+  const m = /^(Verse|Chorus|Refrain|Response|Bridge|Outro|Tag|Intro|Pre-Chorus)\s*(\d*)$/i.exec(text);
   if (!m) return { label: text.slice(0, 2).toUpperCase() || '?', kind: 'Tag' };
   const kind = Object.keys(SECTION_LETTER).find((k) => k.toLowerCase() === m[1].toLowerCase());
-  return { label: `${SECTION_LETTER[kind]}${m[2]}`, kind: kind === 'Pre-Chorus' || kind === 'Intro' ? 'Tag' : kind };
+  return { label: `${SECTION_LETTER[kind]}${m[2]}`, kind: kind === 'Pre-Chorus' || kind === 'Intro' ? 'Tag' : kind === 'Refrain' || kind === 'Response' ? 'Chorus' : kind };
 }
 
 /** Seconds a stanza is reckoned to last when sung, for the setlist's rough running time. */

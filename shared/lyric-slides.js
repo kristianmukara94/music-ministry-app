@@ -13,7 +13,7 @@ export const SLIDE_WRAP_CHARS = 45;
 /** The part value of a continuation slide: no tag of its own, it carries on the part before it. */
 export const CONTINUATION = '';
 /** The parts a slide card offers, after Continuation. A slide with another part (Verse 6, Chorus 2) keeps it as an extra choice. */
-export const PART_CHOICES = ['Verse 1', 'Verse 2', 'Verse 3', 'Verse 4', 'Verse 5', 'Chorus', 'Bridge', 'Tag', 'Outro'];
+export const PART_CHOICES = ['Verse 1', 'Verse 2', 'Verse 3', 'Verse 4', 'Verse 5', 'Chorus', 'Refrain', 'Response', 'Bridge', 'Tag', 'Outro'];
 
 const weight = (line, wrapChars) => Math.max(1, Math.ceil(String(line).trim().length / wrapChars));
 

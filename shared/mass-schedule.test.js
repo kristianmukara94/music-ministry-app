@@ -118,7 +118,7 @@ test('the Liturgical Calendar lists a day\'s Available Holy Mass Schedules with 
   assert.match(cal, /<DaySchedulesDialog[\s\S]*?onOpen=\{\(id\) => \{\s*setSchedulesFor\(null\);\s*onOpen\(\{ kind: 'mass', id \}\);[\s\S]*?onAdd=\{\(\) => \{\s*setCreateFor\(schedulesFor\);/);
   // The create form asks for the time and language for a Holy Mass only, and passes them on.
   assert.match(cal, /\{kinds\.includes\('mass'\) && <ScheduleFields t=\{t\} value=\{schedule\} onChange=\{setSchedule\} \/>\}/);
-  assert.match(cal, /await onCreate\(kind, name\.trim\(\), kind === 'mass' \? schedule : undefined\);/);
+  assert.match(cal, /await onCreate\(kind, name\.trim\(\), kind === 'mass' \? schedule : undefined, kind === 'mass' && vigil && anticipated\);/);
 
   const ui = read('src/planner/MassSchedule.tsx');
   // The picker and the form are modal and never a window drag region.

@@ -182,7 +182,9 @@ And grace my fears relieved`;
 
 const TAGS: [string, string][] = [
   ['[V1] [V2] …', 'Verse'],
-  ['[C]', 'Chorus (Refrain works too)'],
+  ['[C]', 'Chorus'],
+  ['[Refrain]', 'Refrain'],
+  ['[Response]', 'Response'],
   ['[B]', 'Bridge'],
   ['[T]', 'Tag'],
   ['[O]', 'Outro'],

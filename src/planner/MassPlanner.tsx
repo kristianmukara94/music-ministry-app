@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Eye, EyeOff, Info, ListMu
 import { calendarDayOf } from '../../shared/liturgical-calendar.js';
 import { clearSlot, moveToSlot, placeInSlot, additionalIn, slotById } from '../../shared/mass-slots.js';
 import { withAllReadings } from '../../shared/daily-readings.js';
+import { readingsDateOf } from '../../shared/planner-prep.js';
 import { MASS_LANGUAGES, bibleOf, massLanguageOf, otherBibles, slotLabel, uiLangOf } from '../../shared/mass-language.js';
 import type { Lang } from '../../shared/live.js';
 import { SHOW_STAGED_UI, activeRowIndex, canStageRow, songRowActions, textRowActions } from '../../shared/stage-plan-row.js';
@@ -454,10 +455,11 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       setItems(plan.items);
       rememberPlanLanguage(planId, plan.language);
       // The Lectionary and the library's readings follow the plan's date, so switching tabs shows its readings.
-      setReadingDate(plan.liturgicalDate);
-      setUi({ lectionaryDate: plan.liturgicalDate });
+      const readingsDate = readingsDateOf(plan.liturgicalDate, plan.items);
+      setReadingDate(readingsDate);
+      setUi({ lectionaryDate: readingsDate });
       try {
-        const { bible, out } = await readingsFor(plan.items, plan.liturgicalDate, plan.language);
+        const { bible, out } = await readingsFor(plan.items, readingsDate, plan.language);
         if (bible.saved.length > 0 || bible.psalmFilled) notifyLectionaryChanged();
         if (cancelled) return;
         if (out.slots.filled.length > 0 || out.slots.moved.length > 0) {
@@ -466,7 +468,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
           if (cancelled) return;
           setItems(stored);
           syncQueueIfLoaded(planId, stored);
-          setNotice(fillNotice(plan.liturgicalDate, plan.language, bible, out.placed, [], out.missing));
+          setNotice(fillNotice(readingsDate, plan.language, bible, out.placed, [], out.missing));
           return;
         }
       } catch {
@@ -648,13 +650,14 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
         const part = findMassPart(id);
         return part ? massPartName(part, uiLangOf(language)) : null;
       });
-      const { bible, out } = await readingsFor(relabeled, currentPlan.liturgicalDate, language, { redraft: true });
+      const readingsDate = readingsDateOf(currentPlan.liturgicalDate, items);
+      const { bible, out } = await readingsFor(relabeled, readingsDate, language, { redraft: true });
       if (JSON.stringify(out.items) !== JSON.stringify(items) && !(await persist(out.items))) return;
       if (bible.saved.length > 0 || bible.psalmFilled) notifyLectionaryChanged();
       setNotice(
         [
           t('languageSet', { language: name }),
-          fillNotice(currentPlan.liturgicalDate, language, bible, [], out.slots.kept, []),
+          fillNotice(readingsDate, language, bible, [], out.slots.kept, []),
           bible.own.length > 0 && t('languageOwnKept', { parts: bible.own.join(', ') }),
         ].filter(Boolean).join(' '),
       );
@@ -989,7 +992,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   // The row loaded into the Stage / Preview by its ▷ button: the queue's CURRENT row, when the queue holds this plan.
   const activeIndex = useLive((s) => activeRowIndex(s.state, planId));
 
-  const cycle = currentPlan ? sundayCycle(new Date(`${currentPlan.liturgicalDate}T12:00:00`)) : null;
+  const cycle = currentPlan ? sundayCycle(new Date(`${readingsDateOf(currentPlan.liturgicalDate, items)}T12:00:00`)) : null;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -1354,7 +1357,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
             <HolyMassPlan
               t={t}
               lang={planLang}
-              date={currentPlan?.liturgicalDate}
+              date={currentPlan ? readingsDateOf(currentPlan.liturgicalDate, items) : undefined}
               items={shown}
               onFill={fillSlot}
               onClear={emptySlot}

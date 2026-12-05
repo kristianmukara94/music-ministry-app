@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, ArrowRight, Check, Church, Clock, Languages, Loader2, Plus, X } from 'lucide-react';
 import { planStatusOf } from '../../shared/liturgical-calendar.js';
+import { requiredDateOf } from '../../shared/planner-prep.js';
 import {
   MAX_MASS_LANGUAGE,
   MAX_MASS_TIME,
@@ -193,7 +194,7 @@ export function ScheduleFields({ t, value, onChange, autoFocus = false }: { t: P
 function ScheduleRow({ t, plan, iso }: { t: PlannerT; plan: PlanSummary; iso: string }) {
   const time = normalizeMassTime(plan.massTime);
   const language = normalizeMassLanguage(plan.massLanguage);
-  const ready = planStatusOf(iso, plan.filledSlots) === 'ready';
+  const ready = planStatusOf(requiredDateOf(iso, plan.filledSlots), plan.filledSlots) === 'ready';
   return (
     <>
       <span className={`grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--cal-badge)] ${TEXT}`}>

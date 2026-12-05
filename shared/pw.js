@@ -364,9 +364,9 @@ export function removeChainItem(segment, index) {
 
 /** Short chip label for a stanza, in the lyrics parser's own tags: "Verse 2" → V2, "Chorus" → C. */
 export function sectionChip(stanzaType) {
-  const m = String(stanzaType).match(/^(Verse|Chorus|Bridge|Tag|Outro)\s*(\d*)$/);
+  const m = String(stanzaType).match(/^(Verse|Chorus|Refrain|Response|Bridge|Tag|Outro)\s*(\d*)$/);
   if (!m) return String(stanzaType).slice(0, 3).toUpperCase();
-  return `${{ Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O' }[m[1]]}${m[2]}`;
+  return `${{ Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O', Refrain: 'R', Response: 'RESP' }[m[1]]}${m[2]}`;
 }
 
 /** The order a hymn's sections are sung in: the segment's override, or the stanzas as stored. Unknown ids are dropped. */

@@ -8,6 +8,7 @@ import { cleanupScopeLabel, matchCleanup, monthCounts, yearOptions, type Cleanup
 import { bridge } from '../live/bridge';
 import { useLive } from '../live/store';
 import { NO_DRAG } from '../components/appRegion';
+import { removeDuplicatePlans, scanDuplicatePlans } from './prepareDays';
 import type { PlannerT } from './strings';
 import type { PlannerCleanupResult } from './types';
 
@@ -51,7 +52,7 @@ export function AnnualCleanupBanner({ t, count, beforeYear, onReview, onDismiss 
   );
 }
 
-export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYear, currentYear, onClose, onDeleted }: {
+export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYear, currentYear, onClose, onDeleted, onDuplicatesRemoved }: {
   t: PlannerT;
   lang: Lang;
   massPlans: readonly CleanupPlan[];
@@ -61,6 +62,8 @@ export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYe
   onClose: () => void;
   /** After a delete: the result, for the toast, the calendars and the once-a-year dismissal. */
   onDeleted: (result: PlannerCleanupResult) => void;
+  /** After Remove duplicates: the Holy Mass plans deleted. */
+  onDuplicatesRemoved: (ids: number[]) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const loadedMass = useLive((s) => s.state.queuePlanId);
@@ -77,6 +80,28 @@ export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYe
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = useMemo(() => shortMonthNames(lang), [lang]);
+  // Plans repeating another on their date; null while they are being read.
+  const [duplicates, setDuplicates] = useState<Awaited<ReturnType<typeof scanDuplicatePlans>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    scanDuplicatePlans()
+      .then((found) => live && setDuplicates(found))
+      .catch((err) => live && setError(err instanceof Error ? err.message : String(err)));
+    return () => {
+      live = false;
+    };
+  }, [massPlans]);
+  const removeDuplicates = async () => {
+    if (!duplicates?.length) return;
+    setBusy('delete');
+    setError(null);
+    try {
+      onDuplicatesRemoved(await removeDuplicatePlans(duplicates.map((d) => d.plan.id)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(null);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -174,6 +199,29 @@ export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYe
         </div>
 
         <div className="flex flex-col gap-5 overflow-y-auto p-5" style={NO_DRAG}>
+          <section aria-live="polite" className="flex flex-col gap-2 rounded-xl border border-fg/15 bg-surface p-4" style={NO_DRAG}>
+            <h3 className="text-sm font-bold">{t('dup_title')}</h3>
+            {!duplicates?.length ? (
+              <p className="text-sm text-fg/70">{t(duplicates ? 'dup_none' : 'dup_scanning')}</p>
+            ) : (
+              <>
+                <p className="text-xs text-fg/75">{t('dup_hint')}</p>
+                <ul tabIndex={0} style={NO_DRAG} className="flex max-h-32 flex-col gap-1 overflow-y-auto pr-1 text-sm">
+                  {duplicates.map(({ plan }) => (
+                    <li key={plan.id} className="flex items-baseline gap-2">
+                      <span className="shrink-0 font-mono text-xs text-fg/70 tabular-nums">{plan.liturgicalDate}</span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{plan.name}</span>
+                      <span className="shrink-0 text-xs text-fg/75">{[plan.massTime, plan.language].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" style={NO_DRAG} disabled={busy !== null} onClick={() => void removeDuplicates()} className={`${PILL} ${PILL_OFF} gap-2 self-start disabled:opacity-50`}>
+                  <Trash2 size={15} aria-hidden /> {t('dup_remove', { count: duplicates.length })}
+                </button>
+              </>
+            )}
+          </section>
+
           <label className="flex flex-col gap-1.5 text-sm font-bold">
             {t('cleanup_year')}
             <select

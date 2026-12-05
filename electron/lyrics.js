@@ -114,6 +114,9 @@ export const HYMN_FONT_SCALE_MIGRATIONS = [
  */
 export const HYMN_DEFAULT_SLIDES_MIGRATIONS = [`ALTER TABLE hymns ADD COLUMN default_slides_json TEXT;`];
 
+/** The parish's own hymnal number or code for a song, such as "Hymnal #42". Kept on this computer. Appended to the end of the migration list only. */
+export const HYMN_CODE_MIGRATIONS = [`ALTER TABLE hymns ADD COLUMN hymnal_code TEXT NOT NULL DEFAULT '';`];
+
 /** A hymn row with its two filing columns read into `categories` (primary first) and `fontScale`. */
 const withFiling = ({ categoriesJson, fontScale, ...row }) => ({ ...row, categories: categoriesOf(row.songCategory, categoriesJson), fontScale: clampFontScale(fontScale) });
 
@@ -143,9 +146,12 @@ function checkedHymnInput(input) {
   // The projector font size: missing means unchanged on an edit, and the theme's own size on a new song.
   const fontScale = input.fontScale == null ? null : clampFontScale(input.fontScale);
 
+  // Missing means unchanged on an edit, so a save of the words alone never clears it.
+  const hymnalCode = input.hymnalCode == null ? null : String(input.hymnalCode).trim().slice(0, 40);
+
   const parsed = parseLyrics(input.raw);
   if (parsed.errors.length) throw new Error(parsed.errors[0]);
-  return { title, composer, category, primaryCategory, language, musicalKey, fontScale, stanzas: parsed.stanzas, warnings: parsed.warnings };
+  return { title, composer, category, primaryCategory, language, musicalKey, hymnalCode, fontScale, stanzas: parsed.stanzas, warnings: parsed.warnings };
 }
 
 /** Data access and lyric parsing for Song Lyrics. Pure: takes a database handle. */
@@ -190,9 +196,10 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
              OR h.title LIKE @term ESCAPE '\\'
              OR h.composer LIKE @term ESCAPE '\\'
              OR h.musical_key LIKE @term ESCAPE '\\'
+             OR h.hymnal_code LIKE @term ESCAPE '\\'
              OR EXISTS (SELECT 1 FROM hymn_stanzas s WHERE s.hymn_id = h.id AND s.lyrics_text LIKE @term ESCAPE '\\'))
       ORDER BY h.title COLLATE NOCASE`),
-    hymn: db.prepare('SELECT id, title, composer, category, language, musical_key AS musicalKey, song_category AS songCategory, primary_category AS primaryCategory, categories_json AS categoriesJson, COALESCE(font_scale_wide, font_scale) AS fontScale, style AS styleJson, default_slides_json AS defaultSlidesJson, deleted_at AS deletedAt FROM hymns WHERE id = ?'),
+    hymn: db.prepare('SELECT id, title, composer, category, language, musical_key AS musicalKey, hymnal_code AS hymnalCode, song_category AS songCategory, primary_category AS primaryCategory, categories_json AS categoriesJson, COALESCE(font_scale_wide, font_scale) AS fontScale, style AS styleJson, default_slides_json AS defaultSlidesJson, deleted_at AS deletedAt FROM hymns WHERE id = ?'),
     // A hymn in the library: not deleted. Used by the plans, so a deleted hymn is shown as deleted rather than as present.
     liveHymn: db.prepare('SELECT 1 FROM hymns WHERE id = ? AND deleted_at IS NULL'),
     deletedHymn: db.prepare('SELECT 1 FROM hymns WHERE id = ? AND deleted_at IS NOT NULL'),
@@ -209,14 +216,14 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     stanzas: db.prepare(`
       SELECT id, stanza_type AS stanzaType, lyrics_text AS lyricsText, display_order AS "order"
       FROM hymn_stanzas WHERE hymn_id = ? ORDER BY display_order, id`),
-    insertHymn: db.prepare('INSERT INTO hymns (title, composer, category, language, musical_key, song_category, primary_category, categories_json, font_scale, font_scale_wide) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    insertHymn: db.prepare('INSERT INTO hymns (title, composer, category, language, musical_key, song_category, primary_category, categories_json, font_scale, font_scale_wide, hymnal_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     insertStanza: db.prepare('INSERT INTO hymn_stanzas (hymn_id, stanza_type, lyrics_text, display_order) VALUES (?, ?, ?, ?)'),
     // An edit keeps each stanza's id, so an id is passed in; null gives the stanza a new one.
     insertStanzaWithId: db.prepare('INSERT INTO hymn_stanzas (id, hymn_id, stanza_type, lyrics_text, display_order) VALUES (?, ?, ?, ?, ?)'),
     stanzaIds: db.prepare(`
       SELECT id, stanza_type AS stanzaType, lyrics_text AS lyricsText, display_order AS position
       FROM hymn_stanzas WHERE hymn_id = ? ORDER BY display_order, id`),
-    updateHymn: db.prepare('UPDATE hymns SET title = ?, composer = ?, category = ?, language = ?, musical_key = ?, song_category = ?, primary_category = ?, categories_json = ?, font_scale = ?, font_scale_wide = ? WHERE id = ?'),
+    updateHymn: db.prepare('UPDATE hymns SET title = ?, composer = ?, category = ?, language = ?, musical_key = ?, song_category = ?, primary_category = ?, categories_json = ?, font_scale = ?, font_scale_wide = ?, hymnal_code = ? WHERE id = ?'),
     clearStanzas: db.prepare('DELETE FROM hymn_stanzas WHERE hymn_id = ?'),
     setlists: db.prepare('SELECT id, date, name FROM setlists ORDER BY date DESC, id DESC'),
     setlist: db.prepare('SELECT id, date, name FROM setlists WHERE id = ?'),
@@ -249,7 +256,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
   };
 
   const insertHymnWithStanzas = db.transaction((hymn, stanzas) => {
-    const { lastInsertRowid } = q.insertHymn.run(hymn.title, hymn.composer, hymn.category, hymn.language, hymn.musicalKey, hymn.songCategory, hymn.primaryCategory, categoriesJson(hymn.categories), ...scaleColumns(hymn.fontScale));
+    const { lastInsertRowid } = q.insertHymn.run(hymn.title, hymn.composer, hymn.category, hymn.language, hymn.musicalKey, hymn.songCategory, hymn.primaryCategory, categoriesJson(hymn.categories), ...scaleColumns(hymn.fontScale), hymn.hymnalCode);
     stanzas.forEach((s, i) => q.insertStanza.run(lastInsertRowid, s.stanzaType, s.lyricsText, i + 1));
     return Number(lastInsertRowid);
   });
@@ -312,7 +319,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     const before = q.stanzaIds.all(id);
     const ids = hymn.ids ?? matchStanzaIds(before, hymn.stanzas);
     const dropped = before.filter((o) => !ids.includes(o.id));
-    q.updateHymn.run(hymn.title, hymn.composer, hymn.category, hymn.language, hymn.musicalKey, hymn.songCategory, hymn.primaryCategory, categoriesJson(hymn.categories), ...scaleColumns(hymn.fontScale), id);
+    q.updateHymn.run(hymn.title, hymn.composer, hymn.category, hymn.language, hymn.musicalKey, hymn.songCategory, hymn.primaryCategory, categoriesJson(hymn.categories), ...scaleColumns(hymn.fontScale), hymn.hymnalCode, id);
     q.clearStanzas.run(id);
     const saved = hymn.stanzas.map((s, i) => {
       const result = q.insertStanzaWithId.run(ids[i], id, s.stanzaType, s.lyricsText, i + 1);
@@ -403,6 +410,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       hymn.categories = resolveSongCategories(db, requested);
       hymn.songCategory = hymn.categories[0];
       hymn.fontScale ??= 1;
+      hymn.hymnalCode ??= '';
       hymn.category ??= legacyCategoryFor(hymn.primaryCategory, hymn.songCategory);
       const id = insertHymnWithStanzas(hymn, hymn.stanzas);
       changed(id);
@@ -446,6 +454,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       hymn.categories = resolveSongCategories(db, requested, current.categories);
       hymn.songCategory = hymn.categories[0] ?? '';
       hymn.fontScale ??= current.fontScale;
+      hymn.hymnalCode ??= current.hymnalCode;
       // Untouched scope and song category keep the slot the song has, so an edit to the lyrics never changes where the lineup finds it. A change
       // to either follows the new pair.
       const sameFiling = current.primaryCategory === hymn.primaryCategory && current.songCategory.toLowerCase() === hymn.songCategory.toLowerCase();

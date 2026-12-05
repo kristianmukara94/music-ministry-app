@@ -10,6 +10,7 @@ import { setUi } from '../state/ui';
 import { readingSlides } from '../lectionary/pages';
 import { READING_TYPES, type LectionaryDay, type ReadingRow, type ReadingType } from '../lectionary/types';
 import { GOSPEL, hasResponse, PSALM, withAllReadings } from '../../shared/daily-readings.js';
+import { readingsDateOf } from '../../shared/planner-prep.js';
 import { indexOfSlot } from '../../shared/mass-slots.js';
 import { stageReading } from '../planner/routing';
 import { syncQueueIfLoaded } from '../planner/plan-api';
@@ -166,7 +167,10 @@ export type ApplyAllResult =
  * `confirmReplace` is asked, with the labels, before a slot holding the operator's own choice (a sung psalm) is replaced; a no keeps it.
  */
 export async function applyAllReadings(date: string, confirmReplace: (labels: string[]) => boolean): Promise<ApplyAllResult> {
-  const plans = (await bridge.plans.list()).filter((p) => p.liturgicalDate === date);
+  // A vigil plan holding the next day's readings is left with them.
+  const onDate = (await bridge.plans.list()).filter((p) => p.liturgicalDate === date);
+  const loaded = await Promise.all(onDate.map((p) => bridge.plans.get(p.id)));
+  const plans = onDate.filter((_, i) => readingsDateOf(date, loaded[i].items) === date);
   if (plans.length === 0) return { status: 'noPlan' };
   const queued = useLive.getState().state.queuePlanId;
   const target = plans.find((p) => p.id === queued) ?? plans[0];
