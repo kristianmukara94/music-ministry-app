@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { UpdateNotificationPanel } from '../components/UpdateNotificationPanel';
 import { Calendar, Smartphone } from 'lucide-react';
 import { REMOTE_TAB_ID, RemoteDrawer } from '../remote/RemoteDrawer';
 import { dispatch, useLive } from '../live/store';
@@ -258,6 +259,8 @@ export function OperatorApp() {
       <QuickLivePreview />
       <ProjectorPrompt />
       <SplitStanzaDialog />
+      {/* The New Update card, bottom right. Only here, never in the output windows; the EULA gate still covers it. */}
+      <UpdateNotificationPanel />
       {/* Above everything else. Shown until the operator accepts the license, then it renders nothing. */}
       <EulaGate />
       {/* The booth lighting preset (Red-Shift, High Contrast) over the whole operator window. It never takes a click. */}

@@ -179,10 +179,31 @@ function openStream(port, cookie) {
   });
 }
 
-/** The next message the stream sends. */
-const nextMessage = (res) => new Promise((resolve) => res.once('data', resolve));
+/**
+ * The next message the stream sends. It fails after `limitMs` instead of waiting for ever, so a message that never comes is a failed test
+ * and the test's `finally` still stops the server (an open server would keep the test run from exiting).
+ */
+const nextMessage = (res, limitMs = 5000) =>
+  new Promise((resolve, reject) => {
+    const onData = (chunk) => {
+      clearTimeout(timer);
+      resolve(chunk);
+    };
+    const timer = setTimeout(() => {
+      res.off('data', onData);
+      reject(new Error(`no message from the stream within ${limitMs} ms`));
+    }, limitMs);
+    res.once('data', onData);
+  });
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits until `check()` is true, looking every 10 ms; a fixed pause is not enough when the whole suite keeps the machine busy. */
+async function waitFor(check, what, limitMs = 5000) {
+  const until = Date.now() + limitMs;
+  while (!check()) {
+    if (Date.now() > until) assert.fail(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 
 async function startOn(server, pin = null) {
   const result = await server.start({ host: '127.0.0.1', port: 0, pin });
@@ -278,7 +299,7 @@ test('a phone that goes away mid-file does not leave the file open', async () =>
         req.on('error', (err) => (err.code === 'ECONNRESET' ? resolve() : reject(err)));
       });
     }
-    await pause(150);
+    await waitFor(() => opened.length === 2 && opened.every((s) => s.destroyed), 'both file reads to close');
     assert.equal(opened.length, 2);
     assert.deepEqual(opened.map((s) => s.destroyed), [true, true], 'both reads are closed');
   } finally {
@@ -362,7 +383,7 @@ test('phones receive the latest live screen, then each update, and a closed phon
     assert.match(await update, /"title":"Second"/);
 
     opened.req.destroy();
-    await pause(50);
+    await waitFor(() => server.devices() === 0, 'the closed phone to be dropped');
     assert.equal(server.devices(), 0);
   } finally {
     await server.stop();

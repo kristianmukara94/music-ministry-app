@@ -523,23 +523,25 @@ contextBridge.exposeInMainWorld('apcc', {
     remindLater: () => ipcRenderer.invoke('updater:remind-later'),
     setPauseOnMetered: (enabled) => ipcRenderer.invoke('updater:set-pause-on-metered', enabled),
     getReleaseHistory: () => ipcRenderer.invoke('updater:get-history'),
+    // The main process opens the URLs of the update it found itself; the page never passes a URL.
+    openReleasePage: () => ipcRenderer.invoke('updater:open-release'),
+    openDownloadPage: () => ipcRenderer.invoke('updater:open-download'),
+    checkForUpdates: () => ipcRenderer.invoke('app:check-for-updates'),
+    downloadUpdate: (force = false) => ipcRenderer.invoke('START_UPDATE_DOWNLOAD', { force: force === true }),
+    installUpdate: () => ipcRenderer.invoke('RESTART_AND_INSTALL_UPDATE'),
+    onUpdateStatus: (callback) => updateEvents(callback),
     /** Update events, as `{ channel, payload }`. The channel says what happened; the payload carries its details. */
-    onEvent: (callback) => {
-      const channels = [
-        'UPDATE_CHECKING',
-        'UPDATE_AVAILABLE',
-        'UPDATE_NOT_AVAILABLE',
-        'UPDATE_PROGRESS',
-        'UPDATE_PAUSED',
-        'UPDATE_DOWNLOADED',
-        'UPDATE_ERROR',
-      ];
-      const handlers = channels.map((channel) => {
-        const handler = (_event, payload) => callback({ channel, payload });
-        ipcRenderer.on(channel, handler);
-        return [channel, handler];
-      });
-      return () => handlers.forEach(([channel, handler]) => ipcRenderer.removeListener(channel, handler));
-    },
+    onEvent: (callback) => updateEvents(callback),
   },
 });
+
+/** Update events, as `{ channel, payload }`. Returns the function that removes every listener it added. */
+function updateEvents(callback) {
+  const channels = ['UPDATE_CHECKING', 'UPDATE_AVAILABLE', 'UPDATE_NOT_AVAILABLE', 'UPDATE_PROGRESS', 'UPDATE_PAUSED', 'UPDATE_DOWNLOADED', 'UPDATE_ERROR'];
+  const handlers = channels.map((channel) => {
+    const handler = (_event, payload) => callback({ channel, payload });
+    ipcRenderer.on(channel, handler);
+    return [channel, handler];
+  });
+  return () => handlers.forEach(([channel, handler]) => ipcRenderer.removeListener(channel, handler));
+}

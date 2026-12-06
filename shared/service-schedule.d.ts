@@ -4,6 +4,8 @@ export interface MassTime {
   time: string;
   /** Optional, e.g. "Sunday Morning Mass". Shown on the countdown. */
   label?: string;
+  /** Optional schedule language, saved from the Planner's Create a plan. */
+  language?: string;
 }
 
 export interface NextMass {
@@ -22,6 +24,10 @@ export const STARTED_GRACE_MS: number;
 export const MAX_MASS_TIMES: number;
 export const MASS_LABEL_MAX: number;
 export function sanitizeMassTimes(list: unknown): MassTime[];
+export function weekdaySlots(times: unknown, day: number): { massTime: string; massLanguage: string }[];
+export function rememberWeekdaySlots(times: unknown, day: number, slots: readonly { massTime?: string | null; massLanguage?: string | null }[]): MassTime[];
+export function forgetWeekdaySlot(times: unknown, day: number, massTime: string): MassTime[];
+export function isEveryDaySlot(times: unknown, day: number, massTime: string): boolean;
 export function nextMassStart(now: Date | number, times: unknown, timeZone: string): NextMass | null;
 export function countdownParts(ms: number): { days: number; hours: number; minutes: number; seconds: number };
 export function formatCountdown(ms: number): string;

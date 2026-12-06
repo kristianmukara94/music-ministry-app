@@ -44,6 +44,17 @@ test('a weekday name drops the weekday the column already shows', () => {
   assert.equal(shortDayName('Saint Andrew, Apostle'), 'Saint Andrew, Apostle');
 });
 
+test('the Sundays of Advent and Lent are ready without a Gloria; solemnities and other Sundays need it', () => {
+  // 2nd of Advent, Gaudete, 1st of Lent, Palm Sunday.
+  for (const iso of ['2026-12-06', '2026-12-13', '2027-02-14', '2027-03-21']) {
+    const required = requiredSlotsFor(iso);
+    assert.ok(!required.includes('gloria') && required.includes('second-reading'), iso);
+    assert.equal(planStatusOf(iso, required), 'ready', iso);
+  }
+  // Christ the King, Easter, and the Immaculate Conception.
+  for (const iso of ['2026-11-22', '2027-03-28', '2026-12-08']) assert.ok(requiredSlotsFor(iso).includes('gloria'), iso);
+});
+
 test('a plan is ready when every slot its day needs is filled', () => {
   const sunday = requiredSlotsFor('2026-11-22');
   const weekday = requiredSlotsFor('2026-11-24');

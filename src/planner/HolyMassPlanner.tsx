@@ -8,6 +8,7 @@ import { ReadingDisplayControl } from './ReadingDisplayControl';
 import { takesDisplay } from '../../shared/reading-display.js';
 import { responseChoices } from './slotChoices';
 import { PsalmCitation, ReadingTitle } from './PsalmCitation';
+import { GospelAcclamationVerse } from './GospelAcclamationVerse';
 import { useSlotSuggestions } from './useSlotSuggestions';
 import type { DragSource } from './logic';
 import type { PlannerT } from './strings';
@@ -60,6 +61,12 @@ interface Props {
   renderAdditional: (row: PlanItem, rows: PlanItem[], slot: number, block: LiturgicalBlock) => ReactNode;
   /** How the reading row at `index` is shown: the reference only, or its full text (all of it or a range of verses). */
   onDisplay?: (index: number, display: ReadingDisplay) => void;
+  /** This Mass leaves the Gloria out (Advent, Lent): its card says so. */
+  omitGloria?: boolean;
+  /** The song slot the library is filtered for, highlighted. */
+  targetSlot?: string | null;
+  /** A card's add or change button was pressed: its song slot becomes the library's target, any other slot clears it. */
+  onTarget?: (slot: MassSlot) => void;
 }
 
 /**
@@ -69,7 +76,7 @@ interface Props {
  * said only on Sundays and solemnities, or one a Mass may leave out, says so. Items that fill no slot (notes, announcements, plans from before
  * slots) stay in their part as additional items.
  */
-export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, onEdit, activeIndex, dragRef, drop, setDrop, renderAdditional, onDisplay }: Props) {
+export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSlot, onDropInSection, onStage, onEdit, activeIndex, dragRef, drop, setDrop, renderAdditional, onDisplay, omitGloria, targetSlot, onTarget }: Props) {
   const [collapsed, setCollapsed] = useState<LiturgicalBlock[]>(readCollapsed);
   const [picking, setPicking] = useState<string | null>(null);
   const [overSlot, setOverSlot] = useState<string | null>(null);
@@ -83,6 +90,8 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
   const toggle = (block: LiturgicalBlock) => setClosed(collapsed.includes(block) ? collapsed.filter((b) => b !== block) : [...collapsed, block]);
   const allClosed = MASS_SECTIONS.every((s) => collapsed.includes(s.block));
   const filledTotal = MASS_SLOTS.filter((slot) => indexOfSlot(items, slot.id) >= 0).length;
+  // An omitted Gloria with nothing in it is not a part left to fill, here or in its section.
+  const skipGloria = omitGloria === true && indexOfSlot(items, 'gloria') < 0;
 
   const slotRow = (slot: MassSlot) => {
     const index = indexOfSlot(items, slot.id);
@@ -91,6 +100,8 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
     const over = overSlot === slot.id;
     const staged = row !== null && index === activeIndex;
     const name = slotLabel(slot, lang);
+    const targeted = targetSlot === slot.id;
+    const omitted = omitGloria === true && slot.id === 'gloria';
     const addKey = slot.id === 'psalm' ? 'slotAddPsalm' : slot.kind === 'reading' ? 'slotAddReading' : slot.kind === 'song' ? 'slotAddHymn' : 'slotAddItem';
     return (
       <li
@@ -121,14 +132,15 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
           data-slot={slot.id}
           data-filled={row !== null || undefined}
           data-staged={staged || undefined}
+          data-target={targeted || undefined}
           aria-current={staged ? 'true' : undefined}
           className={`group flex items-center gap-3 rounded-lg border px-3 py-2 transition ${
-            over ? 'border-accent bg-accent/10' : staged ? 'border-accent bg-accent/10 ring-1 ring-accent' : row ? (row.stale ? 'border-danger/40 bg-danger/5' : 'border-line bg-panel-2 hover:border-fg/25') : 'border-dashed border-fg/20 hover:border-fg/40'
+            over ? 'border-accent bg-accent/10' : targeted ? 'border-accent bg-accent/10 ring-2 ring-accent/60' : staged ? 'border-accent bg-accent/10 ring-1 ring-accent' : row ? (row.stale ? 'border-danger/40 bg-danger/5' : 'border-line bg-panel-2 hover:border-fg/25') : 'border-dashed border-fg/20 hover:border-fg/40'
           }`}
         >
           <span
             aria-hidden
-            className={`grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold ${row ? 'bg-accent text-on-accent' : 'bg-panel-2 text-muted'}`}
+            className={`grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold ${row && !omitted ? 'bg-accent text-on-accent' : 'bg-panel-2 text-muted'}`}
           >
             {slot.position}
           </span>
@@ -138,14 +150,18 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
                 <span className="sr-only">{t('sectionProgress', { done: slot.position, total: MASS_SLOTS.length })} </span>
                 {name}
               </span>
-              {slot.sundayOnly && (
+              {slot.sundayOnly && !omitted && (
                 <span className="rounded-full border border-fg/15 px-1.5 text-[10px] font-semibold text-muted">{t('slotSundayOnly')}</span>
               )}
               {slot.optional && (
                 <span className="rounded-full border border-fg/15 px-1.5 text-[10px] font-semibold text-muted">{t('slotOptional')}</span>
               )}
+              {omitted && (
+                <span data-gloria-omitted className="rounded-full border border-warn/50 bg-warn/15 px-1.5 text-[10px] font-bold text-warn uppercase">{t('gloriaOmitted')}</span>
+              )}
               {row?.stale && <AlertTriangle size={13} className="text-danger" aria-label={t('stale')} />}
             </div>
+            {slot.id === 'gospel-acclamation' && date && <GospelAcclamationVerse date={date} lang={lang} />}
             {row ? (
               <>
                 <div className="flex min-w-0 items-center gap-2">
@@ -171,8 +187,11 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
               over ? (
                 <span className="block truncate text-xs text-accent">{t('slotDropWillReplace')}</span>
               ) : (
-                <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={t('quickSelect', { slot: name })}>
-                  {[...responseChoices(slot, lang, date).map((c) => ({ ...c, icon: 'text' as const })), ...(suggestions[slot.id] ?? []).map((c) => ({ ...c, icon: 'song' as const }))].map((choice) => (
+                <div className={`mt-1 flex flex-wrap gap-1.5 ${omitted ? 'opacity-50' : ''}`} role="group" aria-label={t('quickSelect', { slot: name })}>
+                  {[...responseChoices(slot, lang, date).map((c) => ({ ...c, icon: 'text' as const })), ...(suggestions[slot.id] ?? []).map((c) => ({ ...c, icon: 'song' as const }))]
+                    // An omitted Gloria offers no Mass Order text, so it cannot be projected by accident. Its hymns stay.
+                    .filter((c) => !(omitted && c.module === 'mass_order'))
+                    .map((choice) => (
                     <button
                       key={`${choice.module}-${choice.sourceId}`}
                       type="button"
@@ -198,6 +217,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
                 onClick={() => {
                   setPicking(open ? null : slot.id);
                   if (!open) onEdit(index);
+                  if (!open) onTarget?.(slot);
                 }}
                 aria-label={t('slotChangeLabel', { slot: name })}
                 aria-expanded={open}
@@ -231,7 +251,10 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
           ) : (
             <button
               type="button"
-              onClick={() => setPicking(open ? null : slot.id)}
+              onClick={() => {
+                setPicking(open ? null : slot.id);
+                if (!open) onTarget?.(slot);
+              }}
               aria-expanded={open}
               aria-label={`${t(addKey)}: ${name}`}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:border-accent hover:text-accent"
@@ -262,7 +285,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <p role="status" className="text-xs text-muted">
-          <span className="font-mono font-bold text-accent tabular-nums">{filledTotal}</span> / {MASS_SLOTS.length}
+          <span className="font-mono font-bold text-accent tabular-nums">{filledTotal}</span> / {MASS_SLOTS.length - (skipGloria ? 1 : 0)}
         </p>
         <button
           type="button"
@@ -276,7 +299,9 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
 
       {MASS_SECTIONS.map((section) => {
         const closed = collapsed.includes(section.block);
-        const { filled, total } = filledInSection(items, section.id);
+        const counted = filledInSection(items, section.id);
+        const { filled } = counted;
+        const total = counted.total - (skipGloria && slotsOfSection(section.id).some((s) => s.id === 'gloria') ? 1 : 0);
         // A part's additional items, block by block (the Liturgy of the Eucharist holds the Communion Rite's block too).
         const extras = section.blocks.map((block) => ({ block, rows: additionalIn(items, block).map((i) => items[i]) }));
         const anyExtra = extras.some((e) => e.rows.length > 0);

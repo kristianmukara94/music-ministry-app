@@ -46,7 +46,7 @@ test('the category filter is always on the Lyrics tab, follows the scope, and ca
   assert.match(planner, /<option value="">\{t\('songCategoryAll'\)\}<\/option>/);
   assert.match(planner, /\.filter\(\(c\) => c\.name === songFilter \|\| suggestedFor\(songScope, c\.name, songCategoryModes\)\)/);
   assert.match(planner, /bg-surface-2 px-2 text-sm text-fg/);
-  assert.match(planner, /\{songFilter && \(\n\s+<button\n\s+type="button"\n\s+onClick=\{\(\) => setSongFilter\(''\)\}\n\s+aria-label=\{t\('songCategoryClear'\)\}/);
+  assert.match(planner, /\{songFilter && \(\n\s+<button\n\s+type="button"\n\s+onClick=\{showAllCategories\}\n\s+aria-label=\{t\('songCategoryClear'\)\}/);
   // The scope toggle is kept.
   assert.match(planner, /role="radiogroup" aria-label=\{t\('songScopeLabel'\)\}/);
 });

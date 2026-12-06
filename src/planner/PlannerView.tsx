@@ -9,14 +9,14 @@ import { setUi, useUi } from '../state/ui';
 import { useRegion } from '../state/useRegion';
 import { PraiseWorship } from '../praise-worship/PraiseWorship';
 import { createSession, errorText, flushSave, openSession, readSession, refreshSessions, setPwState, usePw } from '../praise-worship/store';
-import { MassPlanner, createMassPlan, templateFor, todayIn } from './MassPlanner';
+import { MassPlanner, createMassPlan, reuseResponses, templateFor, todayIn } from './MassPlanner';
 import { PlannerCalendarView, type CalendarMonth, type PlanKind, type PlanRef, type PwProgress } from './PlannerCalendarView';
 import { PlannerSyncPill } from './PlannerSyncPill';
 import { usePlannerT } from './strings';
 import { openPlanInGoLive } from '../golive/goLive';
 import { formatIsoDay } from '../state/region';
 import { fillPlanReadings, prepareDays } from './prepareDays';
-import { nextDayOf } from '../../shared/planner-prep.js';
+import { nextDayOf, reusableSlots } from '../../shared/planner-prep.js';
 import { notifyLectionaryChanged } from '../services/lectionaryService';
 import { PlanAppearanceButton } from './PlanAppearance';
 import { AnnualCleanupBanner, PlannerCleanupDialog, cleanupNotice } from './PlannerCleanup';
@@ -190,23 +190,32 @@ export function PlannerView() {
   };
 
   /** The calendar's Create a plan: makes the plan for the day, then opens it. A failure is shown in the dialog, which stays open. */
-  const createPlan = async (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated = false) => {
+  const createPlan = async (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated = false, gloria = false, reuseFrom?: number, stay = false) => {
     setError(null);
     if (kind === 'mass') {
       // A Sunday or solemnity starts from Standard Sunday, any other day from Weekday. Opening it fills the day's readings. Its time and language
       // tell it apart from the day's other Holy Masses.
-      // A vigil with the anticipated readings is built as the next day's Holy Mass, saved on this date.
+      // With the anticipated readings (a vigil, or an evening Misa de Gallo) it is built as the next day's Holy Mass, saved on this date.
       const readingsDate = anticipated ? nextDayOf(iso) : iso;
-      const created = await createMassPlan({ name: name.slice(0, 120), liturgicalDate: iso, template: templateFor(readingsDate), schedule }, lang);
+      const created = await createMassPlan({ name: name.slice(0, 120), liturgicalDate: iso, template: templateFor(readingsDate), schedule, gloria }, lang);
       // The plan exists from here on, so a failure is reported over the editor rather than rejected back to the dialog.
       let missed = false;
-      if (anticipated) {
-        missed = await fillPlanReadings(created.id, readingsDate).then((r) => r.placed === 0, () => true);
+      let reuseError: unknown = null;
+      if (reuseFrom != null) await reuseResponses(created.id, reuseFrom, reusableSlots(readingsDate, gloria)).catch((err) => (reuseError = err));
+      // A plan left unopened (Create & Add Another) gets its readings here, since no editor fills them.
+      let fillError: unknown = null;
+      if (anticipated || stay) {
+        missed = await fillPlanReadings(created.id, readingsDate).then((r) => anticipated && r.placed === 0, (err) => {
+          fillError = err;
+          return anticipated;
+        });
         notifyLectionaryChanged();
       }
       setMassPlans(await bridge.plans.list());
-      await openPlan({ kind: 'mass', id: created.id });
-      if (missed) setError(t('calVigilNoReadings'));
+      if (!stay) await openPlan({ kind: 'mass', id: created.id });
+      const warning = reuseError ? t('reuseFailed', { reason: errorText(reuseError) }) : missed ? t('calVigilNoReadings') : stay && fillError ? errorText(fillError) : null;
+      if (stay) return warning ?? undefined;
+      if (warning) setError(warning);
       return;
     }
     // A new session starts from the built-in lineup.
@@ -215,6 +224,39 @@ export function PlannerView() {
     setPwState({ tab: 'plan', isGoLiveFocused: false });
     setNav({ mode: 'editor', active: { kind: 'pw', id: session.id } });
     setUi({ view: 'praiseWorship' });
+  };
+
+  /**
+   * Create the saved schedule: a Holy Mass with the day's readings for each time not yet taken, then the first is opened. One that fails
+   * part-way is reported over the editor; none made rejects back to the dialog.
+   */
+  const createSchedules = async (iso: string, name: string, schedules: MassSchedule[], gloria = false, nameFor?: (schedule: MassSchedule) => string, nextDayFor?: (schedule: MassSchedule) => boolean, reuseFor?: (schedule: MassSchedule) => number | undefined) => {
+    setError(null);
+    const made: number[] = [];
+    let failure: unknown = null;
+    let missed = false;
+    let reuseError: unknown = null;
+    for (const schedule of schedules) {
+      try {
+        const nextDay = nextDayFor?.(schedule) ?? false;
+        const readingsDate = nextDay ? nextDayOf(iso) : iso;
+        const { id } = await createMassPlan({ name: (nameFor?.(schedule) ?? name).slice(0, 120), liturgicalDate: iso, template: templateFor(readingsDate), schedule, gloria }, lang);
+        made.push(id);
+        const reuseFrom = reuseFor?.(schedule);
+        if (reuseFrom != null) await reuseResponses(id, reuseFrom, reusableSlots(readingsDate, gloria)).catch((err) => (reuseError ??= err));
+        const { placed } = await fillPlanReadings(id, readingsDate);
+        if (nextDay && placed === 0) missed = true;
+      } catch (err) {
+        failure ??= err;
+      }
+    }
+    if (made.length === 0) throw failure;
+    notifyLectionaryChanged();
+    setMassPlans(await bridge.plans.list());
+    await openPlan({ kind: 'mass', id: made[0] });
+    if (failure) setError(errorText(failure));
+    else if (reuseError) setError(t('reuseFailed', { reason: errorText(reuseError) }));
+    else if (missed) setError(t('calVigilNoReadings'));
   };
 
   const goLiveFromCalendar = (id: number, name: string) => {
@@ -464,6 +506,7 @@ export function PlannerView() {
             pwSlotCount={DEFAULT_TEMPLATE.segments.length}
             onOpen={(plan) => void openPlan(plan)}
             onCreate={createPlan}
+            onCreateSchedules={createSchedules}
             onGoLive={goLiveFromCalendar}
             onPrepare={(isos) => void prepare(isos)}
             preparing={preparing}
@@ -485,7 +528,7 @@ export function PlannerView() {
               }
             }}
             onShowCalendar={() => showCalendar()}
-            onAddSchedule={(iso, name, schedule) => createPlan('mass', iso, name, schedule)}
+            onAddSchedule={async (iso, name, schedule) => void (await createPlan('mass', iso, name, schedule))}
           />
         </div>
       )}

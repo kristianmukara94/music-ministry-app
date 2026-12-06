@@ -53,8 +53,10 @@ test('Smart TV browsers are recognised', () => {
   assert.equal(deviceLabel('Mozilla/5.0 (Web0S; Linux/SmartTV)'), 'Smart TV');
 });
 
-test('a viewer drops all its devices at once, and says how many addresses it dropped', async () => {
+test('a viewer drops all its devices at once, and says how many addresses it dropped', async (t) => {
   const viewer = createRemoteViewServer({ distDir: os.tmpdir(), role: 'secondary' });
+  // Stopped however the test ends: an open server would keep the test run from exiting.
+  t.after(() => viewer.stop());
   const started = await viewer.start({ host: '127.0.0.1', port: 0, pin: null });
   assert.equal(started.ok, true);
   const open = (userAgent) =>
@@ -68,6 +70,10 @@ test('a viewer drops all its devices at once, and says how many addresses it dro
     });
   const first = await open('Sample Browser A');
   const second = await open('Mozilla/5.0 (SMART-TV; Tizen 6.0)');
+  t.after(() => {
+    first.destroy();
+    second.destroy();
+  });
   assert.equal(viewer.devices(), 1, 'both pages come from one address');
   assert.equal(viewer.clients()[0].tabs, 2);
   assert.equal(viewer.clients()[0].tv, true);

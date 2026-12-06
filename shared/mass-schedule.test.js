@@ -117,8 +117,8 @@ test('the Liturgical Calendar lists a day\'s Available Holy Mass Schedules with 
   // The picker opens a schedule's own plan, and Add Another opens the create form for the same day.
   assert.match(cal, /<DaySchedulesDialog[\s\S]*?onOpen=\{\(id\) => \{\s*setSchedulesFor\(null\);\s*onOpen\(\{ kind: 'mass', id \}\);[\s\S]*?onAdd=\{\(\) => \{\s*setCreateFor\(schedulesFor\);/);
   // The create form asks for the time and language for a Holy Mass only, and passes them on.
-  assert.match(cal, /\{kinds\.includes\('mass'\) && <ScheduleFields t=\{t\} value=\{schedule\} onChange=\{setSchedule\} \/>\}/);
-  assert.match(cal, /await onCreate\(kind, name\.trim\(\), kind === 'mass' \? schedule : undefined, kind === 'mass' && vigil && anticipated\);/);
+  assert.match(cal, /\{kinds\.includes\('mass'\) && \(\s*<ScheduleFields\s+t=\{t\}\s+iso=\{iso\}\s+value=\{schedule\}\s+onChange=\{setSchedule\}/);
+  assert.match(cal, /await onCreate\(kind, name\.trim\(\), kind === 'mass' \? schedule : undefined, kind === 'mass' && \(\(vigil && anticipated\) \|\| nextDayAt\(schedule\.massTime\)\), kind === 'mass' && tagged, kind === 'mass' && reuse \? reusable\?\.id : undefined, stay\);/);
 
   const ui = read('src/planner/MassSchedule.tsx');
   // The picker and the form are modal and never a window drag region.
@@ -126,7 +126,7 @@ test('the Liturgical Calendar lists a day\'s Available Holy Mass Schedules with 
     const body = ui.slice(ui.indexOf(`export function ${name}`));
     assert.match(body.slice(0, body.indexOf('\n}\n')), /aria-modal="true"[\s\S]*?style=\{NO_DRAG\}/, name);
   }
-  assert.match(ui, /placeholder=\{t\('massTimePlaceholder'\)\}/);
+  assert.match(ui, /placeholder=\{iso \? t\('massTimeExample', \{ times: timeExampleFor\(iso\) \}\) : t\('massTimePlaceholder'\)\}/);
   assert.equal(plannerT('en', 'massTimePlaceholder'), 'e.g. 6:00 AM, 8:00 AM, 9:30 AM');
 });
 
@@ -142,7 +142,7 @@ test('the editor switches between the day\'s Holy Masses, and Go Live and Print 
 });
 
 test('every schedule string is in English, Tagalog and Cebuano, and English says Holy Mass', () => {
-  const keys = ['massTime', 'massTimePlaceholder', 'massTimeHint', 'scheduleLanguage', 'lang_English', 'lang_Cebuano', 'lang_Tagalog', 'lang_Other', 'langCustomPlaceholder',
+  const keys = ['massTime', 'massTimePlaceholder', 'massTimeHint', 'scheduleLanguage', 'lang_English', 'lang_Cebuano', 'lang_Tagalog', 'lang_Other', 'langCustomPlaceholder', 'untimedTwin', 'rememberSchedule', 'rememberScheduleHint', 'createSavedSchedule', 'sundayYear', 'reuseResponses', 'reuseResponsesHint', 'reuseFailed', 'savedSchedule', 'savedRemove', 'savedRemoveEveryDay', 'timeTaken',
     'scheduleTextsHint', 'schedulesTitle', 'schedulesHint', 'addSchedule', 'addTime', 'scheduleNoTime', 'scheduleItems', 'scheduleEdit', 'scheduleEditTitle',
     'scheduleAddTitle', 'scheduleSave', 'scheduleSaving', 'scheduleSaved', 'scheduleCleared', 'scheduleSwitch', 'calOpenSchedule'];
   const source = read('shared/planner-i18n.js');
@@ -211,4 +211,13 @@ test('both desktop dialogs show the warning with Open Existing, block the save, 
   assert.match(cal, /const conflict = kinds\.includes\('mass'\) \? timeConflictOf\(dayPlans, iso, schedule\.massTime\) : null;/);
   assert.match(cal, /onOpenExisting=\{\(id\) => \{\s*setCreateFor\(null\);\s*onOpen\(\{ kind: 'mass', id \}\);/);
   assert.match(cal, /disabled=\{busy !== null \|\| !name\.trim\(\) \|\| conflict !== null\}/);
+});
+
+test('Create a plan: a time chip toggles off, Enter submits through Create Holy Mass Plan, and the saved schedule is wired', () => {
+  assert.match(read('src/planner/MassSchedule.tsx'), /onClick=\{\(\) => onChange\(\{ \.\.\.value, massTime: on \? '' : preset \}\)\}/);
+  const cal = read('src/planner/PlannerCalendarView.tsx');
+  // The form's one submit button for a Holy Mass; the saved-schedule button is not one.
+  assert.match(cal, /<form onSubmit=\{submit\}/);
+  assert.match(cal, /<button type="button" onClick=\{\(\) => void createSaved\(\)\}/);
+  assert.match(read('src/planner/PlannerView.tsx'), /onCreateSchedules=\{createSchedules\}/);
 });

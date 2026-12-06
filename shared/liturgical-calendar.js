@@ -85,12 +85,14 @@ export const monthDedicationKey = (month) => `month_dedication_${month}`;
 
 /**
  * The slots a Mass on `iso` needs filled to count as ready: every slot that is not optional, and on a weekday that is not a solemnity, not
- * the parts said only on Sundays and solemnities (the Gloria, the Second Reading, the Creed).
+ * the parts said only on Sundays and solemnities (the Gloria, the Second Reading, the Creed). The Sundays of Advent and Lent, and Palm
+ * Sunday, have no Gloria; a solemnity or feast in those seasons keeps it.
  */
 export function requiredSlotsFor(iso) {
   const day = calendarDayOf(iso);
   const festive = day.rank === 'sunday' || day.rank === 'solemnity';
-  return MASS_SLOTS.filter((slot) => !slot.optional && (festive || !slot.sundayOnly)).map((slot) => slot.id);
+  const penitential = day.rank === 'sunday' && ['advent', 'lent', 'holy-week'].includes(day.season);
+  return MASS_SLOTS.filter((slot) => !slot.optional && (festive || !slot.sundayOnly) && !(penitential && slot.id === 'gloria')).map((slot) => slot.id);
 }
 
 /**

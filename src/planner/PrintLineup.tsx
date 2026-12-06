@@ -48,7 +48,7 @@ export function PrintLineupButton({ onClick, disabled = false }: { onClick: () =
       data-print-lineup-button
       className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide uppercase text-fg/85 transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
     >
-      <Printer size={14} aria-hidden /> {t('printLineup')}
+      <Printer size={14} aria-hidden /> <span className="@max-4xl/toolbar:sr-only">{t('printLineup')}</span>
     </button>
   );
 }

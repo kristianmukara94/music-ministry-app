@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { stanzaFrame } from './frames';
-import { ArrowDown, ArrowUp, Check, Clock, GripVertical, ListMusic, Loader2, Music, Pencil, Play, Plus, Search, Send, Trash2, Type, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, GripVertical, ListMusic, Music, Play, Search, Send, Trash2, Type } from 'lucide-react';
 import {
   estimateSongSeconds,
   firstSungStanza,
@@ -38,6 +38,7 @@ import { AddSongModal, type AddSongTab } from './AddSongModal';
 import { HymnLibraryHeader, type LibraryTab } from './HymnLibraryHeader';
 import { SongCategoriesEditor } from './SongCategoriesEditor';
 import { SongFilterBar } from './SongFilterBar';
+import { SongRow, type SongRowActions } from './SongRow';
 import { useSongFilter } from './useSongFilter';
 import { useLyT } from './strings';
 import type { Hymn, HymnSummary, Setlist, SetlistEntry } from './types';
@@ -649,6 +650,38 @@ export function SongLyrics() {
 
   const addToSetlist = (hymnId: number) => void applyOrder([...entries.map((e) => e.hymnId), hymnId]);
 
+  // The library rows are memoised, so they get one actions object that never changes; each call reaches this render's handlers through
+  // the ref, so no row acts on old state. A row then redraws only when its own song or state changes.
+  const latestRowActions = useRef<SongRowActions | null>(null);
+  latestRowActions.current = {
+    dragStart: (hymnId) => { dragRef.current = { kind: 'library', hymnId }; },
+    dragEnd: () => { dragRef.current = null; setDropAt(null); },
+    open: (hymnId) => openFromLibrary(hymnId),
+    add: (hymnId) => addToSetlist(hymnId),
+    togglePick: (hymnId) =>
+      setPicked((current) => {
+        const next = new Set(current);
+        if (!next.delete(hymnId)) next.add(hymnId);
+        return next;
+      }),
+    edit: (summary) => void startEdit(summary),
+    remove: (summary) => void deleteHymn(summary),
+    goLiveNow: (summary, force) => void handleGoLiveNow(summary, force),
+  };
+  const songRowActions = useMemo<SongRowActions>(
+    () => ({
+      dragStart: (hymnId) => latestRowActions.current?.dragStart(hymnId),
+      dragEnd: () => latestRowActions.current?.dragEnd(),
+      open: (hymnId) => latestRowActions.current?.open(hymnId),
+      add: (hymnId) => latestRowActions.current?.add(hymnId),
+      togglePick: (hymnId) => latestRowActions.current?.togglePick(hymnId),
+      edit: (summary) => latestRowActions.current?.edit(summary),
+      remove: (summary) => latestRowActions.current?.remove(summary),
+      goLiveNow: (summary, force) => latestRowActions.current?.goLiveNow(summary, force),
+    }),
+    [],
+  );
+
   // The song's style, as it will be saved and drawn. Changing it saves the song and updates whatever is on the screen.
   const hymnStyle: TextStyle = hymn?.style ?? {};
 
@@ -761,116 +794,22 @@ export function SongLyrics() {
           <>
           <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
             {hymns.length === 0 && <li className="p-4 text-sm text-muted">{t('noHymns')}</li>}
-            {hymns.map((h) => {
-              const songLive = onAir !== null && !onAir.blackout && onAir.hymnId === h.id;
-              const armed = goNowArmed === h.id;
-              const pending = goNowPending === h.id;
-              const notice = goNowNotice?.hymnId === h.id ? goNowNotice : null;
-              return (
-              <li
+            {hymns.map((h) => (
+              <SongRow
                 key={h.id}
-                draggable
-                onDragStart={() => { dragRef.current = { kind: 'library', hymnId: h.id }; }}
-                onDragEnd={() => { dragRef.current = null; setDropAt(null); }}
-                onClick={(e) => !(e.target as HTMLElement).closest('button, input') && openFromLibrary(h.id)}
-                onDoubleClick={(e) => setlistId != null && !(e.target as HTMLElement).closest('button, input') && addToSetlist(h.id)}
-                title={setlistId != null ? t('dblAddHint') : undefined}
-                className={`group rounded-lg border p-2.5 transition ${
-                  songLive ? 'border-danger/60 bg-danger/10 ring-1 ring-danger/40' : focusedId === h.id || picked.has(h.id) ? 'border-accent bg-accent/10' : 'border-line bg-panel-2/60 hover:border-fg/20 hover:bg-panel-2'
-                }`}
-              >
-                <div className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={picked.has(h.id)}
-                  onChange={() =>
-                    setPicked((current) => {
-                      const next = new Set(current);
-                      if (!next.delete(h.id)) next.add(h.id);
-                      return next;
-                    })
-                  }
-                  aria-label={t('batchPick', { title: h.title })}
-                  title={t('batchPick', { title: h.title })}
-                  className="mt-1 shrink-0"
-                />
-                <Music size={14} className="mt-1 shrink-0 cursor-grab text-faint" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-bold text-fg">{h.title}</span>
-                    {inSetlist.has(h.id) && <Check size={13} className="shrink-0 text-ok" aria-label={t('inSetlist')} />}
-                    {songLive && <span aria-label={t('live')} title={t('live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" />}
-                  </div>
-                  {h.composer && <div className="truncate text-[11px] text-muted">{h.composer}</div>}
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-                    {h.musicalKey && <span className="font-mono font-bold text-accent">{t('keyMeta', { key: h.musicalKey })}</span>}
-                    <span>{t(`lang_${h.language}`)}</span>
-                    {/* Every category the song is filed under, so a song in several shows each of them. */}
-                    {(h.categories?.length ? h.categories : [h.songCategory || t(`cat_${h.category}`)]).map((name) => (
-                      <span key={name} className="rounded border border-fg/15 bg-fg/[0.06] px-1.5 py-px text-[10px] font-semibold text-fg/80">
-                        {name}
-                      </span>
-                    ))}
-                    <span className="tabular-nums">{t('stanzaCount', { n: h.stanzaCount })}</span>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center">
-                  <button
-                    type="button"
-                    onClick={() => void startEdit(h)}
-                    aria-label={`${t('editHymnAction')}: ${h.title}`}
-                    title={t('editHymnAction')}
-                    className="grid size-7 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-accent"
-                  >
-                    <Pencil size={13} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void deleteHymn(h)}
-                    aria-label={`${t('deleteHymnAction')}: ${h.title}`}
-                    title={t('deleteHymnAction')}
-                    className="grid size-7 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-danger"
-                  >
-                    <Trash2 size={13} aria-hidden />
-                  </button>
-                </div>
-                </div>
-                {/* The action pair: + ADD puts the song at the end of the open setlist; GO LIVE NOW projects it at once, no setlist needed. */}
-                <div className="mt-2 flex items-center gap-2 pl-[22px]">
-                  <button
-                    type="button"
-                    onClick={() => addToSetlist(h.id)}
-                    disabled={setlistId == null}
-                    aria-label={`${t('addToSetlist')}: ${h.title}`}
-                    title={t('addToSetlist')}
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wider text-fg/85 uppercase transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    <Plus size={13} strokeWidth={2.5} aria-hidden /> {t('addShort')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => void handleGoLiveNow(h, e.shiftKey)}
-                    disabled={goNowPending !== null && !pending}
-                    aria-busy={pending}
-                    aria-label={`${armed ? t('goLiveNowConfirm') : t('goLiveNow')}: ${h.title}`}
-                    title={armed ? t('goLiveNowConfirmHint') : t('goLiveNowHint')}
-                    data-go-live-now
-                    className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[11px] font-extrabold tracking-wider whitespace-nowrap uppercase shadow-md transition-all focus-visible:ring-2 focus-visible:ring-danger/70 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
-                      armed ? 'animate-pulse border-warn bg-warn text-black' : 'border-danger/60 bg-crimson/95 text-white hover:bg-crimson hover:brightness-125 active:scale-[0.98]'
-                    }`}
-                  >
-                    {pending ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Zap size={13} fill="currentColor" aria-hidden />}
-                    <span className="truncate">{armed ? t('goLiveNowConfirm') : t('goLiveNow')}</span>
-                  </button>
-                </div>
-                {notice && (
-                  <p role="status" className={`mt-2 pl-[22px] text-[11px] font-semibold ${notice.tone === 'danger' ? 'text-danger' : 'text-warn'}`}>
-                    {notice.text}
-                  </p>
-                )}
-              </li>
-              );
-            })}
+                hymn={h}
+                live={onAir !== null && !onAir.blackout && onAir.hymnId === h.id}
+                highlighted={focusedId === h.id}
+                picked={picked.has(h.id)}
+                inSetlist={inSetlist.has(h.id)}
+                setlistOpen={setlistId != null}
+                armed={goNowArmed === h.id}
+                pending={goNowPending === h.id}
+                goNowBusy={goNowPending !== null && goNowPending !== h.id}
+                notice={goNowNotice?.hymnId === h.id ? goNowNotice : null}
+                actions={songRowActions}
+              />
+            ))}
           </ul>
           {picked.size > 0 && (
             <BatchTagBar

@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Eye, EyeOff, Info, ListMusic, PenLine, Play, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eye, EyeOff, Info, LayoutTemplate, ListMusic, PenLine, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import { calendarDayOf } from '../../shared/liturgical-calendar.js';
-import { clearSlot, moveToSlot, placeInSlot, additionalIn, slotById } from '../../shared/mass-slots.js';
+import { clearSlot, moveToSlot, placeInSlot, additionalIn, slotById, type MassSlot as OrderSlot } from '../../shared/mass-slots.js';
 import { withAllReadings } from '../../shared/daily-readings.js';
 import { readingsDateOf } from '../../shared/planner-prep.js';
 import { MASS_LANGUAGES, bibleOf, massLanguageOf, otherBibles, slotLabel, uiLangOf } from '../../shared/mass-language.js';
@@ -42,6 +42,8 @@ import { pickPlannerTextCase, textCaseClass, usePlannerTextCase } from './textCa
 import { PrintLineupButton, PrintLineupDialog } from './PrintLineup';
 import { massPrintLineup } from '../../shared/print-lineup.js';
 import { HolyMassPlan } from './HolyMassPlanner';
+import { openPlanInGoLive } from '../golive/goLive';
+import { gloriaOmitted } from '../../shared/plan-editor-rules.js';
 import { expandReference, isDefaultReadingDisplay, normalizeReadingDisplay } from '../../shared/reading-display.js';
 import { MassTemplates } from './MassTemplates';
 import type { PickedItem } from './MassItemSelect';
@@ -292,15 +294,34 @@ export async function loadLibrary(
  * (its slots are empty); Weekday fills its slots. Opening the plan in the editor fills the day's readings (see the plan effect below).
  */
 export async function createMassPlan(
-  { name, liturgicalDate, template, schedule }: { name: string; liturgicalDate: string; template: NewPlanTemplate; schedule?: MassSchedule },
+  { name, liturgicalDate, template, schedule, gloria }: { name: string; liturgicalDate: string; template: NewPlanTemplate; schedule?: MassSchedule; gloria?: boolean },
   lang: Lang,
 ) {
   // An English, Tagalog or Cebuano Holy Mass drafts its readings and responses in that language; any other starts in the app language.
   const language = (schedule && planLanguageForSchedule(schedule.massLanguage)) ?? massLanguageOf(lang);
   const created = await api.create({ name, liturgicalDate, language, ...(schedule ?? {}) });
-  const fills = builtInItems(template, lang);
+  let fills = builtInItems(template, lang);
+  // Simbang Gabi sings the Gloria although its days are Advent weekdays, so its slot is filled here.
+  const part = gloria ? findMassPart('gloria') : undefined;
+  if (part) fills = placeInSlot(fills, 'gloria', { module: 'mass_order', sourceId: part.id, label: massPartName(part, lang) });
   if (fills.length > 0) await api.save(created.id, fills);
   return created;
+}
+
+/**
+ * Reuse responses from last Sunday: puts the songs and Order texts of `slots` in plan `fromId` into the same slots of plan `planId`. Deleted
+ * sources are left out. Every other item of the new plan stays.
+ */
+export async function reuseResponses(planId: number, fromId: number, slots: readonly string[]) {
+  const [from, to] = await Promise.all([api.get(fromId), api.get(planId)]);
+  let items = to.items;
+  for (const slot of slots) {
+    const item = from.items.find((it) => it.slot === slot);
+    // Songs and Holy Mass Order texts only: a note or typed text can be an on-air copy that belongs to last week's plan.
+    if (!item || item.stale || item.deleted || (item.module !== 'lyrics' && item.module !== 'mass_order')) continue;
+    items = placeInSlot(items, slot, { module: item.module, sourceId: item.sourceId, label: item.label });
+  }
+  if (items !== to.items) await api.save(planId, items);
 }
 
 interface MassPlannerProps {
@@ -376,7 +397,12 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   // Each category's target mode, so the category dropdown follows the scope tab.
   const songCategoryModes = useMemo(() => categoryModeLookup(songCategories), [songCategories]);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The notice, and the date whose Lectionary it says is incomplete (it then offers Open Lectionary). One value, so the button goes with its words.
+  const [noticeState, setNoticeState] = useState<{ text: string; lectionaryDate: string | null } | null>(null);
+  const notice = noticeState?.text || null;
+  const setNotice = (text: string | null, lectionaryDate: string | null = null) => setNoticeState(text ? { text, lectionaryDate } : null);
+  // The song slot whose card was asked for a hymn: it is highlighted, the library shows its category, and a song's Add fills it.
+  const [targetSlot, setTargetSlot] = useState<string | null>(null);
   // Bumped when the parish's own Mass Order words change, so plan rows show each part under its title now.
   const massOrderRevision = useMassOrderTexts((s) => s.revision);
   /** Plan rows with each Holy Mass Order part under its title now; a deleted parish item is marked missing. */
@@ -441,6 +467,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
 
   useEffect(() => {
     setNotice(null);
+    setTargetSlot(null);
     if (planId == null) {
       setItems([]);
       return;
@@ -468,7 +495,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
           if (cancelled) return;
           setItems(stored);
           syncQueueIfLoaded(planId, stored);
-          setNotice(fillNotice(readingsDate, plan.language, bible, out.placed, [], out.missing));
+          setNotice(fillNotice(readingsDate, plan.language, bible, out.placed, [], out.missing), out.missing.length > 0 ? readingsDate : null);
           return;
         }
       } catch {
@@ -728,7 +755,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
    */
   const addTarget = (item: LibraryItem): { label: string; add: (() => void) | null } => {
     if (choosing != null) return { label: t('libAddToStep'), add: () => pickFromLibrary(item) };
-    const slot = planId == null ? null : songSlotFor(items, item.categories);
+    const slot = planId == null ? null : (slotById(targetSlot) ?? songSlotFor(items, item.categories));
     if (!slot) return { label: t('libAddNoSlot'), add: null };
     return {
       label: t('libAddToSlot', { slot: slotLabel(slot, planLang) }),
@@ -756,10 +783,43 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       setError(t('createPlanFirst'));
       return;
     }
+    if (slotId === targetSlot) setTargetSlot(null);
     void persist(placeInSlot(items, slotId, item));
   };
 
-  const emptySlot = (slotId: string) => void persist(clearSlot(items, slotId));
+  /** Points the library at a song slot's own category. The psalm and the spoken slots clear the target. */
+  const targetSongSlot = (slot: OrderSlot) => {
+    const wanted = slot.kind === 'song' && !slot.isReading ? slot.songCategory : undefined;
+    if (!wanted) {
+      setTargetSlot(null);
+      return;
+    }
+    setTargetSlot(slot.id);
+    setChoosing(null);
+    setTab('lyrics');
+    setSongScope('MASS');
+    setQuery('');
+    // The parish's own spelling of the category; one it does not have leaves every category listed.
+    setSongFilter(songCategories.find((c) => c.name.toLowerCase() === wanted.toLowerCase())?.name ?? '');
+  };
+
+  /** Back to every category, with no target slot. */
+  const showAllCategories = () => {
+    setSongFilter('');
+    setTargetSlot(null);
+  };
+
+  const openLectionary = (date: string) => {
+    setTab('lectionary');
+    setQuery('');
+    setReadingDate(date);
+    setUi({ lectionaryDate: date });
+  };
+
+  const emptySlot = (slotId: string) => {
+    if (slotId === targetSlot) setTargetSlot(null);
+    void persist(clearSlot(items, slotId));
+  };
 
   /** A library item or a plan row dropped on a slot fills it. A plan row leaves its own place, which becomes empty (or an empty slot). */
   const dropOnSlot = (slotId: string) => {
@@ -771,6 +831,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       setError(t('createPlanFirst'));
       return;
     }
+    if (slotId === targetSlot) setTargetSlot(null);
     void persist(source.kind === 'library' ? placeInSlot(items, slotId, source.item) : moveToSlot(items, source.index, slotId));
   };
 
@@ -992,6 +1053,10 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   // The row loaded into the Stage / Preview by its ▷ button: the queue's CURRENT row, when the queue holds this plan.
   const activeIndex = useLive((s) => activeRowIndex(s.state, planId));
 
+  // A plan's time and language ("8:00 AM · English"); a plan whose schedule names no language says the language of its texts.
+  const timeAndLanguage = (plan: PlanSummary) =>
+    scheduleText(t, { massTime: plan.massTime, massLanguage: plan.massLanguage || scheduleLanguageForPlan(plan.language) });
+
   const cycle = currentPlan ? sundayCycle(new Date(`${readingsDateOf(currentPlan.liturgicalDate, items)}T12:00:00`)) : null;
 
   return (
@@ -999,6 +1064,15 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       {(error || notice) && (
         <div role={error ? 'alert' : 'status'} className={`mx-5 mb-4 rounded-lg border px-4 py-2 text-sm ${error ? 'border-danger/50 bg-danger/10 text-danger' : 'border-ok/50 bg-ok/10 text-ok'}`}>
           {error ?? notice}
+          {!error && noticeState?.lectionaryDate && (
+            <button
+              type="button"
+              onClick={() => openLectionary(noticeState.lectionaryDate!)}
+              className="ml-3 inline-flex h-7 items-center rounded-md border border-current px-2.5 align-middle text-xs font-bold whitespace-nowrap transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            >
+              {t('openLectionary')} →
+            </button>
+          )}
         </div>
       )}
 
@@ -1088,7 +1162,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               <select
                 id="planner-song-category"
                 value={songFilter}
-                onChange={(e) => setSongFilter(e.target.value)}
+                onChange={(e) => (e.target.value ? setSongFilter(e.target.value) : showAllCategories())}
                 className="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface-2 px-2 text-sm text-fg outline-none focus:border-accent"
               >
                 <option value="">{t('songCategoryAll')}</option>
@@ -1102,7 +1176,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               {songFilter && (
                 <button
                   type="button"
-                  onClick={() => setSongFilter('')}
+                  onClick={showAllCategories}
                   aria-label={t('songCategoryClear')}
                   title={t('songCategoryClear')}
                   className="grid size-8 shrink-0 place-items-center rounded-md border border-line-strong bg-surface-2 text-muted transition hover:border-accent hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
@@ -1252,31 +1326,35 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
 
         {/* ── Right: the plan ── */}
         <section className="flex min-w-0 flex-col gap-4">
-          <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-panel p-3 shadow-lg shadow-black/20">
+          <div className="sticky top-0 z-10 flex flex-col gap-2 rounded-[10px] border border-line bg-panel p-3 shadow-lg shadow-black/20">
+            {/* One row at every width: when the panel is narrow, Back and Print show their icons only and the plan picker gives way. */}
+            <div data-plan-toolbar className="@container/toolbar relative z-20 flex flex-nowrap items-center gap-1.5">
             <button
               type="button"
               onClick={showCalendar}
+              title={t('backToCalendar')}
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-3 text-xs font-bold tracking-wide text-accent transition hover:bg-accent hover:text-on-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
-              <ArrowLeft size={14} aria-hidden /> {t('backToCalendar')}
+              <ArrowLeft size={14} aria-hidden /> <span className="@max-4xl/toolbar:sr-only">{t('backToCalendar')}</span>
             </button>
-            <ListMusic size={16} aria-hidden className="text-accent" />
+            <ListMusic size={16} aria-hidden className="shrink-0 text-accent @max-4xl/toolbar:hidden" />
             {plans.length > 0 ? (
               <select
                 value={planId ?? ''}
                 onChange={(e) => onPlanChange(Number(e.target.value))}
                 aria-label={t('title')}
-                className="h-10 min-w-[14rem] flex-1 rounded-md border border-fg/15 bg-panel-2 px-2 text-sm text-fg outline-none focus:border-accent"
+                className="h-10 w-0 min-w-0 flex-1 truncate rounded-md border border-fg/15 bg-panel-2 px-2 text-sm text-fg outline-none focus:border-accent"
               >
+                {/* The open plan's day is left off the options of that day, so the title does not clip; other days keep their date. */}
                 {plans.map((p) => (
-                  <option key={p.id} value={p.id}>{[formatIsoDay(p.liturgicalDate, region), scheduleText(t, p), p.name].filter(Boolean).join(' · ')}</option>
+                  <option key={p.id} value={p.id}>{[p.liturgicalDate !== currentPlan?.liturgicalDate && formatIsoDay(p.liturgicalDate, region), timeAndLanguage(p), p.name].filter(Boolean).join(' · ')}</option>
                 ))}
               </select>
             ) : (
-              <span className="text-sm text-muted">{t('noPlans')}</span>
+              <span className="min-w-0 truncate text-sm text-muted">{t('noPlans')}</span>
             )}
             {currentPlan && (
-              <div role="group" aria-label={t('massLanguage')} title={t('massLanguageTip', { bible: bibleOf(currentPlan.language) })} className="flex h-10 overflow-hidden rounded-md border border-fg/15 bg-panel-2">
+              <div role="group" aria-label={t('massLanguage')} title={t('massLanguageTip', { bible: bibleOf(currentPlan.language) })} className="flex h-10 shrink-0 overflow-hidden rounded-md border border-fg/15 bg-panel-2">
                 {MASS_LANGUAGES.map((code) => (
                   <button
                     key={code}
@@ -1284,56 +1362,48 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                     onClick={() => void changeLanguage(code)}
                     aria-pressed={currentPlan.language === code}
                     title={t(`lang_${code}`)}
-                    className={`min-w-11 px-2.5 text-xs font-extrabold tracking-wider transition ${currentPlan.language === code ? 'bg-accent text-on-accent' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'}`}
+                    className={`min-w-11 px-2.5 @max-4xl/toolbar:min-w-8 @max-4xl/toolbar:px-1 text-xs font-extrabold tracking-wider transition ${currentPlan.language === code ? 'bg-accent text-on-accent' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'}`}
                   >
                     {code}
                   </button>
                 ))}
               </div>
             )}
-            {currentPlan && (
-              <select
-                value={slotTitle === null ? 'follow' : slotTitle ? 'show' : 'hide'}
-                onChange={(e) => void changeSlotTitle(e.target.value === 'follow' ? null : e.target.value === 'show')}
-                aria-label={t('slotTitle')}
-                title={t('slotTitleTip')}
-                className="h-10 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg/85 outline-none focus:border-accent"
-              >
-                <option value="follow">{t('slotTitleFollow')}</option>
-                <option value="show">{t('slotTitleShow')}</option>
-                <option value="hide">{t('slotTitleHide')}</option>
-              </select>
-            )}
-            <TextCaseSwitch
-              size="md"
-              value={textCase}
-              onChange={setTextCase}
-              labels={{ group: t('textCase'), original: t('textCaseOriginal'), uppercase: t('textCaseUpper'), lowercase: t('textCaseLower') }}
-            />
+            <div className="shrink-0 @max-4xl/toolbar:[&_button]:min-w-7 @max-4xl/toolbar:[&_button]:px-1">
+              <TextCaseSwitch
+                size="md"
+                value={textCase}
+                onChange={setTextCase}
+                labels={{ group: t('textCase'), original: t('textCaseOriginal'), uppercase: t('textCaseUpper'), lowercase: t('textCaseLower') }}
+              />
+            </div>
             <PrintLineupButton onClick={() => setPrinting(true)} disabled={planId == null} />
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setTemplatesOpen((open) => !open)}
                 disabled={planId == null}
                 aria-expanded={templatesOpen}
                 aria-haspopup="dialog"
-                className="h-10 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide uppercase text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                title={t('templates')}
+                className="inline-flex h-10 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide uppercase text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {t('templates')}
+                <LayoutTemplate size={14} aria-hidden /> <span className="@max-4xl/toolbar:sr-only">{t('templates')}</span>
               </button>
               {templatesOpen && planId != null && (
                 <MassTemplates t={t} lang={lang} items={items} onApply={applyTemplate} onError={setError} onNotice={setNotice} onClose={() => setTemplatesOpen(false)} />
               )}
             </div>
             {planId != null && (
-              <button type="button" onClick={deletePlan} aria-label={t('deletePlan')} title={t('deletePlan')} className="ml-auto grid size-10 place-items-center rounded-md border border-fg/15 bg-panel-2 text-muted transition hover:border-danger/60 hover:text-danger">
+              <button type="button" onClick={deletePlan} aria-label={t('deletePlan')} title={t('deletePlan')} className="ml-auto grid size-10 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-muted transition hover:border-danger/60 hover:text-danger">
                 <Trash2 size={14} aria-hidden />
               </button>
             )}
+            </div>
             {/* The day's Holy Masses: switch between them here, edit the open one's time and language, or add another time on the day. */}
             {currentPlan && (
-              <div className="basis-full border-t border-line pt-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                <div className="min-w-0 flex-1">
                 <ScheduleSwitcher
                   t={t}
                   plans={dayPlans}
@@ -1342,12 +1412,24 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                   onEdit={() => setScheduleForm('edit')}
                   onAdd={() => setScheduleForm('add')}
                 />
+                </div>
+                <select
+                  value={slotTitle === null ? 'follow' : slotTitle ? 'show' : 'hide'}
+                  onChange={(e) => void changeSlotTitle(e.target.value === 'follow' ? null : e.target.value === 'show')}
+                  aria-label={t('slotTitle')}
+                  title={t('slotTitleTip')}
+                  className="h-8 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg/85 outline-none focus:border-accent"
+                >
+                  <option value="follow">{t('slotTitleFollow')}</option>
+                  <option value="show">{t('slotTitleShow')}</option>
+                  <option value="hide">{t('slotTitleHide')}</option>
+                </select>
               </div>
             )}
           </div>
 
           {currentPlan && cycle && (
-            <p className="px-1 text-xs text-muted">{t('planLine', { name: currentPlan.name, cycle, n: items.length })}</p>
+            <p className="px-1 text-xs text-muted">{formatIsoDay(currentPlan.liturgicalDate, region)} · {t('planLine', { name: currentPlan.name, cycle, n: items.length })}</p>
           )}
 
           {planId == null ? (
@@ -1359,6 +1441,9 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               lang={planLang}
               date={currentPlan ? readingsDateOf(currentPlan.liturgicalDate, items) : undefined}
               items={shown}
+              omitGloria={currentPlan ? gloriaOmitted(readingsDateOf(currentPlan.liturgicalDate, items), currentPlan.name) : false}
+              targetSlot={targetSlot}
+              onTarget={targetSongSlot}
               onFill={fillSlot}
               onClear={emptySlot}
               onDropOnSlot={dropOnSlot}
@@ -1372,6 +1457,22 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               renderAdditional={renderAdditional}
               onDisplay={setReadingDisplay}
             />
+            </div>
+          )}
+          {currentPlan && (
+            <div data-plan-load-bar className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-panel p-3">
+              <span data-plan-load-label className="min-w-0 text-xs break-words text-muted">{[currentPlan.name, timeAndLanguage(currentPlan)].filter(Boolean).join(' · ')}</span>
+              {/* The calendar's Go Live: loads the queue and opens the console, asking first when another Holy Mass is on screen. Nothing goes live here. */}
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  openPlanInGoLive(currentPlan.id, () => window.confirm(t('calGoLiveReplace', { name: currentPlan.name }))).catch(fail);
+                }}
+                className="ml-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-4 text-xs font-bold tracking-wide text-accent uppercase transition hover:bg-accent hover:text-on-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                {t('loadServiceQueue')} <ArrowRight size={14} aria-hidden />
+              </button>
             </div>
           )}
         </section>

@@ -229,7 +229,9 @@ export function useSongEditor(hymn: Hymn | null | undefined) {
   /** Saves the song. Resolves to true when it was saved; the draft is then cleared. */
   const save = async (): Promise<boolean> => {
     setTriedSave(true);
-    if (!canSave || saving.current) return false;
+    if (!canSave) return false;
+    // A held Ctrl+Enter repeats the save before the first one finishes; only one goes through.
+    if (saving.current) return false;
     saving.current = true;
     setBusy(true);
     setError(null);

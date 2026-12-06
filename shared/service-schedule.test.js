@@ -2,7 +2,7 @@
 // node --test shared/service-schedule.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EVERY_DAY, STARTED_GRACE_MS, countdownParts, formatCountdown, nextMassStart, sanitizeMassTimes } from './service-schedule.js';
+import { EVERY_DAY, STARTED_GRACE_MS, countdownParts, formatCountdown, nextMassStart, sanitizeMassTimes, rememberWeekdaySlots, weekdaySlots, forgetWeekdaySlot, isEveryDaySlot } from './service-schedule.js';
 
 // Manila is UTC+8 all year. 2026-11-07 is a Saturday.
 const MANILA = 'Asia/Manila';
@@ -84,4 +84,20 @@ test('a Mass time keeps its label, tidied, and the countdown reports it', () => 
   assert.equal(sanitizeMassTimes([{ day: 1, time: '06:00', label: 'x'.repeat(200) }])[0].label.length, 60);
   const next = nextMassStart(manila('2026-11-07T20:00:00'), list, MANILA);
   assert.equal(next.label, 'Sunday Morning Mass');
+});
+
+test("a weekday's schedule is remembered with its languages, merged into the parish times, and listed back", () => {
+  const saved = [{ day: 0, time: '08:00', label: 'Sample label' }, { day: 1, time: '06:00' }];
+  const next = rememberWeekdaySlots(saved, 0, [{ massTime: '8:00 AM', massLanguage: 'Cebuano' }, { massTime: '5:00 PM', massLanguage: 'Latin' }, { massTime: '', massLanguage: 'English' }]);
+  assert.deepEqual(next, [{ day: 0, time: '08:00', label: 'Sample label', language: 'Cebuano' }, { day: 0, time: '17:00', language: 'Latin' }, { day: 1, time: '06:00' }]);
+  assert.deepEqual(weekdaySlots(next, 0), [{ massTime: '8:00 AM', massLanguage: 'Cebuano' }, { massTime: '5:00 PM', massLanguage: 'Latin' }]);
+  assert.deepEqual(weekdaySlots([{ day: EVERY_DAY, time: '06:00', language: 'English' }, { day: 2, time: '06:00', language: 'Tagalog' }], 2), [{ massTime: '6:00 AM', massLanguage: 'Tagalog' }]);
+});
+
+test('a saved time is removed from its weekday, and an every-day one is reported as such', () => {
+  const times = [{ day: 0, time: '06:00' }, { day: 0, time: '08:00', language: 'English' }, { day: 1, time: '06:00' }, { day: -1, time: '17:00' }];
+  assert.deepEqual(forgetWeekdaySlot(times, 0, '6:00 AM').map((e) => `${e.day} ${e.time}`), ['-1 17:00', '0 08:00', '1 06:00']);
+  assert.equal(isEveryDaySlot(times, 0, '5:00 PM'), true);
+  assert.equal(isEveryDaySlot(times, 0, '6:00 AM'), false);
+  assert.ok(!forgetWeekdaySlot(times, 0, '5:00 PM').some((e) => e.time === '17:00'));
 });

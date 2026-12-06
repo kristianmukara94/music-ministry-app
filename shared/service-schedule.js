@@ -2,6 +2,8 @@
 // passed in, so the tests can pin both. A time is a weekday (0 = Sunday … 6 = Saturday, or -1 for every day) and a wall-clock "HH:MM" in the
 // region's zone, so "Sunday 08:00" stays 08:00 in Manila whatever zone the laptop itself is set to.
 
+import { MAX_MASS_LANGUAGE, canonicalMassTime, parseMassTime } from './mass-schedule.js';
+
 export const EVERY_DAY = -1;
 /** A Mass is still "starting" for this long after its time, so the widget says so instead of jumping to next week's at once. */
 export const STARTED_GRACE_MS = 10 * 60 * 1000;
@@ -24,11 +26,50 @@ export function sanitizeMassTimes(list) {
     if (seen.has(key)) continue;
     seen.add(key);
     const label = typeof entry?.label === 'string' ? entry.label.trim().replace(/\s+/g, ' ').slice(0, MASS_LABEL_MAX) : '';
-    out.push(label ? { day, time, label } : { day, time });
+    const language = typeof entry?.language === 'string' ? entry.language.trim().replace(/\s+/g, ' ').slice(0, MAX_MASS_LANGUAGE) : '';
+    out.push({ day, time, ...(label ? { label } : {}), ...(language ? { language } : {}) });
     if (out.length >= MAX_MASS_TIMES) break;
   }
   return out.sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
 }
+
+/** A weekday's saved Holy Masses (its own and the every-day ones) as `{ massTime, massLanguage }`, earliest first. */
+export function weekdaySlots(times, day) {
+  const byTime = new Map();
+  // Every-day entries sort first, so the weekday's own entry replaces one at the same time.
+  for (const entry of sanitizeMassTimes(times)) {
+    if (entry.day === day || entry.day === EVERY_DAY) byTime.set(entry.time, entry.language ?? '');
+  }
+  return [...byTime].sort(([a], [b]) => a.localeCompare(b)).map(([time, massLanguage]) => ({ massTime: canonicalMassTime(time), massLanguage }));
+}
+
+/**
+ * The parish's times with a weekday's Holy Masses added. Nothing is removed: a time already saved takes the new language and keeps its label.
+ * A slot whose time cannot be read as a clock time is left out.
+ */
+export function rememberWeekdaySlots(times, day, slots) {
+  const list = sanitizeMassTimes(times);
+  for (const slot of slots) {
+    const minutes = parseMassTime(slot.massTime);
+    if (minutes == null) continue;
+    const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    const language = slot.massLanguage ?? '';
+    const saved = list.find((e) => e.day === day && e.time === time);
+    if (!saved) list.push({ day, time, language });
+    else if (language) saved.language = language;
+  }
+  return sanitizeMassTimes(list);
+}
+
+/** The parish's times without a weekday's Holy Mass at `massTime`. An every-day entry at that time goes too: it is what put it on this day. */
+export function forgetWeekdaySlot(times, day, massTime) {
+  const minutes = parseMassTime(massTime);
+  return sanitizeMassTimes(times).filter((e) => !((e.day === day || e.day === EVERY_DAY) && parseMassTime(e.time) === minutes));
+}
+
+/** Whether a weekday's saved time comes from an every-day entry, so removing it changes every day. */
+export const isEveryDaySlot = (times, day, massTime) =>
+  day !== EVERY_DAY && sanitizeMassTimes(times).some((e) => e.day === EVERY_DAY && parseMassTime(e.time) === parseMassTime(massTime));
 
 const formatters = new Map();
 

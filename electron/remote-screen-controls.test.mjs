@@ -55,18 +55,33 @@ function watch(port, cookie) {
   const messages = [];
   const req = http.get({ host: '127.0.0.1', port, path: '/api/remote/stream', headers: cookie ? { Cookie: cookie } : {} }, (res) => {
     res.setEncoding('utf8');
+    // A message can arrive split over two chunks; only whole lines are read.
+    let buffer = '';
     res.on('data', (chunk) => {
-      for (const line of chunk.split('\n')) if (line.startsWith('data: ')) messages.push(JSON.parse(line.slice(6)));
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) if (line.startsWith('data: ')) messages.push(JSON.parse(line.slice(6)));
     });
   });
   req.on('error', () => undefined);
   return { messages, close: () => req.destroy() };
 }
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Waits until `check()` is true, looking every 10 ms. A fixed pause is not enough when the whole suite is running and the machine is busy;
+ * the limit only turns a message that never comes into a failure instead of a wait that never ends.
+ */
+async function waitFor(check, what, limitMs = 5000) {
+  const until = Date.now() + limitMs;
+  while (!check()) {
+    if (Date.now() > until) assert.fail(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 
 /** A Primary viewer wired the way the main process wires it: its control requests go through controlAction and the reducer, and each state is pushed. */
-async function primaryFixture(pin = null) {
+async function primaryFixture(t, pin = null) {
   const box = { state: liveState(), actions: [] };
   let viewer;
   const apply = (action) => {
@@ -83,6 +98,8 @@ async function primaryFixture(pin = null) {
       return result;
     },
   });
+  // The server stops however the test ends, so a failed check cannot leave a port open and keep the test run from exiting.
+  t.after(() => viewer.stop());
   const started = await viewer.start({ host: '127.0.0.1', port: 0, pin });
   assert.equal(started.ok, true);
   viewer.push(remoteViewSnapshot(box.state));
@@ -146,36 +163,35 @@ test('blackout and welcome work while paused, like the desktop buttons; slide st
   assert.equal(out.projector.live.kind, 'blackout');
 });
 
-test('a Primary phone press reaches the reducer and is pushed to every Primary phone at once', async () => {
-  const { box, viewer, port } = await primaryFixture();
+test('a Primary phone press reaches the reducer and is pushed to every Primary phone at once', async (t) => {
+  const { box, viewer, port } = await primaryFixture(t);
   const phone = watch(port);
-  await pause(50);
+  t.after(() => phone.close());
+  await waitFor(() => phone.messages.length > 0, 'the first snapshot');
   assert.equal(phone.messages.at(-1).blackoutActive, false);
 
   const reply = await request(port, { method: 'POST', path: '/api/remote/control', body: { action: 'blackout', on: true } });
   assert.equal(reply.status, 200);
   assert.equal(box.state.projector.live.kind, 'blackout', 'the desktop projector state changed');
-  await pause(50);
+  await waitFor(() => phone.messages.at(-1).blackoutActive === true, 'the blackout snapshot');
   assert.equal(phone.messages.at(-1).blackoutActive, true);
   assert.equal(phone.messages.at(-1).screen, 'blackout');
 
   // The desktop top bar's own action is mirrored to the phone too.
   box.state = liveReducer(box.state, { type: 'projector/blackout' });
   viewer.push(remoteViewSnapshot(box.state));
-  await pause(50);
-  assert.equal(phone.messages.at(-1).blackoutActive, false);
+  await waitFor(() => phone.messages.at(-1).blackoutActive === false, 'the desktop blackout-off snapshot');
 
   const welcome = await request(port, { method: 'POST', path: '/api/remote/control', body: { action: 'welcome' } });
   assert.equal(welcome.status, 200);
-  await pause(50);
-  assert.equal(phone.messages.at(-1).welcomeActive, true);
+  await waitFor(() => phone.messages.at(-1).welcomeActive === true, 'the welcome snapshot');
   assert.equal(box.state.projector.live.kind, 'welcome');
   phone.close();
   await viewer.stop();
 });
 
-test('the Primary commands need the PIN session', async () => {
-  const { box, viewer, port } = await primaryFixture('4821');
+test('the Primary commands need the PIN session', async (t) => {
+  const { box, viewer, port } = await primaryFixture(t, '4821');
   const body = { action: 'blackout', on: true };
   const locked = await request(port, { method: 'POST', path: '/api/remote/control', body });
   assert.equal(locked.status, 401);
@@ -196,9 +212,10 @@ test('the Primary commands need the PIN session', async () => {
   await viewer.stop();
 });
 
-test('the read-only Secondary viewer refuses blackout and welcome with 403 and changes nothing', async () => {
+test('the read-only Secondary viewer refuses blackout and welcome with 403 and changes nothing', async (t) => {
   const calls = [];
   const secondary = createRemoteViewServer({ distDir: fixtureDir(), role: 'secondary', onControl: (request) => (calls.push(request), { ok: true }) });
+  t.after(() => secondary.stop());
   assert.equal((await secondary.start({ host: '127.0.0.1', port: 0, pin: null })).ok, true);
   for (const body of [{ action: 'blackout' }, { action: 'welcome', on: true }]) {
     const reply = await request(secondary.port(), { method: 'POST', path: '/api/remote/control', body });

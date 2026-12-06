@@ -81,7 +81,9 @@ test('Song Lyrics wires the badges, the drag handles, the filter and the key ste
   assert.match(view, /shownEntries\.map\(\(\{ entry, index: i \}\)/, 'filtered rows keep their own index');
   assert.match(view, /openEntry\(first\.index, 'stage'\)/, 'Enter in the filter stages the first match');
   assert.match(view, /<KeyStepper\b/, 'the Live Cues header has the key stepper');
-  assert.match(view, /onDragStart=\{\(\) => \{ dragRef\.current = \{ kind: 'library', hymnId: h\.id \}; \}\}/, 'library songs drag into the setlist');
+  // The library rows are SongRow (memoised); their drag start reaches the page's dragRef through the row actions.
+  assert.match(view, /dragStart: \(hymnId\) => \{ dragRef\.current = \{ kind: 'library', hymnId \}; \}/, 'library songs drag into the setlist');
+  assert.match(read('src/lyrics/SongRow.tsx'), /onDragStart=\{\(\) => actions\.dragStart\(h\.id\)\}/, 'every library row starts that drag');
   assert.match(view, /onDragStart=\{\(\) => \{ dragRef\.current = \{ kind: 'setlist', index: i \}; \}\}/, 'setlist rows drag to reorder');
   const ui = read('src/state/ui.ts');
   const persisted = ui.match(/partialize: \(\{([^}]*)\}\)/)?.[1] ?? '';

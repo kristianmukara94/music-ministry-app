@@ -103,7 +103,7 @@ export function mountMobile(host) {
   const accel = document.createElement('section');
   accel.className = 'mp-accel mp-chrome';
   accel.hidden = true;
-  accel.setAttribute('aria-label', 'Start this Mass');
+  accel.setAttribute('aria-label', 'Start this Holy Mass');
   scroller.append(top, strip, accel, shell);
 
   const dock = document.createElement('div');
@@ -425,10 +425,10 @@ export function mountMobile(host) {
     }
     const previous = previousMass(massPlans, { ...plan, massTime: state.massTime });
     accel.innerHTML = `
-      <div class="mp-accel-text"><strong>Start this Mass</strong><span>One tap fills in the day, then you choose the hymns.</span></div>
+      <div class="mp-accel-text"><strong>Start this Holy Mass</strong><span>One tap fills in the day, then you choose the hymns.</span></div>
       <div class="mp-accel-row">
         <button type="button" class="mp-btn is-primary" data-mp="autofill"><span>Auto-Fill Sunday Liturgy</span></button>
-        <button type="button" class="mp-btn" data-mp="duplicate"${previous ? '' : ' disabled'}><span>Duplicate Previous Mass</span></button>
+        <button type="button" class="mp-btn" data-mp="duplicate"${previous ? '' : ' disabled'}><span>Duplicate Previous Holy Mass</span></button>
       </div>
       <p class="mp-accel-hint">${previous ? `Copies ${esc(clip(previous.name, 36))} (${esc(shortDate(previous.liturgicalDate))}).` : 'There is no earlier Holy Mass with songs to copy yet.'}</p>`;
   }
@@ -720,7 +720,7 @@ export function mountMobile(host) {
           <div class="mp-chipset" role="radiogroup" aria-label="Kind of slide">${CUSTOM_KINDS.map((k) => `<button type="button" role="radio" aria-checked="${k.id === view.kind}" class="mp-fchip${k.id === view.kind ? ' is-on' : ''}" data-kind="${esc(k.id)}">${esc(k.label)}</button>`).join('')}</div>
           <label class="mp-field"><span>Title</span><input data-draft="title" type="text" maxlength="${MAX_HUB_TITLE}" autocomplete="off" enterkeyhint="next" placeholder="${esc(kind.title)}" value="${esc(view.draft.title)}"></label>
           <label class="mp-field"><span>Slide text</span><textarea data-draft="text" rows="5" maxlength="${MAX_HUB_TEXT}" placeholder="What the screen should say. Leave a blank line between slides.">${esc(view.draft.text)}</textarea></label>
-          <p class="mp-hint">Do not type Mass intentions with names here: text typed on the website is stored unsealed. Use the church laptop for those.</p>
+          <p class="mp-hint">Do not type Holy Mass intentions with names here: text typed on the website is stored unsealed. Use the church laptop for those.</p>
           <p class="mp-error" role="alert" data-custom-error>${esc(view.error)}</p>
           <button type="submit" class="mp-btn is-primary mp-block"><span>${replacing ? 'Replace with this slide' : 'Add this slide'}</span></button>
         </form>`;

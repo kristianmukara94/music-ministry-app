@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Guitar, Loader2, PenLine, Play, Plus, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Church, Guitar, Loader2, PenLine, Play, Plus, RotateCcw, X } from 'lucide-react';
 import { calendarDayOf, isoOfDate, monthDedicationKey, monthGrid, planStatusOf, requiredSlotsFor, seasonsOfMonth, shortDayName, type LiturgicalColor } from '../../shared/liturgical-calendar.js';
 import type { Season } from '../../shared/liturgical-season.js';
-import { massBadgeLabel, needsHolyMass, requiredDateOf, simbangGabiDay, unplannedHolyDays, vigilOf } from '../../shared/planner-prep.js';
+import { massBadgeLabel, nextDayOf, findUntimedTwin, hasPlanTag, isSimbangGabiWindow, lastSundayPlan, reusableSlots, needsHolyMass, requiredDateOf, simbangGabiDay, simbangNovenaOf, simbangTakesNextDay, togglePlanTag, unplannedHolyDays, vigilOf } from '../../shared/planner-prep.js';
 import { ordoDay } from '../services/lectionaryService';
 import type { PwSessionSummary } from '../praise-worship/types';
 import { NO_DRAG } from '../components/appRegion';
-import { cellScheduleBadges, compareMassSchedules, hasSchedule, massDayAction } from '../../shared/mass-schedule.js';
-import { DaySchedulesDialog, EMPTY_SCHEDULE, ScheduleFields, TimeConflictBanner, scheduleText, timeConflictOf } from './MassSchedule';
+import { cellScheduleBadges, compareMassSchedules, hasSchedule, massDayAction, parseMassTime, scheduleLabel, planLanguageForSchedule, scheduleLanguageForPlan } from '../../shared/mass-schedule.js';
+import { massLanguageOf } from '../../shared/mass-language.js';
+import { forgetWeekdaySlot, isEveryDaySlot, rememberWeekdaySlots, weekdaySlots } from '../../shared/service-schedule.js';
+import { dateOfIso, sundayCycleOf } from '../../shared/liturgical-day.js';
+import { seasonOf } from '../../shared/liturgical-season.js';
+import { setUi, useUi } from '../state/ui';
+import { DaySchedulesDialog, EMPTY_SCHEDULE, ScheduleFields, TimeConflictBanner, scheduleLanguageLabel, scheduleText, timeConflictOf, errorMessage } from './MassSchedule';
 import type { PlannerT } from './strings';
 import type { DayNotes, MassSchedule, PlanSummary } from './types';
 
@@ -32,6 +37,14 @@ const COLOR_SWATCH: Record<LiturgicalColor, string> = {
   white: 'bg-amber-100 ring-1 ring-amber-400/80',
   red: 'bg-red-500',
   rose: 'bg-pink-400',
+};
+/** A pill tinted in the day's liturgical colour: Create a plan's season and Sunday cycle. */
+const COLOR_PILL: Record<LiturgicalColor, string> = {
+  green: 'border-emerald-400/70 bg-emerald-500/20',
+  violet: 'border-violet-400/70 bg-violet-500/20',
+  white: 'border-amber-400/70 bg-amber-300/20',
+  red: 'border-red-400/70 bg-red-500/20',
+  rose: 'border-pink-400/70 bg-pink-400/20',
 };
 /** The Mass badge's left edge, in the day's liturgical colour. */
 const COLOR_EDGE: Record<LiturgicalColor, string> = {
@@ -126,8 +139,11 @@ interface Props {
   /** A plan was picked: open it in the Plan Editor. */
   onOpen: (plan: PlanRef) => void;
   /** Create a plan of this kind for the day (a Holy Mass with its time and language), then open it. Rejects with the reason it could not be made. */
-  /** `anticipated`: a vigil that takes the next day's readings. */
-  onCreate: (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated?: boolean) => Promise<void>;
+  /** `anticipated`: a vigil or an evening Misa de Gallo, which takes the next day's readings. */
+  onCreate: (kind: PlanKind, iso: string, name: string, schedule?: MassSchedule, anticipated?: boolean, gloria?: boolean, reuseFrom?: number, stay?: boolean) => Promise<string | void>;
+  /** With `stay`, a Holy Mass is made with its readings and left unopened; resolves with what could not be done, if anything. */
+  /** Makes a Holy Mass for each saved time and language of the day, then opens the first. Rejects when none could be made. */
+  onCreateSchedules: (iso: string, name: string, schedules: MassSchedule[], gloria?: boolean, nameFor?: (schedule: MassSchedule) => string, nextDayFor?: (schedule: MassSchedule) => boolean, reuseFor?: (schedule: MassSchedule) => number | undefined) => Promise<void>;
   /** Loads a Holy Mass plan into the Go Live console. Nothing goes on screen. */
   onGoLive: (id: number, name: string) => void;
   /** Prepare Sundays & Solemnities: plans the days given. */
@@ -144,7 +160,7 @@ interface Props {
  * with any Holy Mass lists its Available Holy Mass Schedules (time and language, in the order they are celebrated) with Add Another Holy
  * Mass Schedule, so a second or third Holy Mass on the day is one click away.
  */
-export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange, selectedDate, massPlans, pwSessions, dayNotes, onSaveDayNote, pwProgress, pwSlotCount, onOpen, onCreate, onGoLive, onPrepare, preparing }: Props) {
+export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange, selectedDate, massPlans, pwSessions, dayNotes, onSaveDayNote, pwProgress, pwSlotCount, onOpen, onCreate, onCreateSchedules, onGoLive, onPrepare, preparing }: Props) {
   const locale = LOCALE[lang] ?? 'en-US';
   const weeks = useMemo(() => monthGrid(month.year, month.month), [month.year, month.month]);
   const seasons = useMemo(() => seasonsOfMonth(month.year, month.month), [month.year, month.month]);
@@ -238,9 +254,11 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
   const massBadge = (iso: string, plan: PlanSummary) => {
     const day = days.get(iso)!;
     const filled = new Set(plan.filledSlots ?? []);
-    const countedOn = requiredDateOf(iso, plan.filledSlots);
+    const countedOn = requiredDateOf(iso, plan.filledSlots, plan);
     const required = countedOn === iso ? day.required : requiredSlotsFor(countedOn);
-    const done = required.filter((id) => filled.has(id)).length;
+    // A Gloria sung where none is required (Simbang Gabi in Advent) still counts.
+    const counted = filled.has('gloria') && !required.includes('gloria') ? [...required, 'gloria'] : required;
+    const done = counted.filter((id) => filled.has(id)).length;
     const ready = planStatusOf(countedOn, plan.filledSlots) === 'ready';
     // The badge names the Holy Mass's time and language, so a day's Holy Masses are told apart (massBadgeLabel).
     const label = massBadgeLabel(plan, massByDate.get(iso) ?? [plan], (code, n) => (n ? t('calPillMassN', { n, code }) : t('calPillMass', { code })));
@@ -260,7 +278,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Church size={12} className="shrink-0" aria-hidden />}
           <span className="min-w-0 flex-1 truncate">{label}</span>
         </span>
-        {progressLine(done, required.length, ready)}
+        {progressLine(done, counted.length, ready)}
       </button>
       <button
         type="button"
@@ -594,6 +612,10 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           key={`${createFor}:${vigil}`}
           t={t}
           dateLabel={longDate(createFor)}
+          weekdayName={new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(`${createFor}T12:00:00`))}
+          onCreateSchedules={(name, schedules, gloria, nameFor, nextDayFor, reuseFor) => onCreateSchedules(createFor, name, schedules, gloria, nameFor, nextDayFor, reuseFor)}
+          allPlans={massPlans}
+          defaultLanguage={scheduleLanguageForPlan(massLanguageOf(lang))}
           ordoName={days.get(createFor)?.name ?? ordoDay(createFor).name}
           suggestedName={vigil ? vigilName(createFor) : (customNoteOf(createFor) ?? days.get(createFor)?.name ?? ordoDay(createFor).name)}
           initialSchedule={vigil ? { ...EMPTY_SCHEDULE, massTime: vigilOf(createFor) === 'christmas' ? '8:00 PM' : '5:00 PM' } : undefined}
@@ -608,7 +630,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
             onOpen({ kind: 'mass', id });
             setVigilFor(null);
           }}
-          onCreate={(made, name, schedule, anticipated) => onCreate(made, createFor, name, schedule, anticipated)}
+          onCreate={(made, name, schedule, anticipated, gloria, reuseFrom, stay) => onCreate(made, createFor, name, schedule, anticipated, gloria, reuseFrom, stay)}
           onClose={() => {
             setVigilFor(null);
             setCreateFor(null);
@@ -698,24 +720,38 @@ function DayPlansPopover({ t, title, plans, top, left, onOpen, onCreate, onClose
 }
 
 /** Create a plan for a day: a Holy Mass plan (its four parts, with the day's readings) or a Praise & Worship session (the built-in lineup). */
-function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose, initialSchedule, vigil }: {
+function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose, initialSchedule, vigil, defaultLanguage, allPlans }: {
+  /** Every Holy Mass plan, to find last Sunday's. */
+  allPlans: readonly PlanSummary[];
+  /** The schedule language chosen when the dialog opens: the app language's. */
+  defaultLanguage: string;
   /** For + Vigil Holy Mass: the evening time it starts with, and the choice of the next day's readings. */
   initialSchedule?: MassSchedule; vigil?: boolean;
-  t: PlannerT; iso: string; dateLabel: string; ordoName: string; suggestedName: string; color: LiturgicalColor; pwSlotCount: number;
+  t: PlannerT; iso: string; dateLabel: string; weekdayName: string; onCreateSchedules: (name: string, schedules: MassSchedule[], gloria?: boolean, nameFor?: (schedule: MassSchedule) => string, nextDayFor?: (schedule: MassSchedule) => boolean, reuseFor?: (schedule: MassSchedule) => number | undefined) => Promise<void>; ordoName: string; suggestedName: string; color: LiturgicalColor; pwSlotCount: number;
   /** The kinds of plan offered: the calendar's own kind, so each calendar only makes its own plans. */
   kinds: readonly PlanKind[];
   /** The day's Holy Mass plans, for the taken-time warning, and Open Existing beside it. */
   dayPlans: readonly PlanSummary[]; onOpenExisting: (id: number) => void;
-  onCreate: (kind: PlanKind, name: string, schedule?: MassSchedule, anticipated?: boolean) => Promise<void>; onClose: () => void;
+  onCreate: (kind: PlanKind, name: string, schedule?: MassSchedule, anticipated?: boolean, gloria?: boolean, reuseFrom?: number, stay?: boolean) => Promise<string | void>; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // The plan is named after the day's own title when it has one, else its Ordo name.
   const [name, setName] = useState(suggestedName.slice(0, 120));
   // A Holy Mass's time and language. Praise & Worship has none.
-  const [schedule, setSchedule] = useState<MassSchedule>(initialSchedule ?? EMPTY_SCHEDULE);
+  // On a Sunday it opens on the first saved Holy Mass the day does not have yet, in its saved language.
+  const [schedule, setSchedule] = useState<MassSchedule>(() => {
+    const saved = !initialSchedule && !vigil && kinds.includes('mass') && dateOfIso(iso).getDay() === 0
+      ? weekdaySlots(useUi.getState().massTimes, 0).find((slot) => !timeConflictOf(dayPlans, iso, slot.massTime))
+      : undefined;
+    const start = initialSchedule ?? saved;
+    return { ...EMPTY_SCHEDULE, ...start, massLanguage: start?.massLanguage || defaultLanguage };
+  });
+  const [reuse, setReuse] = useState(false);
   const [anticipated, setAnticipated] = useState(true);
   const [busy, setBusy] = useState<PlanKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The Holy Mass Create & Add Another last made.
+  const [added, setAdded] = useState<string | null>(null);
   // While a plan is being made, Escape and a click outside do nothing: the dialog closes when the editor opens.
   useDismiss(panel, () => {
     if (!busy) onClose();
@@ -723,14 +759,84 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
   // A Holy Mass at a time the day already has is not made: the form says so, with Open Existing.
   const conflict = kinds.includes('mass') ? timeConflictOf(dayPlans, iso, schedule.massTime) : null;
 
-  const create = async (kind: PlanKind) => {
+  // The parish's weekly Holy Mass times (Settings, Church Profile). A vigil takes its own readings, so it neither saves nor uses them.
+  const parishTimes = useUi((s) => s.massTimes);
+  const weekday = new Date(`${iso}T12:00:00`).getDay();
+  const weekly = kinds.includes('mass') && !vigil;
+  const savedSlots = weekly ? weekdaySlots(parishTimes, weekday) : [];
+  const openSlots = savedSlots.filter((slot) => !timeConflictOf(dayPlans, iso, slot.massTime));
+  const forgetSlot = (massTime: string, label: string) => {
+    const times = useUi.getState().massTimes;
+    if (isEveryDaySlot(times, weekday, massTime) && !window.confirm(t('savedRemoveEveryDay', { slot: label }))) return;
+    setUi({ massTimes: forgetWeekdaySlot(times, weekday, massTime) });
+  };
+  const [remember, setRemember] = useState(false);
+  const canRemember = parseMassTime(schedule.massTime) != null;
+  // Simbang Gabi's dawn times are for nine days only: they are never saved as the parish's weekly times.
+  const offerRemember = weekly && !isSimbangGabiWindow(iso);
+  // A vigil is its own Holy Mass (December 24 evening is Christmas), so it takes no novena day.
+  const novenaAt = (massTime: string) => (kinds.includes('mass') && !vigil ? simbangNovenaOf(iso, massTime) : null);
+  const tagAt = (massTime: string) => {
+    const at = novenaAt(massTime);
+    return at ? t('calSimbang', { n: at.day }) : '';
+  };
+  const novena = novenaAt(schedule.massTime);
+  const simbangTag = tagAt(schedule.massTime);
+  // Read from the name itself, so editing the name by hand cannot leave the chip out of step.
+  const tagged = novena !== null && hasPlanTag(name, simbangTag);
+  // A tagged name follows the time to its novena day (adjusted while rendering, so no frame shows the old day).
+  const [shownTag, setShownTag] = useState(simbangTag);
+  if (shownTag !== simbangTag) {
+    setShownTag(simbangTag);
+    if (shownTag && hasPlanTag(name, shownTag)) setName(name.replace(shownTag, simbangTag));
+  }
+  const nameAt = (massTime: string) => (tagged ? name.replace(simbangTag, tagAt(massTime)) : name);
+  // A tagged evening Misa de Gallo is the next day's Holy Mass, saved on this date.
+  const nextDayAt = (massTime: string) => tagged && simbangTakesNextDay(iso, massTime);
+  const scheduleSummary = scheduleText(t, schedule);
+  // Last Sunday's Holy Mass in the same language, whose sung responses the new one may reuse. A vigil takes none.
+  const reuseSource = (slot: MassSchedule) => {
+    if (!weekly) return null;
+    const sung = reusableSlots(nextDayAt(slot.massTime) ? nextDayOf(iso) : iso, tagged);
+    return lastSundayPlan(allPlans, iso, slot, planLanguageForSchedule(defaultLanguage) ?? undefined, sung);
+  };
+  const reusable = reuseSource(schedule);
+  // The season and Sunday cycle pill, on Sundays.
+  const sunday = weekday === 0 ? { season: seasonOf(dateOfIso(iso)), cycle: sundayCycleOf(dateOfIso(iso)) } : null;
+  const twin = kinds.includes('mass') && !conflict ? findUntimedTwin(dayPlans, { name, ...schedule }) : null;
+
+  const createSaved = async () => {
+    if (busy || !name.trim()) return;
+    setBusy('mass');
+    setError(null);
+    try {
+      await onCreateSchedules(name.trim(), openSlots, tagged, (slot) => nameAt(slot.massTime).trim(), (slot) => nextDayAt(slot.massTime), reuse && reusable ? (slot) => reuseSource(slot)?.id : undefined);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(null);
+    }
+  };
+
+  // `stay`: Create & Add Another, which keeps the dialog open for the day's next time.
+  const create = async (kind: PlanKind, stay = false) => {
     if (busy || !name.trim() || (kind === 'mass' && conflict)) return;
     setBusy(kind);
     setError(null);
+    setAdded(null);
     try {
-      await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined, kind === 'mass' && vigil && anticipated);
+      const warning = await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined, kind === 'mass' && ((vigil && anticipated) || nextDayAt(schedule.massTime)), kind === 'mass' && tagged, kind === 'mass' && reuse ? reusable?.id : undefined, stay);
+      // Saved only once the plan exists: this one and the day's timed Holy Masses, less any anticipated vigil (it has the next day's readings).
+      if (kind === 'mass' && offerRemember && remember && canRemember) {
+        setUi({ massTimes: rememberWeekdaySlots(useUi.getState().massTimes, weekday, [...dayPlans.filter((p) => requiredDateOf(iso, p.filledSlots) === iso), schedule]) });
+      }
+      if (stay) {
+        setAdded(scheduleSummary);
+        setError(warning || null);
+        setSchedule((current) => ({ ...current, massTime: '' }));
+        setBusy(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+      setError(errorMessage(err));
       setBusy(null);
     }
   };
@@ -757,15 +863,42 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
               <p className={`text-xs font-extrabold tracking-wider uppercase ${GOLD}`}>{t('createTitle')}</p>
               <h2 id="create-plan-title" className="mt-1 text-2xl leading-tight font-extrabold text-[var(--cal-date)]">{dateLabel}</h2>
               <p className={`mt-1 font-serif text-base italic ${TEXT}`}>{ordoName}</p>
+              {sunday && (
+                <p data-season-badge className={`mt-2 mr-1.5 inline-flex rounded-full border ${COLOR_PILL[color]} px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider uppercase ${TEXT}`}>
+                  {t(`calSeason_${sunday.season}`)} · {t('sundayYear', { c: sunday.cycle })}
+                </p>
+              )}
+              {novena && (
+                <p data-simbang-badge className={`mt-2 inline-flex rounded-full border border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider uppercase ${GOLD}`}>
+                  {t(novena.anticipated ? 'simbangBadgeAnticipated' : 'simbangBadge', { n: novena.day })}
+                </p>
+              )}
             </div>
             <button type="button" onClick={onClose} disabled={busy !== null} aria-label={t('cancel')} title={t('cancel')} className={`${ROUND_BTN} size-9 shrink-0`}>
               <X size={18} aria-hidden />
             </button>
           </div>
 
-          <label className={`flex flex-col gap-1.5 text-xs font-bold tracking-wide uppercase ${MUTED}`}>
-            {t('createName')}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="create-plan-name" className={`text-xs font-bold tracking-wide uppercase ${MUTED}`}>{t('createName')}</label>
+              {novena && (
+                <button
+                  type="button"
+                  data-simbang-chip
+                  aria-pressed={tagged}
+                  disabled={busy !== null}
+                  title={t('simbangChipHint')}
+                  onClick={() => setName(togglePlanTag(name, simbangTag))}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${tagged ? `border-[var(--cal-gold)] bg-[var(--cal-gold)]/20 ${GOLD}` : `border-[var(--cal-border-hover)] bg-[var(--cal-cell)] ${TEXT} hover:border-[var(--cal-gold)]`}`}
+                >
+                  {tagged && <Check size={12} strokeWidth={3} aria-hidden />}
+                  {t('simbangChip')}
+                </button>
+              )}
+            </div>
             <input
+              id="create-plan-name"
               autoFocus
               required
               maxLength={120}
@@ -773,9 +906,43 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
               onChange={(e) => setName(e.target.value)}
               className={`h-11 rounded-lg border border-[var(--cal-border-hover)] bg-[var(--cal-cell)] px-3 text-base font-semibold normal-case tracking-normal ${TEXT} outline-none focus:border-[var(--cal-gold)] focus:ring-1 focus:ring-[var(--cal-gold)]`}
             />
-          </label>
+            {novena && <p className={`text-xs font-medium ${MUTED}`}>{t('simbangChipHint')}</p>}
+          </div>
 
-          {kinds.includes('mass') && <ScheduleFields t={t} value={schedule} onChange={setSchedule} />}
+          {kinds.includes('mass') && (
+            <ScheduleFields
+              t={t}
+              iso={iso}
+              value={schedule}
+              onChange={setSchedule}
+              taken={(time) => timeConflictOf(dayPlans, iso, time) !== null}
+              timeHint={conflict ? <TimeConflictBanner t={t} conflict={conflict} onOpenExisting={onOpenExisting} /> : twin && (
+                <p role="status" data-untimed-twin className="-mt-2 flex items-start gap-2 rounded-lg border border-amber-500/60 bg-amber-500/15 px-3 py-2 text-sm font-semibold text-[var(--cal-date)]">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" aria-hidden />
+                  {t('untimedTwin')}
+                </p>
+              )}
+            />
+          )}
+          {offerRemember && (
+            <div className="flex flex-col gap-1">
+              <label className={`flex items-center gap-2.5 text-sm font-bold ${TEXT} ${canRemember ? '' : 'opacity-50'}`}>
+                <input type="checkbox" checked={remember && canRemember} disabled={!canRemember || busy !== null} onChange={(e) => setRemember(e.target.checked)} className="size-4 shrink-0 accent-[var(--cal-gold)]" />
+                {t('rememberSchedule', { day: weekdayName })}
+              </label>
+              <p className={`text-xs font-medium ${MUTED}`}>{t('rememberScheduleHint')}</p>
+            </div>
+          )}
+          {reusable && (
+            <div className="flex flex-col gap-1">
+              <label className={`flex items-center gap-2.5 text-sm font-bold ${TEXT}`}>
+                <input type="checkbox" data-reuse-responses checked={reuse} disabled={busy !== null} onChange={(e) => setReuse(e.target.checked)} className="size-4 shrink-0 accent-[var(--cal-gold)]" />
+                {t('reuseResponses')}
+              </label>
+              <p className={`text-xs font-medium ${MUTED}`}>{t('reuseResponsesHint', { name: [reusable.name, scheduleText(t, { ...EMPTY_SCHEDULE, massTime: reusable.massTime ?? '', massLanguage: reusable.massLanguage ?? '' })].filter(Boolean).join(' · ') })}</p>
+            </div>
+          )}
+          {nextDayAt(schedule.massTime) && <p className={`text-sm font-semibold ${GOLD}`}>{t('calVigilHintNext')}</p>}
           {vigil && (
             <div className="flex flex-col gap-1.5">
               <label className={`flex items-center gap-2.5 text-sm font-bold ${TEXT}`}>
@@ -785,7 +952,6 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
               <p className={`text-sm font-semibold ${GOLD}`}>{t(anticipated ? 'calVigilHintNext' : 'calVigilHint')}</p>
             </div>
           )}
-          {conflict && <TimeConflictBanner t={t} conflict={conflict} onOpenExisting={onOpenExisting} />}
 
           <div className="flex flex-col gap-2.5">
             {kinds.includes('mass') && (
@@ -795,9 +961,57 @@ function CreatePlanDialog({ t, iso, dateLabel, ordoName, suggestedName, color, p
               </span>
               <span className="min-w-0">
                 <span className="block text-base font-extrabold text-[var(--cal-date)]">{busy === 'mass' ? t('createBusy') : t('calCreate')}</span>
-                <span className={`mt-0.5 block text-sm ${MUTED}`}>{t('createMassSub')}</span>
+                <span className={`mt-0.5 block text-sm ${MUTED}`}>{tagged
+                    ? t(reuse && reusable ? 'createMassSimbangReuseSub' : 'createMassSimbangSub', { tag: simbangTag })
+                    : t(reuse && reusable ? 'createMassReuseSub' : 'createMassSub')}</span>
               </span>
+              {scheduleSummary && (
+                <span data-schedule-summary className={`ml-auto max-w-[45%] shrink-0 self-center truncate rounded-full border border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 px-2.5 py-1 text-xs font-extrabold tabular-nums ${GOLD}`}>
+                  {scheduleSummary}
+                </span>
+              )}
             </button>
+            )}
+            {kinds.includes('mass') && !vigil && !conflict && parseMassTime(schedule.massTime) != null && (
+              <button
+                type="button"
+                data-create-another
+                onClick={() => void create('mass', true)}
+                disabled={busy !== null || !name.trim()}
+                className={`inline-flex h-9 items-center gap-1.5 self-end rounded-full border border-[var(--cal-border-hover)] px-3.5 text-xs font-bold ${TEXT} transition hover:border-[var(--cal-gold)] focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60`}
+              >
+                <CalendarPlus size={14} aria-hidden /> {t('createAnother')}
+              </button>
+            )}
+            {added && <p role="status" data-created-another className={`text-sm font-semibold ${DONE}`}>{t('createdAnother', { schedule: added })}</p>}
+            {savedSlots.length > 0 && (
+              <div data-saved-schedule className="flex flex-col gap-2 rounded-xl border-2 border-[var(--cal-gold)]/50 bg-[var(--cal-gold)]/10 p-2">
+                {openSlots.length > 0 ? (
+                  <button type="button" onClick={() => void createSaved()} disabled={busy !== null || !name.trim()} className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition hover:bg-[var(--cal-gold)]/10 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60">
+                    <span className={`grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--cal-gold)]/20 ${GOLD}`}>
+                      <CalendarPlus size={20} aria-hidden />
+                    </span>
+                    <span className={`block text-base font-extrabold ${GOLD}`}>{t('createSavedSchedule', { day: weekdayName, n: openSlots.length })}</span>
+                  </button>
+                ) : (
+                  <p className={`px-2 pt-1 text-sm font-extrabold ${GOLD}`}>{t('savedSchedule', { day: weekdayName })}</p>
+                )}
+                <ul className="flex flex-wrap gap-1.5 px-2 pb-1">
+                  {savedSlots.map((slot) => {
+                    const label = scheduleLabel(slot, { languageLabel: scheduleLanguageLabel(t) });
+                    const used = !openSlots.includes(slot);
+                    return (
+                      <li key={slot.massTime} className={`inline-flex items-center gap-1 rounded-full border border-[var(--cal-border-hover)] bg-[var(--cal-cell)] py-0.5 pr-0.5 pl-2.5 text-xs font-bold tabular-nums ${used ? MUTED : TEXT}`}>
+                        {used && <Check size={12} strokeWidth={3} className="text-ok" role="img" aria-label={t('timeTaken')} />}
+                        {label}
+                        <button type="button" onClick={() => forgetSlot(slot.massTime, label)} disabled={busy !== null} aria-label={t('savedRemove', { slot: label })} title={t('savedRemove', { slot: label })} className="grid size-6 place-items-center rounded-full transition hover:bg-danger/20 hover:text-danger focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:opacity-50">
+                          <X size={12} strokeWidth={3} aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
             {kinds.includes('pw') && (
             <button type={kinds[0] === 'pw' ? 'submit' : 'button'} onClick={(e) => { e.preventDefault(); void create('pw'); }} disabled={busy !== null || !name.trim()} className={`${option} border-[var(--cal-gold)]/50 bg-[var(--cal-gold)]/10 hover:border-[var(--cal-gold)]`}>

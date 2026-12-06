@@ -183,7 +183,7 @@ test('both planners have a Print Lineup button that prints their own arrangement
   const pw = read('src/praise-worship/PlanView.tsx');
   assert.match(pw, /<PrintLineupButton onClick=\{\(\) => setPrinting\(true\)\} \/>/);
   assert.match(pw, /lineup=\{pwPrintLineup\(session, \{/);
-  assert.match(read('src/planner/PrintLineup.tsx'), /<Printer size=\{14\} aria-hidden \/> \{t\('printLineup'\)\}/);
+  assert.match(read('src/planner/PrintLineup.tsx'), /<Printer size=\{14\} aria-hidden \/> <span [^>]+>\{t\('printLineup'\)\}<\/span>/);
 });
 test('the print labels are in English, Tagalog and Cebuano', () => {
   const keys = ['printLineup', 'printCopiesDouble', 'printCopiesSingle', 'printPortrait', 'printLayout', 'printNow', 'printNowHint', 'printSavePdf',

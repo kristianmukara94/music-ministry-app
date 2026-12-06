@@ -2185,7 +2185,7 @@ app.whenReady().then(() => {
   restoreQueue(planService, pwService);
   startSessionRecovery();
   const recovered = recoverSession(planService, pwService);
-  setupUpdater({ userData: app.getPath('userData') });
+  const updates = setupUpdater({ userData: app.getPath('userData') });
   // The lower third's own screen opens once the console can be worked, not beside it while both pages are still loading. A recovered
   // session is left alone: reconcileWindows below opens exactly the outputs it had on.
   restoreSecondaryWindows = once(() => {
@@ -2196,6 +2196,9 @@ app.whenReady().then(() => {
   createOperator({
     onShown: () => {
       background.start();
+      // Update checks wait for the console, so start-up never competes with them: the first one about 10 s later, then every 6 hours.
+      const stopUpdateChecks = updates.startBackgroundChecks();
+      app.once('before-quit', stopUpdateChecks);
       // In case the page never reports that it is interactive.
       secondaryFallback = setTimeout(restoreSecondaryWindows, SECONDARY_WINDOWS_FALLBACK_MS);
     },

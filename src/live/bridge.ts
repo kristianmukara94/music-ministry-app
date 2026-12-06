@@ -550,7 +550,13 @@ const offlineUpdates: UpdatesApi = {
   remindLater: async () => offlineError(),
   setPauseOnMetered: async () => offlineError(),
   getReleaseHistory: async () => offlineError(),
+  openReleasePage: async () => offlineError(),
+  openDownloadPage: async () => offlineError(),
   onEvent: () => () => undefined,
+  checkForUpdates: async () => offlineError(),
+  downloadUpdate: async () => offlineError(),
+  installUpdate: async () => offlineError(),
+  onUpdateStatus: () => () => undefined,
 };
 
 const offlinePlans: PlansApi = {

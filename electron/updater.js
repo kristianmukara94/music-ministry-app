@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { readConfig, UPDATE_CHANNELS, writeConfig } from './config.js';
+import { isNewerVersion, readLatestRelease } from '../shared/update-version.js';
 import { lazyPackage } from './lazy-package.js';
 
 // Loaded at the first check, not at launch: electron-updater is one of the largest things the main process can load.
@@ -11,8 +12,10 @@ const REPO = 'kristianmukara94/music-ministry-app';
 const HISTORY_COUNT = 5;
 const HISTORY_CACHE_MS = 10 * 60 * 1000;
 const REMIND_LATER_MS = 24 * 60 * 60 * 1000;
-// The launch check waits so it does not compete with the windows opening.
-const LAUNCH_CHECK_DELAY_MS = 15 * 1000;
+// The first check waits this long after the console is shown, so it does not compete with start-up.
+const LAUNCH_CHECK_DELAY_MS = 10 * 1000;
+// While the app stays open, it checks again this often.
+const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const METERED_CHECK_TIMEOUT_MS = 5 * 1000;
 // The most release-note text sent to the page. Longer notes end with an ellipsis.
 const NOTES_LIMIT = 4000;
@@ -91,12 +94,28 @@ async function getReleaseHistory() {
   return releases;
 }
 
+/** The release page of a version. Tags are "v" plus the version (electron-builder's default). */
+const releasePageOf = (version) => `https://github.com/${REPO}/releases/tag/v${version}`;
+const isGitHubUrl = (url) => typeof url === 'string' && url.startsWith('https://github.com/');
+
 /**
- * Wires the updater into the main process: lifecycle events, the launch check, notifications,
- * and the IPC handlers the Settings page calls. electron-updater itself is loaded when a check or a download first needs it.
- * The options after `userData` are for the tests.
+ * Wires the updater into the main process: lifecycle events, the background checks, notifications,
+ * and the IPC handlers the Settings page and the update panel call. electron-updater itself is loaded when a check or a
+ * download first needs it. When it cannot check (an unsigned or hand-installed build, a missing latest.yml), the newest
+ * release is read from the GitHub Releases API instead, and the operator downloads the installer in the browser.
+ * The options after `userData` are for the tests. Returns `startBackgroundChecks`, which main calls once the console is shown.
  */
-export function setupUpdater({ userData, ipc = ipcMain, electronApp = app, load = loadElectronUpdater, schedule = setTimeout }) {
+export function setupUpdater({
+  userData,
+  ipc = ipcMain,
+  electronApp = app,
+  load = loadElectronUpdater,
+  schedule = setTimeout,
+  every = setInterval,
+  fetchImpl = (...args) => fetch(...args),
+  windows = () => BrowserWindow.getAllWindows(),
+  openExternal = (url) => shell.openExternal(url),
+}) {
   let loaded = null;
   /** The updater, set up on the first call. */
   const updater = () => {
@@ -113,8 +132,17 @@ export function setupUpdater({ userData, ipc = ipcMain, electronApp = app, load 
 
   let lastEvent = null;
   let lastCheckedAt = null;
-  // True while a check or download the operator asked for is running. Only those reach the page; a launch check stays quiet.
+  // True while a check or download the operator asked for is running. Only those reach the page as errors; a background check stays quiet.
   let userInitiated = false;
+  // True while a check runs: its errors are reported once, by the check itself, after the GitHub fallback has had its turn.
+  let checking = false;
+  let inFlight = null;
+  // 'downloading' or 'downloaded' stops background checks from restarting what the operator started.
+  let download = 'idle';
+  // The update the last check found, with the URLs the open handlers may use.
+  let available = null;
+  // Versions already announced with a Windows notification in this session, so a 6-hour check does not repeat it.
+  const notified = new Set();
 
   const settings = () => {
     const config = readConfig(userData);
@@ -123,7 +151,7 @@ export function setupUpdater({ userData, ipc = ipcMain, electronApp = app, load 
 
   function publish(channel, payload) {
     lastEvent = { channel, payload };
-    for (const win of BrowserWindow.getAllWindows()) {
+    for (const win of windows()) {
       if (!win.isDestroyed()) win.webContents.send(channel, payload);
     }
   }
@@ -136,80 +164,164 @@ export function setupUpdater({ userData, ipc = ipcMain, electronApp = app, load 
     if (Notification.isSupported()) new Notification({ title, body }).show();
   }
 
+  /** Shows a found update. A background check stays quiet for a skipped version, and until a "remind me later" period ends. */
+  function announce(info, manual) {
+    available = info;
+    lastCheckedAt = Date.now();
+    if (!manual) {
+      const config = readConfig(userData);
+      if (config.skipped_version === info.version) return;
+      if (config.remind_after && Date.now() < config.remind_after) return;
+    }
+    publish('UPDATE_AVAILABLE', info);
+    if (!manual && !notified.has(info.version)) {
+      notified.add(info.version);
+      notify('APCCMMA update available', `Version ${info.version} is available. See the update card or Settings → Updates.`);
+    }
+  }
+
   function listen(autoUpdater) {
     autoUpdater.on('checking-for-update', () => {
       if (userInitiated) publish('UPDATE_CHECKING');
     });
 
-    autoUpdater.on('update-available', (info) => {
-      lastCheckedAt = Date.now();
-      if (userInitiated) {
-        publish('UPDATE_AVAILABLE', updateInfo(info));
-        return;
-      }
-      // A launch check stays quiet for a version the operator skipped, and until a "remind me later" period ends.
-      const config = readConfig(userData);
-      if (config.skipped_version === info.version) return;
-      if (config.remind_after && Date.now() < config.remind_after) return;
-      publish('UPDATE_AVAILABLE', updateInfo(info));
-      notify('APCCMMA update available', `Version ${info.version} can be downloaded from Settings → Updates.`);
-    });
+    autoUpdater.on('update-available', (info) =>
+      announce({ ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: null, manualInstall: false }, userInitiated),
+    );
 
     autoUpdater.on('update-not-available', (info) => {
       lastCheckedAt = Date.now();
       if (userInitiated) publish('UPDATE_NOT_AVAILABLE', { version: info.version });
     });
 
-    autoUpdater.on('download-progress', (progress) =>
+    autoUpdater.on('download-progress', (progress) => {
+      download = 'downloading';
       publish('UPDATE_PROGRESS', {
         percent: progress.percent,
         transferred: progress.transferred,
         total: progress.total,
         bytesPerSecond: progress.bytesPerSecond,
-      }),
-    );
+      });
+    });
 
     autoUpdater.on('update-downloaded', (info) => {
-      publish('UPDATE_DOWNLOADED', updateInfo(info));
-      notify('APCCMMA update ready', `Version ${info.version} is downloaded. Restart from Settings → Updates to finish installing.`);
+      download = 'downloaded';
+      publish('UPDATE_DOWNLOADED', { ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: null, manualInstall: false });
+      notify('APCCMMA update ready', `Version ${info.version} is downloaded. Restart APCCMMA to finish installing.`);
     });
 
     autoUpdater.on('error', (err) => {
+      if (download === 'downloading') download = 'idle';
+      if (checking) return;
       if (userInitiated) publishError(err);
-      else console.warn('[updater] background check failed:', err?.message ?? err);
+      else console.warn('[updater] background update failed:', err?.message ?? err);
     });
   }
 
-  async function check() {
-    userInitiated = true;
+  /**
+   * The GitHub Releases fallback: the newest published release, compared with the installed version by strict semver.
+   * Resolves true when it found an update, false when there is none. Throws when GitHub cannot be reached.
+   */
+  async function checkGitHubReleases(manual) {
+    const res = await fetchImpl(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'APCCMMA-Updater' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`GitHub answered with status ${res.status}.`);
+    const latest = readLatestRelease(await res.json());
+    const installed = electronApp.getVersion();
+    if (!latest || !isNewerVersion(latest.version, installed)) {
+      lastCheckedAt = Date.now();
+      if (manual) publish('UPDATE_NOT_AVAILABLE', { version: installed });
+      return false;
+    }
+    const releaseUrl = latest.releaseUrl ?? releasePageOf(latest.version);
+    announce(
+      {
+        version: latest.version,
+        releaseDate: latest.releaseDate,
+        notes: summarizeNotes(latest.notes),
+        releaseUrl,
+        downloadUrl: latest.downloadUrl ?? releaseUrl,
+        manualInstall: true,
+      },
+      manual,
+    );
+    return true;
+  }
+
+  /** One check: electron-updater first, the GitHub Releases API when it fails. A background check never reports a failure. */
+  function runCheck(manual) {
+    // A manual check while a background one runs joins it, and its result then reaches the page.
+    if (inFlight) {
+      if (manual && !userInitiated) {
+        userInitiated = true;
+        publish('UPDATE_CHECKING');
+      }
+      return inFlight;
+    }
+    inFlight = doCheck(manual).finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+
+  async function doCheck(manual) {
+    checking = true;
+    userInitiated = manual;
     try {
       await updater().checkForUpdates();
     } catch (err) {
-      publishError(err);
+      try {
+        await checkGitHubReleases(userInitiated);
+      } catch (fallbackErr) {
+        if (userInitiated) publishError(err);
+        else console.warn('[updater] background check failed:', err?.message ?? err, '/', fallbackErr?.message ?? fallbackErr);
+      }
+    } finally {
+      checking = false;
     }
   }
 
-  ipc.handle('CHECK_FOR_UPDATES', () => {
+  const check = () => {
     // A development run has no installed release to compare against, so a check says so instead of waiting forever.
     if (!electronApp.isPackaged) return publishError(new Error('Updates can only be checked in the installed app.'));
-    return check();
-  });
+    return runCheck(true);
+  };
+  ipc.handle('CHECK_FOR_UPDATES', check);
+  ipc.handle('app:check-for-updates', check);
 
   // The operator's choice to download anyway is passed as `force`, which skips the metered-connection pause once.
   ipc.handle('START_UPDATE_DOWNLOAD', async (_event, options) => {
     userInitiated = true;
+    // An update found through the GitHub fallback cannot be installed from here: its installer opens in the browser.
+    if (available?.manualInstall) return openDownload();
     try {
       if (!options?.force && readConfig(userData).pause_on_metered && (await isMeteredConnection())) {
         publish('UPDATE_PAUSED', { reason: 'metered' });
         return;
       }
+      download = 'downloading';
       await updater().downloadUpdate();
     } catch (err) {
+      if (download === 'downloading') download = 'idle';
       publishError(err);
     }
   });
 
   ipc.handle('RESTART_AND_INSTALL_UPDATE', () => updater().quitAndInstall());
+
+  // Only URLs this process found are opened, and only on github.com.
+  const openRelease = async () => {
+    const url = isGitHubUrl(available?.releaseUrl) ? available.releaseUrl : `https://github.com/${REPO}/releases/latest`;
+    await openExternal(url);
+  };
+  const openDownload = async () => {
+    if (isGitHubUrl(available?.downloadUrl)) await openExternal(available.downloadUrl);
+    else await openRelease();
+  };
+  ipc.handle('updater:open-release', openRelease);
+  ipc.handle('updater:open-download', openDownload);
 
   ipc.handle('UPDATES_GET_STATE', () => ({ last: lastEvent, lastCheckedAt, settings: settings() }));
 
@@ -235,14 +347,27 @@ export function setupUpdater({ userData, ipc = ipcMain, electronApp = app, load 
 
   ipc.handle('updater:get-history', () => getReleaseHistory());
 
-  // One check shortly after launch, so a new release is noticed without opening Settings. Packaged builds only.
-  if (electronApp.isPackaged) {
-    schedule(() => {
-      userInitiated = false;
-      // A failed load is only logged, as a failed check is: no update check may take the app down.
-      Promise.resolve()
-        .then(() => updater().checkForUpdates())
-        .catch((err) => console.warn('[updater] launch check failed:', err.message));
-    }, LAUNCH_CHECK_DELAY_MS);
+  /** A quiet check. Skipped while another check runs and once a download has started, so it never undoes the operator's work. */
+  function backgroundCheck() {
+    if (checking || download !== 'idle') return;
+    // A failed load is only logged, as a failed check is: no update check may take the app down.
+    runCheck(false).catch((err) => console.warn('[updater] background check failed:', err?.message ?? err));
   }
+
+  let started = false;
+  let timer = null;
+  /**
+   * One check shortly after the console is shown, then one every 6 hours while the app stays open. Packaged builds only,
+   * and never in a demo build. Returns a function that stops the repeating check.
+   */
+  function startBackgroundChecks() {
+    if (started || !electronApp.isPackaged || process.env.VITE_DEMO_MODE === 'true') return () => undefined;
+    started = true;
+    schedule(backgroundCheck, LAUNCH_CHECK_DELAY_MS);
+    timer = every(backgroundCheck, RECHECK_INTERVAL_MS);
+    timer?.unref?.();
+    return () => clearInterval(timer);
+  }
+
+  return { startBackgroundChecks };
 }

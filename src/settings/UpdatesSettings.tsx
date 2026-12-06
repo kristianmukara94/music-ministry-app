@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, Download, Pause, RefreshCw, RotateCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, ExternalLink, Pause, RefreshCw, RotateCw } from 'lucide-react';
 import { bridge } from '../live/bridge';
 import { formatDay, formatDayAndClock } from '../state/region';
 import { useRegion } from '../state/useRegion';
@@ -153,6 +153,7 @@ export function UpdatesPanel({ installedVersion }: Props) {
               onRemindLater={remindLater}
               onSkip={skip}
               onRestart={restart}
+              onReleaseNotes={() => run(() => api.openReleasePage())}
             />
           )}
 
@@ -233,9 +234,10 @@ interface StatusProps {
   onRemindLater: (version: string) => void;
   onSkip: (version: string) => void;
   onRestart: () => void;
+  onReleaseNotes: () => void;
 }
 
-function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownload, onDownloadAnyway, onRemindLater, onSkip, onRestart }: StatusProps) {
+function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownload, onDownloadAnyway, onRemindLater, onSkip, onRestart, onReleaseNotes }: StatusProps) {
   const region = useRegion();
   if (!event) {
     return <p className={`text-sm ${MUTED}`}>Press Check for updates to look for a newer version on GitHub.</p>;
@@ -264,7 +266,7 @@ function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownloa
       );
 
     case 'UPDATE_AVAILABLE': {
-      const { version, notes } = event.payload;
+      const { version, notes, manualInstall } = event.payload;
       const skipped = skippedVersion === version;
       return (
         <div role="status" className={`${CARD} flex flex-col gap-4`}>
@@ -273,11 +275,15 @@ function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownloa
               New Version v{version} Available
             </span>
             {skipped && <span className={`text-xs ${MUTED}`}>You skipped this version. Background checks stay quiet for it.</span>}
+            {manualInstall && <span className={`text-xs ${MUTED}`}>This copy cannot install it by itself: the installer opens in your browser.</span>}
           </div>
           {notes && <p className="max-h-64 overflow-y-auto text-sm break-words whitespace-pre-line text-[#d4d4d8]">{notes}</p>}
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={onDownload} className={amberButton}>
-              <Download size={15} aria-hidden /> Download Now
+              <Download size={15} aria-hidden /> {manualInstall ? 'Download Installer' : 'Download Now'}
+            </button>
+            <button type="button" onClick={onReleaseNotes} className={ghostButton}>
+              <ExternalLink size={14} aria-hidden /> Release Notes
             </button>
             <button type="button" onClick={() => onRemindLater(version)} className={ghostButton}>
               Remind Me Later

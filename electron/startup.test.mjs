@@ -343,10 +343,11 @@ test('the updater is not loaded until a check or a download needs it', async (t)
   const scheduled = [];
   let loads = 0;
   const autoUpdater = { on() {}, checkForUpdates: async () => {} };
-  setupUpdater({
+  const { startBackgroundChecks } = setupUpdater({
     userData,
     ipc: { handle: (channel, fn) => handlers.set(channel, fn) },
-    electronApp: { isPackaged: true },
+    electronApp: { isPackaged: true, getVersion: () => '1.0.0' },
+    every: () => null,
     load: () => {
       loads += 1;
       return { autoUpdater };
@@ -355,6 +356,8 @@ test('the updater is not loaded until a check or a download needs it', async (t)
   });
   handlers.get('updater:set-channel')(null, 'beta');
   handlers.get('UPDATES_GET_STATE')();
+  assert.equal(scheduled.length, 0, 'no check before the console is shown');
+  startBackgroundChecks();
   assert.equal(loads, 0);
   assert.ok(scheduled[0].ms >= 10_000, 'the launch check waits');
   await handlers.get('CHECK_FOR_UPDATES')();

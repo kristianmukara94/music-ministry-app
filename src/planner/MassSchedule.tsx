@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, Check, Church, Clock, Languages, Loader2, Plus, X } from 'lucide-react';
 import { planStatusOf } from '../../shared/liturgical-calendar.js';
-import { requiredDateOf } from '../../shared/planner-prep.js';
+import { requiredDateOf, timeExampleFor, timePresetsFor } from '../../shared/planner-prep.js';
 import {
   MAX_MASS_LANGUAGE,
   MAX_MASS_TIME,
   SCHEDULE_LANGUAGES,
   TIME_PRESETS,
+  canonicalMassTime,
   findTimeConflict,
   isScheduleLanguage,
   normalizeMassLanguage,
@@ -107,12 +108,20 @@ function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => voi
  * The Holy Mass time and language: a free text time with one-tap presets, and English / Cebuano / Tagalog pills with Other for the operator's
  * own language. Controlled. Used by Create a plan, Add Another Holy Mass Schedule and the editor's Edit time & language.
  */
-export function ScheduleFields({ t, value, onChange, autoFocus = false }: { t: PlannerT; value: MassSchedule; onChange: (next: MassSchedule) => void; autoFocus?: boolean }) {
+export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoFocus = false }: {
+  t: PlannerT; value: MassSchedule; onChange: (next: MassSchedule) => void; autoFocus?: boolean;
+  /** The date being planned: its one-tap times are offered. */
+  iso?: string;
+  /** Shown just below the Holy Mass time. */
+  timeHint?: ReactNode;
+  /** Whether the day already has a Holy Mass at a one-tap time: that chip is marked as scheduled. */
+  taken?: (time: string) => boolean;
+}) {
   const language = value.massLanguage;
   // Other is open when the language is the operator's own, or when they picked Other and have not typed yet.
   const [otherOpen, setOtherOpen] = useState(() => language !== '' && !isScheduleLanguage(normalizeMassLanguage(language)));
   const isOther = otherOpen || (language !== '' && !isScheduleLanguage(normalizeMassLanguage(language)));
-  const timeShown = normalizeMassTime(value.massTime);
+  const timeShown = canonicalMassTime(value.massTime);
   return (
     <div className="flex flex-col gap-4">
       <label className={`flex flex-col gap-1.5 text-xs font-bold tracking-wide uppercase ${MUTED}`}>
@@ -121,25 +130,34 @@ export function ScheduleFields({ t, value, onChange, autoFocus = false }: { t: P
           autoFocus={autoFocus}
           maxLength={MAX_MASS_TIME}
           value={value.massTime}
-          placeholder={t('massTimePlaceholder')}
+          placeholder={iso ? t('massTimeExample', { times: timeExampleFor(iso) }) : t('massTimePlaceholder')}
           onChange={(e) => onChange({ ...value, massTime: e.target.value })}
           className={INPUT}
         />
         <span className="flex flex-wrap items-center gap-1.5 normal-case tracking-normal" role="group" aria-label={t('massTimeHint')}>
-          {TIME_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              aria-pressed={timeShown === preset}
-              onClick={() => onChange({ ...value, massTime: preset })}
-              className={`${CHIP} ${timeShown === preset ? CHIP_ON : CHIP_OFF}`}
-            >
-              {preset}
-            </button>
-          ))}
+          {(iso ? timePresetsFor(iso) : TIME_PRESETS).map((preset) => {
+            const on = timeShown === preset;
+            const used = taken?.(preset) ?? false;
+            return (
+              <button
+                key={preset}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange({ ...value, massTime: on ? '' : preset })}
+                title={used ? t('timeTaken') : undefined}
+                data-taken={used || undefined}
+                className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF} ${used ? 'inline-flex items-center gap-1 border-dashed' : ''} ${used && !on ? 'opacity-60' : ''}`}
+              >
+                {used && <Check size={12} strokeWidth={3} className="text-ok" aria-hidden />}
+                {preset}
+                {used && <span className="sr-only">, {t('timeTaken')}</span>}
+              </button>
+            );
+          })}
           <span className="text-xs font-medium">{t('massTimeHint')}</span>
         </span>
       </label>
+      {timeHint}
 
       <div className={`flex flex-col gap-1.5 text-xs font-bold tracking-wide uppercase ${MUTED}`}>
         <span className="inline-flex items-center gap-1.5" id="schedule-language-label"><Languages size={13} aria-hidden /> {t('scheduleLanguage')}</span>
@@ -194,7 +212,7 @@ export function ScheduleFields({ t, value, onChange, autoFocus = false }: { t: P
 function ScheduleRow({ t, plan, iso }: { t: PlannerT; plan: PlanSummary; iso: string }) {
   const time = normalizeMassTime(plan.massTime);
   const language = normalizeMassLanguage(plan.massLanguage);
-  const ready = planStatusOf(requiredDateOf(iso, plan.filledSlots), plan.filledSlots) === 'ready';
+  const ready = planStatusOf(requiredDateOf(iso, plan.filledSlots, plan), plan.filledSlots) === 'ready';
   return (
     <>
       <span className={`grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--cal-badge)] ${TEXT}`}>
@@ -347,7 +365,7 @@ export function ScheduleFormDialog({ t, mode, iso, dateLabel, initial, initialNa
               <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
             </label>
           )}
-          <ScheduleFields t={t} value={schedule} onChange={setSchedule} autoFocus />
+          <ScheduleFields t={t} iso={iso} value={schedule} onChange={setSchedule} autoFocus />
           {conflict && <TimeConflictBanner t={t} conflict={conflict} onOpenExisting={onOpenExisting} />}
           {error && !conflict && <p role="alert" className="rounded-lg border border-danger/50 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
           <div className="flex items-center justify-end gap-2">
@@ -384,6 +402,8 @@ export function ScheduleSwitcher({ t, plans, activeId, onPick, onAdd, onEdit }: 
       {plans.map((plan) => {
         const on = plan.id === activeId;
         const text = scheduleText(t, plan) || t('scheduleNoTime');
+        // The clock only for a Holy Mass with a time: otherwise its language, or the church when it has neither.
+        const Icon = plan.massTime?.trim() ? Clock : plan.massLanguage?.trim() ? Languages : Church;
         return (
           <button
             key={plan.id}
@@ -393,7 +413,7 @@ export function ScheduleSwitcher({ t, plans, activeId, onPick, onAdd, onEdit }: 
             onClick={() => (on ? onEdit() : onPick(plan.id))}
             className={`${pill} ${on ? 'border-accent bg-accent text-on-accent shadow' : 'border-fg/15 bg-panel-2 text-fg/80 hover:border-accent/60 hover:text-fg'}`}
           >
-            <Clock size={12} className="shrink-0" aria-hidden />
+            <Icon size={12} className="shrink-0" aria-hidden />
             <span className="truncate">{text}</span>
           </button>
         );

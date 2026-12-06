@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
+import { useReleaseMedia } from '../utils/useReleaseMedia';
 import {
   ChevronDown,
   Clock,
@@ -250,6 +252,8 @@ const readSample = () => {
 };
 
 const PREFS_KEY = 'apccmma.media.view';
+/** How long the grid waits after the last letter typed in the search box before it filters. */
+const SEARCH_DELAY_MS = 130;
 interface Prefs {
   sort: SortKey;
   mode: ViewMode;
@@ -316,6 +320,9 @@ export function MediaView() {
   const [loaded, setLoaded] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [query, setQuery] = useState('');
+  // The grid follows the search a moment after typing stops, so a large library is not refiltered and redrawn for every letter. The box
+  // itself stays on the live value.
+  const searchQuery = useDebouncedValue(query, SEARCH_DELAY_MS);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [look, setLook] = useState<Look>(DEFAULT_LOOK);
   const [menu, setMenu] = useState<MediaMenuState | null>(null);
@@ -669,7 +676,7 @@ export function MediaView() {
     const sel = prefs.selection;
     const inScope =
       sel.kind === 'folder' ? (m: MediaAsset) => m.folderId === sel.id : (QUICK.find((q) => q.id === sel.id) ?? QUICK[0]).test;
-    const needle = query.trim().toLowerCase();
+    const needle = searchQuery.trim().toLowerCase();
     const list = items.filter((m) => inScope(m) && (!needle || m.filename.toLowerCase().includes(needle)));
     const pixels = (m: MediaAsset) => {
       const x = meta.get(m.src);
@@ -682,7 +689,34 @@ export function MediaView() {
     else if (prefs.sort === 'resolution') list.sort((a, b) => pixels(b) - pixels(a));
     return list;
     // meta changes in place as details arrive; items is the trigger for a fresh probe, and the bump re-renders this view.
-  }, [items, prefs.selection, prefs.sort, query, meta, meta.size]);
+  }, [items, prefs.selection, prefs.sort, searchQuery, meta, meta.size]);
+
+  // The cards' actions. The cards are memoised, so they are handed one object that never changes; each call reaches this render's handlers
+  // through the ref, so no card ever acts on old state.
+  const latestActions = useRef<CardActions | null>(null);
+  latestActions.current = {
+    select: (m) => void select(m),
+    stage: (m) => stage(m, select(m)),
+    takeLive: (m) => takeLive(m, select(m)),
+    menu: (e, m) => openMenu(e, m),
+    menuButton: (e, m) => openMenuFromButton(e, m),
+    remove: (m) => void remove(m),
+    startRename: (m) => setRenamingId(m.id),
+    rename: (m, name) => void rename(m, name),
+  };
+  const cardActions = useMemo<CardActions>(
+    () => ({
+      select: (m) => latestActions.current?.select(m),
+      stage: (m) => latestActions.current?.stage(m),
+      takeLive: (m) => latestActions.current?.takeLive(m),
+      menu: (e, m) => latestActions.current?.menu(e, m),
+      menuButton: (e, m) => latestActions.current?.menuButton(e, m),
+      remove: (m) => latestActions.current?.remove(m),
+      startRename: (m) => latestActions.current?.startRename(m),
+      rename: (m, name) => latestActions.current?.rename(m, name),
+    }),
+    [],
+  );
 
   // The stage preview is never left empty: on opening, and on moving to another folder, the folder's on-screen item or else its first picture
   // or video is selected. Selecting only previews; nothing is staged.
@@ -910,10 +944,10 @@ export function MediaView() {
                 </span>
               </button>
             )}
-            {!loaded || (countdownView && visible.length === 0 && !query) ? null : items.length === 0 ? (
+            {!loaded || (countdownView && visible.length === 0 && !searchQuery) ? null : items.length === 0 ? (
               <EmptyLibrary title={t('emptyTitle')} body={t('emptyBody')} busy={busy} importLabel={busy ? t('importing') : t('importMedia')} onImport={() => void runImport(null)} />
             ) : visible.length === 0 ? (
-              <p className="py-10 text-center text-sm text-faint">{query ? `Nothing in ${scopeLabel} matches "${query}".` : `${scopeLabel} is empty. Drag media here from the grid, or import into it.`}</p>
+              <p className="py-10 text-center text-sm text-faint">{searchQuery ? `Nothing in ${scopeLabel} matches "${searchQuery}".` : `${scopeLabel} is empty. Drag media here from the grid, or import into it.`}</p>
             ) : (
               <ul className={prefs.mode === 'grid' ? 'grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3' : 'flex flex-col gap-1'}>
                 {visible.map((m) => (
@@ -925,16 +959,9 @@ export function MediaView() {
                     selected={m.id === selectedId}
                     isLive={background.live?.src === m.src}
                     isStaged={background.staged?.src === m.src && background.live?.src !== m.src}
-                    onSelect={() => void select(m)}
-                    onStage={() => stage(m, select(m))}
-                    onTakeLive={() => takeLive(m, select(m))}
-                    onMenu={(e) => openMenu(e, m)}
-                    onMenuButton={(e) => openMenuFromButton(e, m)}
-                    onDelete={() => void remove(m)}
+                    actions={cardActions}
                     folderName={folders.find((f) => f.id === m.folderId)?.name}
                     renaming={renamingId === m.id}
-                    onStartRename={() => setRenamingId(m.id)}
-                    onRename={(name) => void rename(m, name)}
                     deleteLabel={t('deleteLabel', { name: m.filename })}
                     editedLabel={t('edited')}
                   />
@@ -1315,23 +1342,43 @@ function Badge({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plai
   return <span className={`rounded px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-wide ${cls}`}>{children}</span>;
 }
 
-function AssetCard({
+/** The Inspector's audio preview. It plays in this window only; switching items lets the old file go at once. */
+function AudioPreview({ src }: { src: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useReleaseMedia(ref, src);
+  return <audio ref={ref} src={src} controls className="h-8 w-full" />;
+}
+
+/** What a media card can do. One object for the whole grid, the same on every render, so a card redraws only when its own item changes. */
+interface CardActions {
+  select: (m: MediaAsset) => void;
+  stage: (m: MediaAsset) => void;
+  takeLive: (m: MediaAsset) => void;
+  menu: (e: MouseEvent, m: MediaAsset) => void;
+  menuButton: (e: MouseEvent<HTMLButtonElement>, m: MediaAsset) => void;
+  remove: (m: MediaAsset) => void;
+  startRename: (m: MediaAsset) => void;
+  /** Null drops the typed name. */
+  rename: (m: MediaAsset, name: string | null) => void;
+}
+
+/** The muted preview played while the pointer rests on a video card. On leaving, its decoder and file are let go at once, not at the next collection. */
+function HoverPreview({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useReleaseMedia(ref, src);
+  return <video ref={ref} src={src} autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full object-cover" />;
+}
+
+const AssetCard = memo(function AssetCard({
   asset: m,
   mode,
   meta,
   selected,
   isLive,
   isStaged,
-  onSelect,
-  onStage,
-  onTakeLive,
-  onMenu,
-  onMenuButton,
-  onDelete,
+  actions,
   folderName,
   renaming,
-  onStartRename,
-  onRename,
   deleteLabel,
   editedLabel,
 }: {
@@ -1341,21 +1388,21 @@ function AssetCard({
   selected: boolean;
   isLive: boolean;
   isStaged: boolean;
-  onSelect: () => void;
-  onStage: () => void;
-  onTakeLive: () => void;
-  onMenu: (e: MouseEvent) => void;
-  onMenuButton: (e: MouseEvent<HTMLButtonElement>) => void;
-  onDelete: () => void;
+  actions: CardActions;
   /** The season or folder the item is filed in, shown as a badge. */
   folderName: string | undefined;
   renaming: boolean;
-  onStartRename: () => void;
-  /** Null drops the typed name. */
-  onRename: (name: string | null) => void;
   deleteLabel: string;
   editedLabel: string;
 }) {
+  const onSelect = () => actions.select(m);
+  const onStage = () => actions.stage(m);
+  const onTakeLive = () => actions.takeLive(m);
+  const onMenu = (e: MouseEvent) => actions.menu(e, m);
+  const onMenuButton = (e: MouseEvent<HTMLButtonElement>) => actions.menuButton(e, m);
+  const onDelete = () => actions.remove(m);
+  const onStartRename = () => actions.startRename(m);
+  const onRename = (name: string | null) => actions.rename(m, name);
   const [hover, setHover] = useState(false);
   const isAudio = m.mediaType === 'audio';
   const resolution = resolutionLabel(meta);
@@ -1455,9 +1502,7 @@ function AssetCard({
       >
         <Thumb asset={m} />
         {/* A moving preview while the pointer rests on a video. It is muted and plays in this window only. */}
-        {hover && m.mediaType === 'video' && (
-          <video src={m.src} autoPlay muted loop playsInline preload="auto" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
-        )}
+        {hover && m.mediaType === 'video' && <HoverPreview src={m.src} />}
         <span className="absolute top-1.5 left-1.5 flex gap-1">
           {stateBadge}
           {m.edited && <Badge tone="edited">{editedLabel}</Badge>}
@@ -1499,7 +1544,7 @@ function AssetCard({
       </div>
     </li>
   );
-}
+});
 
 function EmptyLibrary({ title, body, busy, importLabel, onImport }: { title: string; body: string; busy: boolean; importLabel: string; onImport: () => void }) {
   return (
@@ -1661,7 +1706,7 @@ function Inspector({
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-3">
               <Music size={28} aria-hidden className="text-faint" />
               {/* The preview plays in this window only. Projector output is unaffected. */}
-              <audio key={asset.src} src={asset.src} controls className="h-8 w-full" />
+              <AudioPreview key={asset.src} src={asset.src} />
             </div>
           ) : (
             <p className="absolute inset-0 grid place-items-center px-6 text-center text-xs text-white/70">Select media to preview it here.</p>

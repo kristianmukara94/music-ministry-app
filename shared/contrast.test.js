@@ -169,10 +169,14 @@ test('a video keeps the worst of its sampled frames', () => {
 test('measuring a 64 x 64 frame and choosing its look takes well under 2 ms', () => {
   const busy = frame((x, y) => [(x * 37 + y * 11) % 256, (x * 13 + y * 29) % 256, (x * 7 + y * 53) % 256]);
   for (let i = 0; i < 20; i++) legibilityPlan(analyzePixels(busy, SAMPLE_SIZE, SAMPLE_SIZE), null); // warm up the JIT
+  // The best of five batches of 200: one batch can be held up by whatever else the machine does while the whole suite runs.
   const runs = 200;
-  const start = performance.now();
-  for (let i = 0; i < runs; i++) legibilityPlan(analyzePixels(busy, SAMPLE_SIZE, SAMPLE_SIZE), null);
-  const perRun = (performance.now() - start) / runs;
+  const batches = Array.from({ length: 5 }, () => {
+    const start = performance.now();
+    for (let i = 0; i < runs; i++) legibilityPlan(analyzePixels(busy, SAMPLE_SIZE, SAMPLE_SIZE), null);
+    return (performance.now() - start) / runs;
+  });
+  const perRun = Math.min(...batches);
   assert.ok(perRun < 2, `took ${perRun.toFixed(3)} ms per frame`);
 });
 

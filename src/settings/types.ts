@@ -83,6 +83,12 @@ export interface UpdateInfo {
   releaseDate: string | null;
   /** Release notes as plain text with their line breaks kept. Shortened in the main process, and empty when the release has none. */
   notes: string;
+  /** The GitHub release page, opened by Release Notes. */
+  releaseUrl?: string | null;
+  /** The installer to download in the browser. Set when the update was found through the GitHub Releases fallback. */
+  downloadUrl?: string | null;
+  /** True when this build cannot install the update itself: the operator downloads the installer instead. */
+  manualInstall?: boolean;
 }
 
 export interface UpdateProgress {
@@ -146,6 +152,15 @@ export interface UpdatesApi {
   setPauseOnMetered(enabled: boolean): Promise<void>;
   /** The last five published releases, newest first. */
   getReleaseHistory(): Promise<ReleaseSummary[]>;
+  /** Opens the release page of the update found by the last check in the browser. */
+  openReleasePage(): Promise<void>;
+  /** Opens the installer download of the update found by the last check in the browser. */
+  openDownloadPage(): Promise<void>;
   /** Returns an unsubscribe function. */
   onEvent(callback: (event: UpdateEvent) => void): () => void;
+  /** Aliases of check, download, restart and onEvent. */
+  checkForUpdates(): Promise<void>;
+  downloadUpdate(force?: boolean): Promise<void>;
+  installUpdate(): Promise<void>;
+  onUpdateStatus(callback: (event: UpdateEvent) => void): () => void;
 }

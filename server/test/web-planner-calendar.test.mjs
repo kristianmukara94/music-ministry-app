@@ -658,7 +658,8 @@ test('the four parts with numbered slot rows: song pills with keys, cues, Move u
   assert.match(html, /data-select-row="s1" aria-pressed="true"/);
   assert.match(html, /<span class="lp-slot-num"><span class="sr-only">Slot <\/span>1<\/span>/);
   assert.match(html, /<span class="lp-slot-name">Entrance Hymn<\/span>/);
-  assert.match(html, /<li class="lp-pill is-list"><span class="lp-pill-icon" aria-hidden="true">♪<\/span><span class="lp-pill-title">Sample Song Title<\/span><span class="lp-pill-key">E<\/span>/);
+  // The phone layer (mass-mobile.js) adds the pill's index and a phone-only drag grip before the icon; the desktop layout hides the grip.
+  assert.match(html, /<li class="lp-pill is-list" data-entry-index="0"><button type="button" class="mp-only mp-grip" data-grip="s1" data-index="0" aria-label="Reorder Sample Song Title\. Drag, or press Alt and an arrow key\."><span aria-hidden="true">⋮⋮<\/span><\/button><span class="lp-pill-icon" aria-hidden="true">♪<\/span><span class="lp-pill-title">Sample Song Title<\/span><span class="lp-pill-key">E<\/span>/);
   assert.match(html, /<span class="lp-pill-title">Sample &lt;Typed&gt; Note<\/span>/);
   assert.match(html, /data-move-entry="0" data-delta="-1" data-for="s1" aria-label="Move up: Sample Song Title" disabled>↑/);
   assert.match(html, /data-move-entry="0" data-delta="1" data-for="s1" aria-label="Move down: Sample Song Title">↓/);

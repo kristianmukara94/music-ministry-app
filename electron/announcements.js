@@ -33,6 +33,7 @@ import { MEDIA_SCHEME, installMediaProtocol, registerMediaRoute } from './protoc
 import { assetRootFor, migrateAbsolutePaths, relPath, resolveAsset, setActiveAssetRoot } from './assets.js';
 import { ensureIncrementalAutoVacuum, preMigrationBackup } from './db-backup-manager.js';
 import { applyMainDbPragmas } from './db-pragmas.js';
+import { ensureLookupIndexes } from './db-lookup-indexes.js';
 
 const SEED_FOLDERS = ['CBCP Oratio Imperata', 'Second Collections', 'Parish Bulletins', 'Mass Sponsors'];
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg']);
@@ -221,6 +222,9 @@ export function openDatabase(dbPath, { backupsDir = null } = {}) {
         db.pragma(`user_version = ${applied + i + 1}`);
       })();
     });
+
+    // Indexes for the plan lists' date lookups; idempotent, and skipped for a table or column that is not there.
+    ensureLookupIndexes(db);
 
     const seed = db.prepare('INSERT OR IGNORE INTO announcement_folders (name) VALUES (?)');
     db.transaction(() => SEED_FOLDERS.forEach((name) => seed.run(name)))();

@@ -239,7 +239,9 @@ test('Song Lyrics GO LIVE NOW reads the session copy and never writes the librar
   assert.match(body, /goLiveNowActions\(/, 'it goes out through the shared actions');
   assert.match(body, /setUi\(\{ lyricsGoLive: true \}\)/, 'Go Live is armed, so the chips go straight out');
   assert.doesNotMatch(body, /\bapi\.|bridge\.lyrics|setStyle|saveSetlist|editLyrics|splitStanza|setLiveStanzas/, 'nothing is written');
-  assert.match(view, /onClick=\{\(e\) => void handleGoLiveNow\(h, e\.shiftKey\)\}/, 'every library card has the button');
+  // The library cards are SongRow (memoised); the button reaches handleGoLiveNow through the row actions.
+  assert.match(view, /goLiveNow: \(summary, force\) => void handleGoLiveNow\(summary, force\)/);
+  assert.match(read('src/lyrics/SongRow.tsx'), /onClick=\{\(e\) => actions\.goLiveNow\(h, e\.shiftKey\)\}/, 'every library card has the button');
   assert.match(view, /<LiveOutputCard\b/, 'Live Cues shows what the projector shows');
   assert.match(view, /<LiveStatusBadge\b/, 'the header shows the live status');
 });
