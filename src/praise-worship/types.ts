@@ -8,12 +8,28 @@ export interface PwSessionSummary {
   liturgicalDate: string;
   createdAt: string;
   segmentCount: number;
+  /** The optional time as typed ("7:00 PM"); '' for none. */
+  sessionTime: string;
+  /** 'English', 'Tagalog' or 'Cebuano'; '' for none. */
+  sessionLanguage: string;
+}
+
+/** A new session. With `copyFrom`, it takes that session's lineup in place of the template's. */
+export interface PwSessionDraft {
+  name: string;
+  liturgicalDate: string;
+  templateId?: number;
+  sessionTime?: string;
+  sessionLanguage?: string;
+  copyFrom?: number;
 }
 
 export interface PwSession {
   id: number;
   name: string;
   liturgicalDate: string;
+  sessionTime: string;
+  sessionLanguage: string;
   groups: PwGroup[];
   segments: PwSegment[];
 }
@@ -27,6 +43,8 @@ export interface PwTemplate extends PwTemplateData {
 export interface PwSessionInput {
   name?: string;
   liturgicalDate?: string;
+  sessionTime?: string;
+  sessionLanguage?: string;
   groups?: PwGroup[];
   segments: PwSegment[];
 }
@@ -34,7 +52,7 @@ export interface PwSessionInput {
 export interface PwApi {
   listSessions(): Promise<PwSessionSummary[]>;
   /** Without `templateId`, the session starts from the built-in lineup. */
-  createSession(input: { name: string; liturgicalDate: string; templateId?: number }): Promise<PwSession>;
+  createSession(input: PwSessionDraft): Promise<PwSession>;
   getSession(id: number): Promise<PwSession>;
   saveSession(id: number, input: PwSessionInput): Promise<PwSession>;
   deleteSession(id: number): Promise<boolean>;

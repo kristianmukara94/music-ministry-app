@@ -25,6 +25,7 @@ import { databaseCounts } from './db-check.js';
 import { backupsDirFor, incrementalVacuum, listBackups, recoverDatabase, takeDailyBackup } from './db-backup-manager.js';
 import { createHealthReader, createWriteMeter } from './system-health.js';
 import { purgeDeletedHymns, setupLyrics } from './lyrics.js';
+import { setupSongBundle } from './song-bundle.js';
 import { setupSpontaneousLog } from './spontaneous-log.js';
 import { announceMassOrderChange, setupMassOrderTexts } from './mass-order.js';
 import { registerLyricsImport } from './lyrics-import.js';
@@ -2002,7 +2003,7 @@ app.whenReady().then(() => {
     clearInterval(maintenanceTimer);
   });
   // A hymn saved here asks the song sync for a send soon, instead of waiting for its next timer tick.
-  setupLyrics(announcements.db, {
+  const hymnEvents = {
     onHymnChanged: () => songSync.notify(),
     // Every window reloads the song, so the planners and the lineup show the new lyrics without a restart.
     onLyricsChanged: (id) => {
@@ -2010,7 +2011,9 @@ app.whenReady().then(() => {
         if (!win.isDestroyed()) win.webContents.send('lyrics:changed', id);
       }
     },
-  });
+  };
+  setupLyrics(announcements.db, hymnEvents);
+  setupSongBundle(announcements.db, hymnEvents);
   // Hymns deleted more than 30 days ago are removed from this laptop, at start and then once a day. Local only: nothing is sent.
   const purgeRecycled = () => {
     try {

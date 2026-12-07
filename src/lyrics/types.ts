@@ -1,3 +1,4 @@
+import type { SongImportMode } from '../../shared/song-bundle';
 import type { SourceLine } from '../../shared/song-batch.js';
 import type { TextStyle } from '../../shared/text-style';
 import type { CleanupSong } from '../../shared/hymnal-cleanup.js';
@@ -156,7 +157,39 @@ export interface SongCategory {
   targetMode: CategoryTargetMode;
 }
 
+/** What importing a song file would do, shown before anything is written. */
+export interface SongImportPreview {
+  token: string;
+  file: string;
+  added: number;
+  updated: number;
+  unchanged: number;
+  /** Of the added songs, how many were deleted here and come back. */
+  restored: number;
+  /** Entries in the file with no title. */
+  invalid: number;
+  /** Titles of entries that repeat another song and are not added twice. */
+  duplicates: string[];
+  /** Songs to be updated that were changed here after the file's copy. */
+  newerHere: string[];
+  newCategories: string[];
+}
+
+export interface SongImportResult {
+  added: number;
+  updated: number;
+  unchanged: number;
+  /** Existing songs left as they were because only new songs were asked for. */
+  kept: number;
+}
+
 export interface LyricsApi {
+  /** Saves the songs in `ids` (null: every song) to a song file. Null when the save dialog is cancelled. */
+  exportSongs(ids: number[] | null): Promise<{ count: number; file: string } | null>;
+  /** Picks a song file and says what importing it would do. Null when the file dialog is cancelled. */
+  importSongsPreview(): Promise<SongImportPreview | null>;
+  importSongsApply(token: string, mode: SongImportMode): Promise<SongImportResult>;
+  importSongsCancel(token: string): Promise<void>;
   /** Calls the handler with a song's id after that song changes, in any window. Returns a function that stops listening. */
   onChanged(handler: (id: number) => void): () => void;
   listHymns(filter: HymnFilter): Promise<HymnSummary[]>;

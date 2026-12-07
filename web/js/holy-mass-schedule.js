@@ -1,6 +1,6 @@
 // Holy Mass schedules: the time and the language of each Holy Mass plan, so several Holy Masses on one day (6:00 AM English, 8:00 AM Cebuano,
 // 9:30 AM Tagalog) can be told apart and listed in the order they are celebrated. Pure, so the database, the planner, Go Live and the tests
-// share it. Praise & Worship sessions have no schedule.
+// share it. Praise & Worship sessions keep their own optional time and language (shared/pw-session.js).
 //
 // `massTime` is what the operator typed ("6:00 AM", "06:00", "17:30"): it is kept as typed and only parsed for sorting. `massLanguage` is
 // 'English', 'Cebuano', 'Tagalog' or the operator's own text. A plan made before schedules has both blank and reads as it always did.

@@ -9,7 +9,7 @@ import { liveLyrics } from '../live/liveSongEdits';
 import type { Hymn } from '../lyrics/types';
 import type { Note } from '../notes/types';
 import type { LectionaryDay } from '../lectionary/types';
-import type { PwSession, PwSessionSummary, PwTemplate } from './types';
+import type { PwSession, PwSessionDraft, PwSessionSummary, PwTemplate } from './types';
 
 export type PwTab = 'plan' | 'live' | 'outputs';
 
@@ -181,7 +181,7 @@ export async function openSession(id: number) {
 }
 
 /** Makes a session and opens it. Resolves to the new session, so the Planner can mark it as the plan it has open. */
-export async function createSession(input: { name: string; liturgicalDate: string; templateId?: number }) {
+export async function createSession(input: PwSessionDraft) {
   const session = await api.createSession(input);
   setPw({ sessions: await api.listSessions(), selected: 0 });
   await showSession(session);
@@ -225,7 +225,8 @@ async function saveNow() {
   const serial = editSerial;
   setPw({ saveState: 'saving' });
   try {
-    const saved = await api.saveSession(session.id, { name: session.name, liturgicalDate: session.liturgicalDate, segments: session.segments });
+    const { name, liturgicalDate, sessionTime, sessionLanguage, segments } = session;
+    const saved = await api.saveSession(session.id, { name, liturgicalDate, sessionTime, sessionLanguage, segments });
     if (serial === editSerial) {
       setPw({ saveState: 'saved', error: null });
       // Keeps the server's stale flags and ids without disturbing the selection.
@@ -312,7 +313,7 @@ export function removeCard(index: number) {
   commitSegments(result.segments, result.index);
 }
 
-export function updateSession(patch: { name?: string; liturgicalDate?: string }) {
+export function updateSession(patch: { name?: string; liturgicalDate?: string; sessionTime?: string; sessionLanguage?: string }) {
   const { session } = usePw.getState();
   if (!session) return;
   setPw({ session: { ...session, ...patch } });

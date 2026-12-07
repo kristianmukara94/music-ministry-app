@@ -104,7 +104,7 @@ test('the bar shows a live count, a Clear filters button only while a filter is 
   assert.match(bar, /\{filter\.narrowed && \(/);
   assert.match(bar, /onClick=\{filter\.clearFilters\}/);
   const page = read('src/lyrics/SongLyrics.tsx');
-  assert.match(page, /<SongFilterBar filter=\{filter\} t=\{t\} \/>/);
+  assert.match(page, /<SongFilterBar filter=\{filter\} t=\{t\} /);
   assert.match(page, /scrollTo\(\{ top: 0 \}\)/);
   assert.match(page, /\[filter\.scope, filter\.songCategory, filter\.language\]/);
   assert.match(read('src/lyrics/CategorySelectGroup.tsx'), /mode === 'filter' \?[\s\S]*?byScope\.map/, 'a filter lists the categories grouped under their scope');

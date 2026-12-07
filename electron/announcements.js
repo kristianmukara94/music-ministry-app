@@ -22,7 +22,7 @@ import { CALENDAR_DAY_NOTE_MIGRATIONS } from './calendar-notes.js';
 import { ROSARY_CONCLUDING_MIGRATIONS, ROSARY_LITANY_MIGRATIONS, ROSARY_ST_MICHAEL_MIGRATIONS } from './rosary.js';
 import { BIBLE_MIGRATIONS, BIBLE_NABRE_MIGRATIONS } from './bible-seed.js';
 import { ROSARY_MIGRATIONS } from './rosary.js';
-import { PW_MIGRATIONS } from './pw-sessions.js';
+import { PW_MIGRATIONS, PW_SCHEDULE_MIGRATIONS } from './pw-sessions.js';
 import { SONG_CATEGORY_MIGRATIONS, SONG_CATEGORY_MODE_MIGRATIONS, SONG_SCOPE_MIGRATIONS } from './song-categories.js';
 import { TRANSFER_MIGRATIONS } from './transfer.js';
 import { PLAN_SYNC_MIGRATIONS } from './plan-sync-schema.js';
@@ -171,6 +171,7 @@ const ALL_MIGRATIONS = [
   ...BIBLE_NABRE_MIGRATIONS,
   ...MEDIA_STARTER_MIGRATIONS,
   ...HYMN_CODE_MIGRATIONS,
+  ...PW_SCHEDULE_MIGRATIONS,
 ];
 
 const SLIDE_SELECT = `

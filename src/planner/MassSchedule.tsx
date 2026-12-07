@@ -106,9 +106,11 @@ function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => voi
 
 /**
  * The Holy Mass time and language: a free text time with one-tap presets, and English / Cebuano / Tagalog pills with Other for the operator's
- * own language. Controlled. Used by Create a plan, Add Another Holy Mass Schedule and the editor's Edit time & language.
+ * own language. Controlled. Used by Create a plan, Add Another Holy Mass Schedule and the editor's Edit time & language. Create a Praise &
+ * Worship plan passes its own label, times, example, languages and hint, and no Other.
  */
-export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoFocus = false }: {
+export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoFocus = false, timeLabel, presets, example, languages = SCHEDULE_LANGUAGES, allowOther = true, languageHint }: {
+  timeLabel?: string; presets?: readonly string[]; example?: string; languages?: readonly string[]; allowOther?: boolean; languageHint?: string;
   t: PlannerT; value: MassSchedule; onChange: (next: MassSchedule) => void; autoFocus?: boolean;
   /** The date being planned: its one-tap times are offered. */
   iso?: string;
@@ -122,20 +124,23 @@ export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoF
   const [otherOpen, setOtherOpen] = useState(() => language !== '' && !isScheduleLanguage(normalizeMassLanguage(language)));
   const isOther = otherOpen || (language !== '' && !isScheduleLanguage(normalizeMassLanguage(language)));
   const timeShown = canonicalMassTime(value.massTime);
+  // A caller's own example stands in for the Holy Mass one below.
+  const ownExample: { placeholder?: string } = example ? { placeholder: example } : {};
   return (
     <div className="flex flex-col gap-4">
       <label className={`flex flex-col gap-1.5 text-xs font-bold tracking-wide uppercase ${MUTED}`}>
-        <span className="inline-flex items-center gap-1.5"><Clock size={13} aria-hidden /> {t('massTime')}</span>
+        <span className="inline-flex items-center gap-1.5"><Clock size={13} aria-hidden /> {timeLabel ?? t('massTime')}</span>
         <input
           autoFocus={autoFocus}
           maxLength={MAX_MASS_TIME}
           value={value.massTime}
           placeholder={iso ? t('massTimeExample', { times: timeExampleFor(iso) }) : t('massTimePlaceholder')}
+          {...ownExample}
           onChange={(e) => onChange({ ...value, massTime: e.target.value })}
           className={INPUT}
         />
         <span className="flex flex-wrap items-center gap-1.5 normal-case tracking-normal" role="group" aria-label={t('massTimeHint')}>
-          {(iso ? timePresetsFor(iso) : TIME_PRESETS).map((preset) => {
+          {(presets ?? (iso ? timePresetsFor(iso) : TIME_PRESETS)).map((preset) => {
             const on = timeShown === preset;
             const used = taken?.(preset) ?? false;
             return (
@@ -162,7 +167,7 @@ export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoF
       <div className={`flex flex-col gap-1.5 text-xs font-bold tracking-wide uppercase ${MUTED}`}>
         <span className="inline-flex items-center gap-1.5" id="schedule-language-label"><Languages size={13} aria-hidden /> {t('scheduleLanguage')}</span>
         <div role="group" aria-labelledby="schedule-language-label" className="flex flex-wrap gap-1.5 normal-case tracking-normal">
-          {SCHEDULE_LANGUAGES.map((name) => {
+          {languages.map((name) => {
             const on = !isOther && normalizeMassLanguage(language) === name;
             return (
               <button
@@ -179,7 +184,7 @@ export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoF
               </button>
             );
           })}
-          <button
+          {allowOther && <button
             type="button"
             aria-pressed={isOther}
             onClick={() => {
@@ -189,7 +194,7 @@ export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoF
             className={`${CHIP} h-9 px-4 text-sm ${isOther ? CHIP_ON : CHIP_OFF}`}
           >
             {t('lang_Other')}
-          </button>
+          </button>}
         </div>
         {isOther && (
           <input
@@ -202,7 +207,7 @@ export function ScheduleFields({ t, value, onChange, iso, timeHint, taken, autoF
             className={INPUT}
           />
         )}
-        <span className="text-xs font-medium normal-case tracking-normal">{t('scheduleTextsHint')}</span>
+        <span className="text-xs font-medium normal-case tracking-normal">{languageHint ?? t('scheduleTextsHint')}</span>
       </div>
     </div>
   );

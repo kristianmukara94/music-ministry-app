@@ -102,6 +102,12 @@ contextBridge.exposeInMainWorld('apcc', {
     setStyle: (id, style) => ipcRenderer.invoke('lyrics:setStyle', id, style),
     saveDefaultSlides: (id, slides) => ipcRenderer.invoke('lyrics:saveDefaultSlides', id, slides),
     importFile: () => ipcRenderer.invoke('lyrics:importFile'),
+    /** Saves the songs in `ids` (null: every song) to a song file. Resolves to null when the save dialog is cancelled. */
+    exportSongs: (ids) => ipcRenderer.invoke('lyrics:exportSongs', ids),
+    /** Picks a song file and says what importing it would do. Nothing is written. */
+    importSongsPreview: () => ipcRenderer.invoke('lyrics:importSongsPreview'),
+    importSongsApply: (token, mode) => ipcRenderer.invoke('lyrics:importSongsApply', token, mode),
+    importSongsCancel: (token) => ipcRenderer.invoke('lyrics:importSongsCancel', token),
     /** Opens the file picker for a Word or text file of many songs. Resolves to its path, or null. */
     pickBatchFile: () => ipcRenderer.invoke('lyrics:pickBatchFile'),
     /** Reads a Word or text file of many songs, as lines. */

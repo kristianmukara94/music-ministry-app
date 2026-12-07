@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import { CHAIN_TEXT_TYPES, DEFAULT_CUES, DEFAULT_TEMPLATE, MAX_CHAIN, MAX_CHAIN_TEXT, MAX_PICTURES, MAX_SONGS, PW_TYPES, mergeSplitCards, segmentFromTemplate } from '../shared/pw.js';
 import { recordTombstone } from './plan-sync-schema.js';
 import { copyName } from './plan-appearance.js';
+import { normalizeMassLanguage, normalizeMassTime } from '../shared/mass-schedule.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
@@ -61,6 +62,12 @@ export const PW_MIGRATIONS = [
     PRIMARY KEY (hymn_id, segment_key)
   );
   `,
+];
+
+/** Each session's optional time as typed ("7:00 PM") and language ('English', 'Tagalog', 'Cebuano'). Blank on sessions made before. */
+export const PW_SCHEDULE_MIGRATIONS = [
+  `ALTER TABLE pw_sessions ADD COLUMN session_time TEXT NOT NULL DEFAULT '';`,
+  `ALTER TABLE pw_sessions ADD COLUMN session_language TEXT NOT NULL DEFAULT '';`,
 ];
 
 const parseJson = (text, fallback) => {
@@ -205,12 +212,16 @@ function cleanSegments(list, groupKeys) {
 
 /** Session data access. Pure: takes a database handle. */
 export function createPwService(db) {
+  // Whether this database keeps session times (PW_SCHEDULE_MIGRATIONS). A test database built from part of the migration list may not.
+  const hasScheduleColumns = db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('pw_sessions') WHERE name IN ('session_time', 'session_language')").get().n === 2;
+  const SCHEDULE = hasScheduleColumns ? 's.session_time AS sessionTime, s.session_language AS sessionLanguage' : "'' AS sessionTime, '' AS sessionLanguage";
   const q = {
     sessions: db.prepare(`
-      SELECT s.id, s.name, s.liturgical_date AS liturgicalDate, s.created_at AS createdAt,
+      SELECT s.id, s.name, s.liturgical_date AS liturgicalDate, s.created_at AS createdAt, ${SCHEDULE},
              (SELECT COUNT(*) FROM pw_segments g WHERE g.session_id = s.id) AS segmentCount
       FROM pw_sessions s ORDER BY s.liturgical_date DESC, s.id DESC`),
-    session: db.prepare('SELECT id, name, liturgical_date AS liturgicalDate, groups FROM pw_sessions WHERE id = ?'),
+    session: db.prepare(`SELECT s.id, s.name, s.liturgical_date AS liturgicalDate, s.groups, ${SCHEDULE} FROM pw_sessions s WHERE s.id = ?`),
+    ...(hasScheduleColumns ? { setSchedule: db.prepare('UPDATE pw_sessions SET session_time = ?, session_language = ? WHERE id = ?') } : {}),
     insertSession: db.prepare('INSERT INTO pw_sessions (name, liturgical_date, groups) VALUES (?, ?, ?)'),
     updateSession: db.prepare('UPDATE pw_sessions SET name = ?, liturgical_date = ?, groups = ? WHERE id = ?'),
     deleteSession: db.prepare('DELETE FROM pw_sessions WHERE id = ?'),
@@ -241,7 +252,8 @@ export function createPwService(db) {
   const requireSession = (id) => {
     const row = q.session.get(id);
     if (!row) throw new Error('That session no longer exists.');
-    return { id: row.id, name: row.name, liturgicalDate: row.liturgicalDate, groups: parseJson(row.groups, []) };
+    const { sessionTime, sessionLanguage } = row;
+    return { id: row.id, name: row.name, liturgicalDate: row.liturgicalDate, sessionTime, sessionLanguage, groups: parseJson(row.groups, []) };
   };
 
   /** Operator-only notes are private, so they never count as a projectable prayer. */
@@ -316,30 +328,40 @@ export function createPwService(db) {
       return q.sessions.all();
     },
 
-    /** Creates a session from a template: the built-in one when `templateId` is absent. */
+    /**
+     * Creates a session from a template: the built-in one when `templateId` is absent. With `copyFrom`, the lineup is that session's
+     * instead: its groups and cards with their songs, prayers, leaders, cues and notes, less anything deleted since.
+     */
     createSession(input = {}) {
       const name = cleanText(input.name, MAX_NAME, 'Session name');
       if (!name) throw new Error(`Session name must be 1 to ${MAX_NAME} characters.`);
       const liturgicalDate = String(input.liturgicalDate ?? '');
       if (!DATE.test(liturgicalDate)) throw new Error('Date must be in the form YYYY-MM-DD.');
-      const row = input.templateId != null ? q.template.get(Number(input.templateId)) : q.template.get(q.builtIn.get()?.id ?? -1);
-      if (!row) throw new Error('That template no longer exists.');
-      const template = toTemplate(row);
-      const groups = cleanGroups(template.groups);
-      // Template songs or prayers deleted since the template was saved are dropped, so the new session starts clean.
-      const segments = cleanSegments(template.segments.map(segmentFromTemplate), groups.map((g) => g.key)).map((s) => ({
+      let source;
+      if (input.copyFrom != null) {
+        source = this.getSession(Number(input.copyFrom));
+      } else {
+        const row = input.templateId != null ? q.template.get(Number(input.templateId)) : q.template.get(q.builtIn.get()?.id ?? -1);
+        if (!row) throw new Error('That template no longer exists.');
+        const template = toTemplate(row);
+        source = { groups: template.groups, segments: template.segments.map(segmentFromTemplate) };
+      }
+      const groups = cleanGroups(source.groups);
+      // Songs or prayers deleted since the template or the copied session was saved are dropped, so the new session starts clean.
+      const segments = cleanSegments(source.segments, groups.map((g) => g.key)).map((s) => ({
         ...s,
         content: pruneContent(s.content),
       }));
       const id = db.transaction(() => {
         const { lastInsertRowid } = q.insertSession.run(name, liturgicalDate, JSON.stringify(groups));
+        if (hasScheduleColumns) q.setSchedule.run(normalizeMassTime(input.sessionTime), normalizeMassLanguage(input.sessionLanguage), Number(lastInsertRowid));
         writeSegments(Number(lastInsertRowid), segments);
         return Number(lastInsertRowid);
       })();
       return this.getSession(id);
     },
 
-    /** Copies a session: its groups, segments (songs, prayers, cues, notes) and Plan Appearance, on the same day, named "<name> (Copy)". */
+    /** Copies a session: its time, language, groups, segments (songs, prayers, cues, notes) and Plan Appearance, on the same day, named "<name> (Copy)". */
     duplicateSession(id) {
       const session = requireSession(id);
       const columns = (table, skip) => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name).filter((c) => !skip.includes(c));
@@ -348,6 +370,7 @@ export function createPwService(db) {
       const made = db.transaction(() => {
         const { lastInsertRowid } = q.insertSession.run(copyName(session.name, MAX_NAME), session.liturgicalDate, JSON.stringify(session.groups));
         const newId = Number(lastInsertRowid);
+        if (hasScheduleColumns) q.setSchedule.run(session.sessionTime, session.sessionLanguage, newId);
         if (sessionColumns.has('appearance_json')) db.prepare('UPDATE pw_sessions SET appearance_json = (SELECT appearance_json FROM pw_sessions WHERE id = ?) WHERE id = ?').run(id, newId);
         db.prepare(`INSERT INTO pw_segments (session_id, ${segmentColumns}) SELECT ?, ${segmentColumns} FROM pw_segments WHERE session_id = ? ORDER BY display_order, id`).run(newId, id);
         return newId;
@@ -391,11 +414,14 @@ export function createPwService(db) {
       const liturgicalDate = input.liturgicalDate === undefined ? current.liturgicalDate : String(input.liturgicalDate);
       if (!DATE.test(liturgicalDate)) throw new Error('Date must be in the form YYYY-MM-DD.');
       const groups = input.groups === undefined ? current.groups : cleanGroups(input.groups);
+      const sessionTime = input.sessionTime === undefined ? current.sessionTime : normalizeMassTime(input.sessionTime);
+      const sessionLanguage = input.sessionLanguage === undefined ? current.sessionLanguage : normalizeMassLanguage(input.sessionLanguage);
       // A lineup pulled by an older version can hold a split card ("worship.2"): it is folded back onto its step's card, so the save goes through.
       const segments = cleanSegments(mergeSplitCards(Array.isArray(input.segments) ? input.segments : []), groups.map((g) => g.key));
       segments.forEach(requireContent);
       db.transaction(() => {
         q.updateSession.run(name, liturgicalDate, JSON.stringify(groups), id);
+        if (hasScheduleColumns) q.setSchedule.run(sessionTime, sessionLanguage, id);
         writeSegments(id, segments);
       })();
       return this.getSession(id);

@@ -9,6 +9,7 @@ import type { PwSessionSummary } from '../praise-worship/types';
 import { NO_DRAG } from '../components/appRegion';
 import { cellScheduleBadges, compareMassSchedules, hasSchedule, massDayAction, parseMassTime, scheduleLabel, planLanguageForSchedule, scheduleLanguageForPlan } from '../../shared/mass-schedule.js';
 import { massLanguageOf } from '../../shared/mass-language.js';
+import { PW_LANGUAGES, PW_NAME_PRESETS, PW_TIME_PRESETS, matchesPresetName, previousPwSessions, sessionSchedule, withoutCopySuffix } from '../../shared/pw-session.js';
 import { forgetWeekdaySlot, isEveryDaySlot, rememberWeekdaySlots, weekdaySlots } from '../../shared/service-schedule.js';
 import { dateOfIso, sundayCycleOf } from '../../shared/liturgical-day.js';
 import { seasonOf } from '../../shared/liturgical-season.js';
@@ -175,10 +176,16 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
     for (const list of byDate.values()) list.sort(compareMassSchedules);
     return byDate;
   }, [massPlans]);
-  const pwByDate = useMemo(() => groupByDate(pwSessions), [pwSessions]);
+  // A day's sessions in the order they are held, as Holy Masses are.
+  const pwByDate = useMemo(() => {
+    const byDate = groupByDate(pwSessions);
+    for (const list of byDate.values()) list.sort((a, b) => compareMassSchedules(sessionSchedule(a), sessionSchedule(b)));
+    return byDate;
+  }, [pwSessions]);
   const plansOn = (iso: string): DayPlan[] => [
     ...(massByDate.get(iso) ?? []).map((p) => ({ kind: 'mass' as const, id: p.id, name: p.name })),
-    ...(pwByDate.get(iso) ?? []).map((s) => ({ kind: 'pw' as const, id: s.id, name: s.name })),
+    // A session's time and language go with its name, so two of one name on a day are told apart.
+    ...(pwByDate.get(iso) ?? []).map((s) => ({ kind: 'pw' as const, id: s.id, name: [scheduleText(t, sessionSchedule(s)), s.name].filter(Boolean).join(' · ') })),
   ];
 
   // The day whose plans are listed in the popover, and where it opens.
@@ -209,6 +216,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
   const monthName = new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(month.year, month.month, 1));
   const weekdayNames = weeks[0].map((iso) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(`${iso}T12:00:00`)));
   const weekdayLong = weeks[0].map((iso) => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(`${iso}T12:00:00`)));
+  const weekdayLongOf = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(`${iso}T12:00:00`));
   const longDate = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${iso}T12:00:00`));
   const shift = (delta: number) => {
     const next = new Date(month.year, month.month + delta, 1);
@@ -297,20 +305,24 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
   const pwBadge = (session: PwSessionSummary) => {
     const progress = pwProgress.get(session.id);
     const ready = progress !== undefined && progress.total > 0 && progress.ready === progress.total;
+    // The time and language, when the session has them, tell a day's sessions apart.
+    const schedule = sessionSchedule(session);
+    const label = scheduleLabel(schedule, { short: true });
+    const tip = [scheduleText(t, schedule), session.name].filter(Boolean).join('\n');
     return (
       <button
         key={`pw:${session.id}`}
         type="button"
         onClick={() => onOpen({ kind: 'pw', id: session.id })}
-        aria-label={`${t('calOpenPw')}: ${session.name}`}
-        title={session.name}
+        aria-label={`${t('calOpenPw')}: ${[session.name, scheduleText(t, schedule)].filter(Boolean).join(', ')}`}
+        title={tip}
         className={`pointer-events-auto z-10 flex w-full min-w-0 flex-col items-stretch gap-1 overflow-hidden rounded-md border px-1.5 py-1 text-left text-[11px] font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
           ready ? `border-[var(--cal-done)]/60 bg-[var(--cal-done)]/15 ${DONE} hover:bg-[var(--cal-done)]/25` : `border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 ${GOLD} hover:bg-[var(--cal-gold)]/25`
         }`}
       >
         <span className="flex w-full min-w-0 items-center gap-1.5">
           {ready ? <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden /> : <Guitar size={12} className="shrink-0" aria-hidden />}
-          <span className="min-w-0 flex-1 truncate">{ready ? t('calPwReady') : t('calBadgePw')}</span>
+          <span className="min-w-0 flex-1 truncate">{label || (ready ? t('calPwReady') : t('calBadgePw'))}</span>
           {/* Until the session has been read, only its slot count is known. */}
           {!progress && <span className="ml-auto shrink-0 font-mono tabular-nums opacity-90">{session.segmentCount}</span>}
         </span>
@@ -612,12 +624,15 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
           key={`${createFor}:${vigil}`}
           t={t}
           dateLabel={longDate(createFor)}
-          weekdayName={new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(`${createFor}T12:00:00`))}
+          weekdayName={weekdayLongOf(createFor)}
           onCreateSchedules={(name, schedules, gloria, nameFor, nextDayFor, reuseFor) => onCreateSchedules(createFor, name, schedules, gloria, nameFor, nextDayFor, reuseFor)}
           allPlans={massPlans}
           defaultLanguage={scheduleLanguageForPlan(massLanguageOf(lang))}
           ordoName={days.get(createFor)?.name ?? ordoDay(createFor).name}
-          suggestedName={vigil ? vigilName(createFor) : (customNoteOf(createFor) ?? days.get(createFor)?.name ?? ordoDay(createFor).name)}
+          // A Praise & Worship session is named for itself, not for the day's feast, which stays in the subtitle.
+          suggestedName={kind === 'pw' ? t('pwSessionName', { day: weekdayLongOf(createFor), kind: t('pwPreset_praise') }) : vigil ? vigilName(createFor) : (customNoteOf(createFor) ?? days.get(createFor)?.name ?? ordoDay(createFor).name)}
+          pwSessions={pwSessions}
+          shortDate={(day) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${day}T12:00:00`))}
           initialSchedule={vigil ? { ...EMPTY_SCHEDULE, massTime: vigilOf(createFor) === 'christmas' ? '8:00 PM' : '5:00 PM' } : undefined}
           vigil={vigil}
           color={(days.get(createFor) ?? calendarDayOf(createFor)).color}
@@ -720,7 +735,9 @@ function DayPlansPopover({ t, title, plans, top, left, onOpen, onCreate, onClose
 }
 
 /** Create a plan for a day: a Holy Mass plan (its four parts, with the day's readings) or a Praise & Worship session (the built-in lineup). */
-function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose, initialSchedule, vigil, defaultLanguage, allPlans }: {
+function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, ordoName, suggestedName, color, pwSlotCount, kinds, dayPlans, onOpenExisting, onCreate, onClose, initialSchedule, vigil, defaultLanguage, allPlans, pwSessions, shortDate }: {
+  /** Every Praise & Worship session, to find the previous one. */
+  pwSessions: readonly PwSessionSummary[]; shortDate: (iso: string) => string;
   /** Every Holy Mass plan, to find last Sunday's. */
   allPlans: readonly PlanSummary[];
   /** The schedule language chosen when the dialog opens: the app language's. */
@@ -737,16 +754,31 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
   const panel = useRef<HTMLDivElement>(null);
   // The plan is named after the day's own title when it has one, else its Ordo name.
   const [name, setName] = useState(suggestedName.slice(0, 120));
-  // A Holy Mass's time and language. Praise & Worship has none.
+  // The time and language: a Holy Mass's, or a Praise & Worship session's.
   // On a Sunday it opens on the first saved Holy Mass the day does not have yet, in its saved language.
   const [schedule, setSchedule] = useState<MassSchedule>(() => {
     const saved = !initialSchedule && !vigil && kinds.includes('mass') && dateOfIso(iso).getDay() === 0
       ? weekdaySlots(useUi.getState().massTimes, 0).find((slot) => !timeConflictOf(dayPlans, iso, slot.massTime))
       : undefined;
     const start = initialSchedule ?? saved;
-    return { ...EMPTY_SCHEDULE, ...start, massLanguage: start?.massLanguage || defaultLanguage };
+    // Praise & Worship starts with no language, since a chosen one narrows its song library.
+    return { ...EMPTY_SCHEDULE, ...start, massLanguage: start?.massLanguage || (kinds.includes('pw') ? '' : defaultLanguage) };
   });
   const [reuse, setReuse] = useState(false);
+  // The sessions whose lineup may be copied, as they stood when the dialog opened, so Create & Add Another never offers its own new one.
+  const [candidates] = useState(() => (kinds.includes('pw') ? previousPwSessions(pwSessions, iso) : []));
+  const [copyFromId, setCopyFromId] = useState(() => candidates[0]?.id);
+  const previous = candidates.find((s) => s.id === copyFromId) ?? null;
+  // Each choice as listed: name, date, then time and language. Choices that would read the same are numbered.
+  const copyChoices = candidates.map((s, i) => {
+    const label = (c: PwSessionSummary) => [withoutCopySuffix(c.name), shortDate(c.liturgicalDate), scheduleText(t, sessionSchedule(c), true)].filter(Boolean).join(' · ');
+    const own = label(s);
+    const earlier = candidates.slice(0, i).filter((c) => label(c) === own).length;
+    return { id: s.id, label: earlier ? `${own} (${earlier + 1})` : own };
+  });
+  const [copyLineup, setCopyLineup] = useState(false);
+  // The Copy from list already names its session and date, so the line under it does not repeat them.
+  const showCopyList = copyLineup || candidates.length > 1;
   const [anticipated, setAnticipated] = useState(true);
   const [busy, setBusy] = useState<PlanKind | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -824,13 +856,16 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
     setError(null);
     setAdded(null);
     try {
-      const warning = await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined, kind === 'mass' && ((vigil && anticipated) || nextDayAt(schedule.massTime)), kind === 'mass' && tagged, kind === 'mass' && reuse ? reusable?.id : undefined, stay);
+      // A Praise & Worship session's `reuseFrom` is the previous session, whose lineup it takes.
+      const warning = kind === 'pw'
+        ? await onCreate(kind, name.trim(), schedule, false, false, copyLineup ? previous?.id : undefined, stay)
+        : await onCreate(kind, name.trim(), kind === 'mass' ? schedule : undefined, kind === 'mass' && ((vigil && anticipated) || nextDayAt(schedule.massTime)), kind === 'mass' && tagged, kind === 'mass' && reuse ? reusable?.id : undefined, stay);
       // Saved only once the plan exists: this one and the day's timed Holy Masses, less any anticipated vigil (it has the next day's readings).
       if (kind === 'mass' && offerRemember && remember && canRemember) {
         setUi({ massTimes: rememberWeekdaySlots(useUi.getState().massTimes, weekday, [...dayPlans.filter((p) => requiredDateOf(iso, p.filledSlots) === iso), schedule]) });
       }
       if (stay) {
-        setAdded(scheduleSummary);
+        setAdded(kind === 'mass' ? scheduleSummary : [name.trim(), scheduleSummary].filter(Boolean).join(' · '));
         setError(warning || null);
         setSchedule((current) => ({ ...current, massTime: '' }));
         setBusy(null);
@@ -907,6 +942,28 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
               className={`h-11 rounded-lg border border-[var(--cal-border-hover)] bg-[var(--cal-cell)] px-3 text-base font-semibold normal-case tracking-normal ${TEXT} outline-none focus:border-[var(--cal-gold)] focus:ring-1 focus:ring-[var(--cal-gold)]`}
             />
             {novena && <p className={`text-xs font-medium ${MUTED}`}>{t('simbangChipHint')}</p>}
+            {kinds.includes('pw') && (
+              <div role="group" aria-label={t('pwPresets')} className="flex flex-wrap gap-1.5">
+                {PW_NAME_PRESETS.map((id) => {
+                  const preset = t(`pwPreset_${id}`);
+                  // Lit only while the plan name is this preset's own name; the "<Weekday> <preset>" default the dialog opens with lights none.
+                  const on = matchesPresetName(name, preset);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      data-pw-preset={id}
+                      aria-pressed={on}
+                      disabled={busy !== null}
+                      onClick={() => setName(preset)}
+                      className={`inline-flex h-7 items-center rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${on ? `border-[var(--cal-gold)] bg-[var(--cal-gold)]/20 ${GOLD}` : `border-[var(--cal-border-hover)] bg-[var(--cal-cell)] ${TEXT} hover:border-[var(--cal-gold)]`}`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {kinds.includes('mass') && (
@@ -923,6 +980,47 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
                 </p>
               )}
             />
+          )}
+          {kinds.includes('pw') && (
+            <ScheduleFields
+              t={t}
+              value={schedule}
+              onChange={setSchedule}
+              timeLabel={t('pwTime')}
+              presets={PW_TIME_PRESETS}
+              example={t('massTimeExample', { times: '3:00 PM, 6:00 PM, 7:30 PM' })}
+              languages={PW_LANGUAGES}
+              allowOther={false}
+              languageHint={t('pwLanguageHint')}
+            />
+          )}
+          {previous && (
+            <div className="flex flex-col gap-1">
+              <label className={`flex items-center gap-2.5 text-sm font-bold ${TEXT}`}>
+                <input type="checkbox" data-copy-lineup checked={copyLineup} disabled={busy !== null} onChange={(e) => setCopyLineup(e.target.checked)} className="size-4 shrink-0 accent-[var(--cal-gold)]" />
+                {t('pwCopyLineup')}
+              </label>
+              {showCopyList && (
+                <select
+                  data-copy-source
+                  aria-label={t('pwCopyFrom')}
+                  title={t('pwCopyFrom')}
+                  value={previous.id}
+                  disabled={busy !== null}
+                  // Picking a session is asking to copy it.
+                  onChange={(e) => {
+                    setCopyFromId(Number(e.target.value));
+                    setCopyLineup(true);
+                  }}
+                  className={`h-9 w-full rounded-lg border border-[var(--cal-border-hover)] bg-[var(--cal-cell)] px-2.5 text-sm font-semibold ${TEXT} outline-none focus:border-[var(--cal-gold)] focus:ring-1 focus:ring-[var(--cal-gold)]`}
+                >
+                  {copyChoices.map((choice) => (
+                    <option key={choice.id} value={choice.id} className="bg-[var(--cal-surface)]">{choice.label}</option>
+                  ))}
+                </select>
+              )}
+              <p className={`text-xs font-medium ${MUTED}`}>{showCopyList ? t('pwCopyLineupInto') : t('pwCopyLineupHint', { name: withoutCopySuffix(previous.name), date: shortDate(previous.liturgicalDate) })}</p>
+            </div>
           )}
           {offerRemember && (
             <div className="flex flex-col gap-1">
@@ -983,7 +1081,7 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
                 <CalendarPlus size={14} aria-hidden /> {t('createAnother')}
               </button>
             )}
-            {added && <p role="status" data-created-another className={`text-sm font-semibold ${DONE}`}>{t('createdAnother', { schedule: added })}</p>}
+            {added && kinds.includes('mass') && <p role="status" data-created-another className={`text-sm font-semibold ${DONE}`}>{t('createdAnother', { schedule: added })}</p>}
             {savedSlots.length > 0 && (
               <div data-saved-schedule className="flex flex-col gap-2 rounded-xl border-2 border-[var(--cal-gold)]/50 bg-[var(--cal-gold)]/10 p-2">
                 {openSlots.length > 0 ? (
@@ -1020,10 +1118,27 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
               </span>
               <span className="min-w-0">
                 <span className={`block text-base font-extrabold ${GOLD}`}>{busy === 'pw' ? t('createBusy') : t('createPw')}</span>
-                <span className={`mt-0.5 block text-sm ${MUTED}`}>{t('createPwSub', { n: pwSlotCount })}</span>
+                <span className={`mt-0.5 block text-sm ${MUTED}`}>{copyLineup && previous ? t('pwCreateCopySub', { name: withoutCopySuffix(previous.name) }) : t('createPwSub', { n: pwSlotCount })}</span>
               </span>
+              {scheduleSummary && (
+                <span data-schedule-summary className={`ml-auto max-w-[45%] shrink-0 self-center truncate rounded-full border border-[var(--cal-gold)]/60 bg-[var(--cal-gold)]/15 px-2.5 py-1 text-xs font-extrabold tabular-nums ${GOLD}`}>
+                  {scheduleSummary}
+                </span>
+              )}
             </button>
             )}
+            {kinds.includes('pw') && (
+              <button
+                type="button"
+                data-create-another-pw
+                onClick={() => void create('pw', true)}
+                disabled={busy !== null || !name.trim()}
+                className={`flex h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--cal-border-hover)] px-4 text-sm font-bold ${TEXT} transition hover:border-[var(--cal-gold)] focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60`}
+              >
+                <CalendarPlus size={16} aria-hidden /> {t('createAnother')}
+              </button>
+            )}
+            {added && kinds.includes('pw') && <p role="status" data-created-another className={`text-sm font-semibold ${DONE}`}>{t('pwCreatedAnother', { name: added })}</p>}
           </div>
 
           {error && <p role="alert" className="rounded-lg border border-danger/50 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}

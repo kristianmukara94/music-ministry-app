@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { CalendarDays, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { CalendarDays, Clock, Languages, Plus, Trash2 } from 'lucide-react';
 import { formatRunTime, readiness, totalMinutes } from '../../shared/pw.js';
 import { DATE_LOCALES } from '../i18n/strings';
 import { formatIsoDay, formatIsoWeekday } from '../state/region';
@@ -17,6 +17,10 @@ import { PrintLineupButton, PrintLineupDialog } from '../planner/PrintLineup';
 import { pickPlannerTextCase, usePlannerTextCase } from '../planner/textCase';
 import { usePlannerT } from '../planner/strings';
 import { pwPrintLineup } from '../../shared/print-lineup.js';
+import { PW_LANGUAGES, PW_TIME_PRESETS, sessionSchedule, songLanguageOfSession } from '../../shared/pw-session.js';
+import { MAX_MASS_TIME, canonicalMassTime, normalizeMassLanguage, normalizeMassTime } from '../../shared/mass-schedule.js';
+import { scheduleText } from '../planner/MassSchedule';
+import type { PwSession } from './types';
 
 const INPUT = 'h-10 rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/40';
 const BTN = 'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-sm font-semibold text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
@@ -30,16 +34,20 @@ const isoToday = () => {
 
 function NewSessionForm({ onDone }: { onDone?: () => void }) {
   const t = usePwT();
+  const pt = usePlannerT();
   const templates = usePw((s) => s.templates);
   const [name, setName] = useState('Praise & Worship Night');
   const [date, setDate] = useState(isoToday);
   const [templateId, setTemplateId] = useState<number | ''>(templates.find((x) => x.builtIn)?.id ?? '');
+  // Both optional, as in the calendar's Create a plan. Pressing the chosen time or language again clears it.
+  const [time, setTime] = useState('');
+  const [language, setLanguage] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await createSession({ name, liturgicalDate: date, templateId: templateId === '' ? undefined : templateId });
+      await createSession({ name, liturgicalDate: date, templateId: templateId === '' ? undefined : templateId, sessionTime: time, sessionLanguage: language });
       onDone?.();
     } catch (err) {
       setError(errorText(err));
@@ -66,6 +74,36 @@ function NewSessionForm({ onDone }: { onDone?: () => void }) {
           ))}
         </select>
       </label>
+      <div className="flex w-full flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-end gap-1.5">
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            {pt('pwTime')}
+            <input data-new-session-time maxLength={MAX_MASS_TIME} value={time} placeholder={PW_TIME_PRESETS[2]} onChange={(e) => setTime(e.target.value)} className={`${INPUT} w-44 text-fg tabular-nums`} />
+          </label>
+          {PW_TIME_PRESETS.map((preset) => {
+            const on = canonicalMassTime(time) === preset;
+            return (
+              <button key={preset} type="button" aria-pressed={on} onClick={() => setTime(on ? '' : preset)} className={`${PILL} mb-1 ${on ? PILL_ON : PILL_OFF}`}>
+                {preset}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-1 text-xs text-muted">
+          {pt('scheduleLanguage')}
+          <div role="group" aria-label={pt('scheduleLanguage')} className="flex h-10 flex-wrap items-center gap-1.5">
+            {PW_LANGUAGES.map((name) => {
+              const on = language === name;
+              return (
+                <button key={name} type="button" data-new-session-language={name} aria-pressed={on} onClick={() => setLanguage(on ? '' : name)} className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}>
+                  {pt(`lang_${name}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="w-full text-xs text-muted">{pt('pwLanguageHint')}</p>
+      </div>
       <button type="submit" className={BTN_ACCENT}>{t('create')}</button>
       {onDone && (
         <button type="button" className={BTN} onClick={onDone}>
@@ -74,6 +112,74 @@ function NewSessionForm({ onDone }: { onDone?: () => void }) {
       )}
       {error && <p role="alert" className="w-full text-sm text-danger">{error}</p>}
     </form>
+  );
+}
+
+const PILL = 'inline-flex h-8 items-center rounded-full border px-3 text-xs font-bold tabular-nums transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+const PILL_ON = 'border-accent bg-accent text-on-accent';
+const PILL_OFF = 'border-fg/15 bg-panel-2 text-fg/80 hover:border-accent/60 hover:text-fg';
+
+/**
+ * The open session's time and language, changed in place. A typed time is kept on Enter or on leaving the field, so saving never rewrites it
+ * mid-word. Pressing the chosen time or language again clears it.
+ */
+function SessionScheduleControls({ session }: { session: PwSession }) {
+  const pt = usePlannerT();
+  const [time, setTime] = useState(session.sessionTime);
+  useEffect(() => setTime(session.sessionTime), [session.id, session.sessionTime]);
+  const saveTime = (value: string) => {
+    const next = normalizeMassTime(value);
+    setTime(next);
+    if (next !== session.sessionTime) updateSession({ sessionTime: next });
+  };
+  const language = normalizeMassLanguage(session.sessionLanguage);
+
+  return (
+    <div data-session-schedule className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Clock size={15} className="text-accent" aria-hidden />
+        <input
+          data-session-time
+          aria-label={pt('pwTime')}
+          title={pt('pwTime')}
+          maxLength={MAX_MASS_TIME}
+          value={time}
+          placeholder={PW_TIME_PRESETS[2]}
+          onChange={(e) => setTime(e.target.value)}
+          onBlur={(e) => saveTime(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && saveTime(e.currentTarget.value)}
+          className={`${INPUT} !h-9 w-28 font-semibold text-fg tabular-nums`}
+        />
+        {PW_TIME_PRESETS.map((preset) => {
+          const on = canonicalMassTime(session.sessionTime) === preset;
+          return (
+            <button key={preset} type="button" aria-pressed={on} onClick={() => saveTime(on ? '' : preset)} className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}>
+              {preset}
+            </button>
+          );
+        })}
+      </div>
+      <div role="group" aria-label={pt('scheduleLanguage')} className="flex items-center gap-1.5">
+        <Languages size={15} className="text-accent" aria-hidden />
+        {PW_LANGUAGES.map((name) => {
+          const on = language === name;
+          return (
+            <button
+              key={name}
+              type="button"
+              data-session-language={name}
+              aria-pressed={on}
+              aria-label={pt(`lang_${name}`)}
+              title={pt(`lang_${name}`)}
+              onClick={() => updateSession({ sessionLanguage: on ? '' : name })}
+              className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}
+            >
+              {songLanguageOfSession({ sessionLanguage: name })}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -144,7 +250,7 @@ export function PlanView() {
           >
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} · {s.liturgicalDate}
+                {[s.name, s.liturgicalDate, scheduleText(pt, sessionSchedule(s))].filter(Boolean).join(' · ')}
               </option>
             ))}
           </select>
@@ -205,6 +311,8 @@ export function PlanView() {
               className="absolute inset-0 cursor-pointer opacity-0"
             />
           </label>
+          {/* Keyed by session, so a half-typed time never carries to another one. */}
+          <SessionScheduleControls key={session.id} session={session} />
         </div>
 
         <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-[8rem_8rem_minmax(16rem,1fr)]">

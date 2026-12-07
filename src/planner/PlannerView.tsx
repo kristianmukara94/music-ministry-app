@@ -218,9 +218,16 @@ export function PlannerView() {
       if (warning) setError(warning);
       return;
     }
-    // A new session starts from the built-in lineup.
+    // A new session starts from the built-in lineup, or with `reuseFrom` from the previous session's.
     await flushSave();
-    const session = await createSession({ name: name.slice(0, 120), liturgicalDate: iso });
+    const input = { name: name.slice(0, 120), liturgicalDate: iso, sessionTime: schedule?.massTime, sessionLanguage: schedule?.massLanguage, copyFrom: reuseFrom };
+    // Create & Add Another: the session is made and left unopened.
+    if (stay) {
+      await bridge.pw.createSession(input);
+      await refreshSessions();
+      return;
+    }
+    const session = await createSession(input);
     setPwState({ tab: 'plan', isGoLiveFocused: false });
     setNav({ mode: 'editor', active: { kind: 'pw', id: session.id } });
     setUi({ view: 'praiseWorship' });

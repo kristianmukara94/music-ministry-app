@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FilterX } from 'lucide-react';
 import { LANGUAGES } from '../../shared/lyrics-parser.js';
 import { CategorySelectGroup } from './CategorySelectGroup';
@@ -13,7 +14,12 @@ const PILL =
  * and Clear filters, which appears while a scope, category or language is limiting the list. A chosen category shows only the songs filed
  * under exactly that category. The search box above it is left alone by Clear filters.
  */
-export function SongFilterBar({ filter, t }: { filter: SongFilter; t: LyT }) {
+export function SongFilterBar({ filter, t, actions }: {
+  filter: SongFilter;
+  t: LyT;
+  /** Buttons for the whole library (import and export), at the right of the count. */
+  actions?: ReactNode;
+}) {
   const count = filter.hymns.length;
   return (
     <div className="flex flex-col gap-2">
@@ -49,7 +55,7 @@ export function SongFilterBar({ filter, t }: { filter: SongFilter; t: LyT }) {
           );
         })}
       </div>
-      <div className="flex min-h-7 items-center justify-between gap-2">
+      <div className="flex min-h-7 flex-wrap items-center gap-2">
         <span
           role="status"
           aria-live="polite"
@@ -67,6 +73,7 @@ export function SongFilterBar({ filter, t }: { filter: SongFilter; t: LyT }) {
             {t('clearFilters')}
           </button>
         )}
+        {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
       </div>
     </div>
   );

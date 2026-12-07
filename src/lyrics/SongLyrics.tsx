@@ -46,6 +46,7 @@ import { setlistQueueRows } from '../../shared/hymnal-cleanup.js';
 import { addToQueue } from '../planner/plan-api';
 import { HymnalCleanupModal } from './HymnalCleanupModal';
 import { BatchTagBar } from './BatchTagBar';
+import { SongTransfer } from './SongTransfer';
 
 const api = bridge.lyrics;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -148,9 +149,18 @@ export function SongLyrics() {
   const transpose = useUi((s) => s.transpose);
 
   const [error, setError] = useState<string | null>(null);
+  // What the last song export or import did; it clears itself.
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!transferNotice) return undefined;
+    const timer = window.setTimeout(() => setTransferNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [transferNotice]);
   const dragRef = useRef<DragSource | null>(null);
   const fail = (err: unknown) => setError(errorText(err));
-  const modalOpen = adding !== null || editing !== null || cleaning;
+  // The song import's confirmation box, which owns the keyboard while it is up.
+  const [importing, setImporting] = useState(false);
+  const modalOpen = adding !== null || editing !== null || cleaning || importing;
   const inSetlist = new Set(entries.map((e) => e.hymnId));
   const liveFromSetlist = setlistOnAir(projector, setlistId);
   const projectionLocked = useProjectionLocked();
@@ -756,6 +766,11 @@ export function SongLyrics() {
           {error ?? filter.error}
         </div>
       )}
+      {transferNotice && (
+        <div role="status" className="mx-5 mb-4 rounded-lg border border-ok/50 bg-ok/10 px-4 py-2 text-sm font-semibold text-ok">
+          {transferNotice}
+        </div>
+      )}
 
       <div className="grid min-h-0 grid-cols-1 gap-5 px-5 pb-5 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_minmax(0,1.1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)_minmax(0,1.1fr)]">
         {/* ── Library ── */}
@@ -781,7 +796,18 @@ export function SongLyrics() {
                 <span className="kbd">F</span>
               </span>
             </label>
-            <SongFilterBar filter={filter} t={t} />
+            <SongFilterBar filter={filter} t={t} actions={
+              <SongTransfer
+                pickedIds={[...picked]}
+                filteredIds={filter.filtered ? hymns.map((h) => h.id) : null}
+                onImportOpen={setImporting}
+                onImported={() => void afterBulkChange().catch(fail)}
+                onNotice={setTransferNotice}
+                onError={fail}
+                onStart={() => setError(null)}
+                t={t}
+              />
+            } />
             </>
             )}
           </div>

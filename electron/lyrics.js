@@ -315,7 +315,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
    * stanza that continues the one before it (the same part: a long verse cut into slides) follows that stanza in every saved lineup
    * arrangement, as a split on air does, so a lineup that sings the song in its own order keeps all of the words.
    */
-  const replaceHymn = db.transaction((id, hymn) => {
+  const writeSongRows = (id, hymn) => {
     const before = q.stanzaIds.all(id);
     const ids = hymn.ids ?? matchStanzaIds(before, hymn.stanzas);
     const dropped = before.filter((o) => !ids.includes(o.id));
@@ -334,7 +334,8 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       if (i > 0 && ids[i] == null && hymn.stanzas[i - 1].stanzaType === s.stanzaType) lineupsFollowed += insertSplitIntoLineups(id, saved[i - 1], saved[i]);
     });
     return { dropped, lineupsChanged, lineupsFollowed };
-  });
+  };
+  const replaceHymn = db.transaction(writeSongRows);
 
   const replaceSetlist = db.transaction((setlistId, hymnIds) => {
     q.clearItems.run(setlistId);
@@ -373,6 +374,9 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
   };
 
   return {
+    // For the song import, which writes many songs inside one transaction of its own. Not transactional by itself.
+    writeSongRows,
+
     listHymns(filter = {}) {
       // Matches the title, the composer, and any line of any stanza. The term is escaped so that a typed % or _ is literal.
       const term = String(filter.search ?? '').trim();

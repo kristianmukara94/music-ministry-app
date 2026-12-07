@@ -145,6 +145,16 @@ function writePlanSchedule(db, planId, record) {
   db.prepare('UPDATE mass_plans SET mass_time = ?, mass_language = ? WHERE id = ?').run(normalizeMassTime(record.massTime), normalizeMassLanguage(record.massLanguage), planId);
 }
 
+/** Whether this database keeps Praise & Worship session times (PW_SCHEDULE_MIGRATIONS in pw-sessions.js). */
+const hasSessionScheduleColumns = (db) =>
+  db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('pw_sessions') WHERE name IN ('session_time', 'session_language')").get().n === 2;
+
+/** Puts an imported session's time and language on the session. A file without them leaves the session's own. */
+function writeSessionSchedule(db, sessionId, record) {
+  if (!hasSessionScheduleColumns(db) || (record.sessionTime === undefined && record.sessionLanguage === undefined)) return;
+  db.prepare('UPDATE pw_sessions SET session_time = ?, session_language = ? WHERE id = ?').run(normalizeMassTime(record.sessionTime), normalizeMassLanguage(record.sessionLanguage), sessionId);
+}
+
 /** Whether `table` keeps a Plan Appearance (PLAN_APPEARANCE_MIGRATIONS in plan-appearance.js). A database from before them exports none. */
 const hasAppearanceColumn = (db, table) =>
   db.prepare(`SELECT COUNT(*) AS n FROM pragma_table_info('${table}') WHERE name = 'appearance_json'`).get().n === 1;
@@ -198,7 +208,7 @@ function readSessions(db) {
     .all();
   return db
     .prepare(
-      `SELECT id, uuid, name, liturgical_date AS liturgicalDate, groups, updated_at AS updatedAt${hasAppearanceColumn(db, 'pw_sessions') ? ', appearance_json AS appearanceJson' : ''}
+      `SELECT id, uuid, name, liturgical_date AS liturgicalDate, groups, updated_at AS updatedAt${hasAppearanceColumn(db, 'pw_sessions') ? ', appearance_json AS appearanceJson' : ''}${hasSessionScheduleColumns(db) ? ', session_time AS sessionTime, session_language AS sessionLanguage' : ''}
        FROM pw_sessions ORDER BY liturgical_date, id`,
     )
     .all()
@@ -335,6 +345,7 @@ export function collectLibrary(db, options, { laptop, exportedAt = new Date().to
     liturgicalDate: w.liturgicalDate,
     groups: w.groups,
     updatedAt: w.updatedAt,
+    ...(w.sessionTime !== undefined ? { sessionTime: w.sessionTime, sessionLanguage: w.sessionLanguage } : {}),
     ...appearanceOut(w),
     segments: w.segments.map((seg) => {
       const contentRef = seg.contentRef.kind === 'song'
@@ -738,12 +749,14 @@ export function applyImport(db, data, choices = {}) {
         const info = db.prepare('INSERT INTO pw_sessions (uuid, name, liturgical_date, groups, updated_at) VALUES (?, ?, ?, ?, ?)').run(r.id, r.name, r.liturgicalDate, groups, r.updatedAt);
         const sessionId = Number(info.lastInsertRowid);
         writeSegments(db, sessionId, r.segments ?? [], songIdMap, stanzaIdsFor);
+        writeSessionSchedule(db, sessionId, r);
         writePlanAppearance(db, 'pw_sessions', sessionId, r);
         added.praiseWorship += 1;
       } else if (decide('praiseWorship', r.id) === 'use') {
         db.prepare('UPDATE pw_sessions SET name = ?, liturgical_date = ?, groups = ?, updated_at = ? WHERE id = ?').run(r.name, r.liturgicalDate, groups, r.updatedAt, entry.localId);
         db.prepare('DELETE FROM pw_segments WHERE session_id = ?').run(entry.localId);
         writeSegments(db, entry.localId, r.segments ?? [], songIdMap, stanzaIdsFor);
+        writeSessionSchedule(db, entry.localId, r);
         writePlanAppearance(db, 'pw_sessions', entry.localId, r);
         changed.used += 1;
       } else {

@@ -5,6 +5,9 @@ import { fitsSegment, GOSPEL_ACCLAMATION, holdsItem, MAX_CHAIN_TEXT, songAssignm
 import { attachMany, describeAttach, type LibraryDrag } from '../../shared/pw-attach.js';
 import { CategorySelectGroup } from '../lyrics/CategorySelectGroup';
 import { useSongFilter } from '../lyrics/useSongFilter';
+import { LANGUAGES } from '../../shared/lyrics-parser.js';
+import { songLanguageOfSession } from '../../shared/pw-session.js';
+import type { HymnLanguage } from '../lyrics/types';
 import { useLyT } from '../lyrics/strings';
 import { categoryModeLookup, suggestedFor } from '../lyrics/songTaxonomy';
 import { pad2 } from './LineupRail';
@@ -69,7 +72,10 @@ export function Library({ quick, focused = false }: { quick: QuickLive; focused?
   const segment = session.segments[selected];
   const [tab, setTab] = useState<LibTab>('song');
   // The search and the scope. It starts on General, which shows every song, so the library looks as it did until the operator narrows it.
-  const filter = useSongFilter({ refreshKey: libraryRevision });
+  // A session with a language starts on that language's songs; the pills below lift it.
+  const sessionSongLanguage = songLanguageOfSession(session);
+  const filter = useSongFilter({ initial: { language: sessionSongLanguage }, refreshKey: libraryRevision });
+  useEffect(() => filter.setLanguage(sessionSongLanguage), [session.id, sessionSongLanguage, filter.setLanguage]);
   const { query, hymns: songs } = filter;
   const lt = useLyT();
   // The Song Category dropdown offers the categories that suit the chosen scope, plus the one in use. The hymn query matches a song's primary
@@ -368,6 +374,28 @@ export function Library({ quick, focused = false }: { quick: QuickLive; focused?
               <X size={14} aria-hidden />
             </button>
           )}
+        </div>
+      )}
+      {tab === 'song' && (
+        <div role="radiogroup" aria-label={lt('fieldLanguage')} className="flex items-center gap-1.5">
+          {(['', ...LANGUAGES] as (HymnLanguage | '')[]).map((l) => {
+            const on = filter.language === l;
+            const name = l ? lt(`lang_${l}` as 'lang_EN') : lt('allLanguages');
+            return (
+              <button
+                key={l || 'all'}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={name}
+                title={name}
+                onClick={() => filter.setLanguage(l)}
+                className={`h-7 min-w-10 rounded-full border px-3 font-mono text-[11px] font-bold tracking-wider transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${on ? 'border-accent bg-accent text-on-accent shadow-sm' : 'border-fg/15 bg-panel-2 text-fg/75 hover:border-accent/60 hover:text-fg'}`}
+              >
+                {l || lt('allLanguagesShort')}
+              </button>
+            );
+          })}
         </div>
       )}
       <p id="pw-lib-keys" className="sr-only">{t('resultKeys')}</p>
