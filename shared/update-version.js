@@ -79,6 +79,47 @@ export function readLatestRelease(release) {
   };
 }
 
+// ---- Update errors ------------------------------------------------------------------------------
+
+export const SIGNATURE_ERROR_MESSAGE =
+  'Windows could not confirm the publisher of the downloaded installer, so it was not installed. Download the installer from GitHub and run it to update.';
+export const NETWORK_ERROR_MESSAGE = 'Could not reach GitHub to download the update. Check the internet connection and try again.';
+const NOT_PUBLISHED_MESSAGE = 'The update files are not on GitHub yet. Try again later, or download the installer from GitHub.';
+const ERROR_LIMIT = 300;
+
+/**
+ * A short explanation of an update failure for the operator, and its kind. electron-updater's signature error ends with
+ * "raw info: {…}", the whole PowerShell certificate dump over many lines: it is cut off, and the known failures are
+ * replaced by plain sentences. Takes an Error, a payload or a string, and gives the same answer when fed its own message,
+ * so it is safe to run in the main process and again in the page. A failed IPC call's "Error invoking remote method" prefix
+ * is dropped too.
+ */
+export function describeUpdateError(input) {
+  const code = typeof input === 'object' && input ? input.code : undefined;
+  if (typeof input === 'object' && input && (input.kind === 'signature' || input.kind === 'network')) {
+    return { kind: input.kind, message: input.kind === 'signature' ? SIGNATURE_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE };
+  }
+  const raw = typeof input === 'object' && input ? String(input.message ?? '') : String(input ?? '');
+  const text = raw
+    .replace(/,?\s*raw info:[\s\S]*$/i, '')
+    .replace(/^Error invoking remote method '[^']*':\s*/i, '')
+    .replace(/^(?:Error:\s*)+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (code === 'ERR_UPDATER_INVALID_SIGNATURE' || /not signed by the application owner|signature verification failed|publisherNames:/i.test(raw) || text === SIGNATURE_ERROR_MESSAGE) {
+    return { kind: 'signature', message: SIGNATURE_ERROR_MESSAGE };
+  }
+  if (/net::ERR_|fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up/i.test(raw) || text === NETWORK_ERROR_MESSAGE) {
+    return { kind: 'network', message: NETWORK_ERROR_MESSAGE };
+  }
+  if (/latest\.yml|HttpError: 404|status 404/i.test(raw)) return { kind: 'other', message: NOT_PUBLISHED_MESSAGE };
+  if (!text) return { kind: 'other', message: 'The update failed.' };
+  return { kind: 'other', message: text.length > ERROR_LIMIT ? `${text.slice(0, ERROR_LIMIT - 1).trimEnd()}…` : text };
+}
+
+/** The button every update error offers: the installer from GitHub, run by hand. */
+export const GITHUB_INSTALLER_LABEL = 'Download Installer from GitHub';
+
 // ---- The floating panel ------------------------------------------------------------------------
 
 export const PANEL_DISMISS_KEY = 'apcc.updatePanel.dismissed';
@@ -110,7 +151,7 @@ export function clearDismissed(storage) {
 }
 
 /** The panel before any update event. */
-export const PANEL_HIDDEN = Object.freeze({ phase: 'hidden', update: null, percent: 0, message: null, acted: false });
+export const PANEL_HIDDEN = Object.freeze({ phase: 'hidden', update: null, percent: 0, message: null, errorKind: null, acted: false });
 
 /**
  * The panel's next state after one update event. `acted` is true once the operator pressed a panel button: only then does
@@ -119,7 +160,7 @@ export const PANEL_HIDDEN = Object.freeze({ phase: 'hidden', update: null, perce
 export function panelReducer(state, event) {
   switch (event?.channel) {
     case 'UPDATE_AVAILABLE':
-      return { phase: 'available', update: event.payload, percent: 0, message: null, acted: false };
+      return { phase: 'available', update: event.payload, percent: 0, message: null, errorKind: null, acted: false };
     case 'UPDATE_NOT_AVAILABLE':
       return PANEL_HIDDEN;
     case 'UPDATE_PROGRESS':
@@ -128,9 +169,12 @@ export function panelReducer(state, event) {
     case 'UPDATE_PAUSED':
       return state.update && state.acted ? { ...state, phase: 'paused', message: null } : state;
     case 'UPDATE_DOWNLOADED':
-      return { phase: 'ready', update: event.payload, percent: 100, message: null, acted: state.acted };
-    case 'UPDATE_ERROR':
-      return state.update && state.acted ? { ...state, phase: 'error', message: event.payload?.message ?? 'The update failed.' } : state;
+      return { phase: 'ready', update: event.payload, percent: 100, message: null, errorKind: null, acted: state.acted };
+    case 'UPDATE_ERROR': {
+      if (!state.update || !state.acted) return state;
+      const error = describeUpdateError(event.payload);
+      return { ...state, phase: 'error', message: error.message, errorKind: error.kind };
+    }
     default:
       return state;
   }
@@ -138,7 +182,7 @@ export function panelReducer(state, event) {
 
 /** Marks that the operator pressed a panel button, so the result of that action is shown. */
 export function panelActed(state) {
-  return { ...state, acted: true, message: null };
+  return { ...state, acted: true, message: null, errorKind: null };
 }
 
 /**
@@ -158,12 +202,22 @@ export function panelView(state, installed, dismissed) {
     notes: highlights(update.notes),
     progress: null,
     primary: null,
+    secondary: null,
     message: state.message,
   };
   switch (state.phase) {
     case 'available':
-    case 'error':
       view.primary = manual ? { action: 'open-download', label: 'Download Installer' } : { action: 'download', label: 'Download & Install' };
+      break;
+    case 'error':
+      // A signature failure repeats on every retry, so the installer from GitHub is the way forward. Other errors may pass on a
+      // retry, and still offer the installer beside it.
+      if (manual || state.errorKind === 'signature') {
+        view.primary = { action: 'open-download', label: GITHUB_INSTALLER_LABEL };
+      } else {
+        view.primary = { action: 'download', label: 'Try Again' };
+        view.secondary = { action: 'open-download', label: GITHUB_INSTALLER_LABEL };
+      }
       break;
     case 'paused':
       view.message = 'Download paused: this connection is metered.';

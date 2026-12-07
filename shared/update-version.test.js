@@ -3,6 +3,10 @@ import test from 'node:test';
 import {
   compareVersions,
   clearDismissed,
+  describeUpdateError,
+  GITHUB_INSTALLER_LABEL,
+  NETWORK_ERROR_MESSAGE,
+  SIGNATURE_ERROR_MESSAGE,
   dismissedVersion,
   dismissVersion,
   highlights,
@@ -129,8 +133,9 @@ test('errors and pauses show only after the operator pressed a panel button', ()
   assert.equal(panelReducer(found, error), found, 'a background failure changes nothing');
   assert.equal(panelReducer(PANEL_HIDDEN, error), PANEL_HIDDEN, 'and never opens the panel');
   const failed = panelReducer(panelActed(found), error);
-  assert.equal(panelView(failed, '1.0.104', null).message, 'net::ERR_INTERNET_DISCONNECTED');
+  assert.equal(panelView(failed, '1.0.104', null).message, NETWORK_ERROR_MESSAGE);
   assert.equal(panelView(failed, '1.0.104', null).primary.action, 'download', 'the operator can try again');
+  assert.deepEqual(panelView(failed, '1.0.104', null).secondary, { action: 'open-download', label: GITHUB_INSTALLER_LABEL });
   const paused = panelReducer(panelActed(found), { channel: 'UPDATE_PAUSED', payload: { reason: 'metered' } });
   assert.deepEqual(panelView(paused, '1.0.104', null).primary, { action: 'download-anyway', label: 'Download Anyway' });
 });
@@ -139,4 +144,48 @@ test('release highlights fall back to a summary when the notes are empty', () =>
   assert.deepEqual(highlights(''), ['Bug fixes and improvements. See the release notes for details.']);
   assert.equal(highlights('a\nb\nc\nd\ne\nf').length, 4);
   assert.ok(highlights('x'.repeat(300))[0].length <= 140);
+});
+
+// electron-updater's real message: the PowerShell dump is pretty-printed JSON over many lines.
+const SIGNATURE_DUMP = `New version 1.0.106 is not signed by the application owner: publisherNames: APCCMMA Presentation, raw info: {
+  "SignerCertificate": {
+    "Subject": "CN=APCCMMA Presentation",
+    "Thumbprint": "C9C6FF08F9FB07AA401D977D7DA9471011DBCA30"
+  },
+  "Status": 1,
+  "StatusMessage": "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider.",
+  "Path": "C:\\Users\\x\\AppData\\Local\\apccmma-updater\\pending\\temp-APCCMMA-Setup-1.0.106.exe"
+}`;
+
+test('update errors: the certificate dump never reaches the operator', () => {
+  const err = Object.assign(new Error(SIGNATURE_DUMP), { code: 'ERR_UPDATER_INVALID_SIGNATURE' });
+  assert.deepEqual(describeUpdateError(err), { kind: 'signature', message: SIGNATURE_ERROR_MESSAGE });
+  // Without the code too (a message that went through IPC), and wrapped by a failed invoke.
+  const wrapped = describeUpdateError(`Error invoking remote method 'START_UPDATE_DOWNLOAD': Error: ${SIGNATURE_DUMP}`);
+  assert.equal(wrapped.kind, 'signature');
+  assert.doesNotMatch(wrapped.message, /raw info|Thumbprint|\{/);
+  // Idempotent: a payload the main process already cleaned stays the same.
+  assert.deepEqual(describeUpdateError(describeUpdateError(err)), { kind: 'signature', message: SIGNATURE_ERROR_MESSAGE });
+  assert.deepEqual(describeUpdateError({ message: SIGNATURE_ERROR_MESSAGE }), { kind: 'signature', message: SIGNATURE_ERROR_MESSAGE });
+});
+
+test('update errors: any raw info tail is cut, network failures are explained, long text is shortened', () => {
+  assert.equal(describeUpdateError('Something odd, raw info: {\n "a": 1\n}').message, 'Something odd');
+  assert.equal(describeUpdateError(new TypeError('fetch failed')).kind, 'network');
+  assert.equal(describeUpdateError('net::ERR_NAME_NOT_RESOLVED').message, NETWORK_ERROR_MESSAGE);
+  assert.match(describeUpdateError('Cannot find latest.yml in the latest release artifacts').message, /not on GitHub yet/);
+  assert.equal(describeUpdateError('').message, 'The update failed.');
+  assert.ok(describeUpdateError('x'.repeat(1000)).message.length <= 300);
+  assert.equal(describeUpdateError('Updates can only be checked in the installed app.').message, 'Updates can only be checked in the installed app.');
+});
+
+test('a signature error makes the GitHub installer the panel\'s main button', () => {
+  const found = panelReducer(PANEL_HIDDEN, { channel: 'UPDATE_AVAILABLE', payload: { version: '1.0.107', notes: '' } });
+  const failed = panelReducer(panelActed(found), { channel: 'UPDATE_ERROR', payload: { message: SIGNATURE_DUMP } });
+  const view = panelView(failed, '1.0.105', null);
+  assert.equal(view.message, SIGNATURE_ERROR_MESSAGE);
+  assert.deepEqual(view.primary, { action: 'open-download', label: GITHUB_INSTALLER_LABEL });
+  assert.equal(view.secondary, null, 'retrying in the app would fail the same way');
+  // Pressing it clears the error until the next event.
+  assert.equal(panelActed(failed).errorKind, null);
 });

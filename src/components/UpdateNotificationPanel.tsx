@@ -160,13 +160,24 @@ function Panel() {
             <PrimaryIcon size={14} aria-hidden /> {view.primary.label}
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => void api.openReleasePage().catch(() => undefined)}
-          className="flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-xs font-semibold hover:bg-fg/10"
-        >
-          <ExternalLink size={13} aria-hidden /> Release Notes
-        </button>
+        {view.secondary && (
+          <button
+            type="button"
+            onClick={() => run(view.secondary!.action)}
+            className="flex h-9 items-center gap-1.5 rounded-md border border-accent/50 px-3 text-xs font-semibold text-accent hover:bg-accent/10"
+          >
+            <Download size={13} aria-hidden /> {view.secondary.label}
+          </button>
+        )}
+        {!view.secondary && (
+          <button
+            type="button"
+            onClick={() => void api.openReleasePage().catch(() => undefined)}
+            className="flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-xs font-semibold hover:bg-fg/10"
+          >
+            <ExternalLink size={13} aria-hidden /> Release Notes
+          </button>
+        )}
         <button type="button" onClick={dismiss} className="ml-auto h-9 rounded-md px-3 text-xs font-semibold text-muted hover:bg-fg/10 hover:text-fg">
           Later
         </button>

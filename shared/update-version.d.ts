@@ -21,6 +21,12 @@ export interface LatestRelease {
 }
 export function readLatestRelease(release: unknown): LatestRelease | null;
 
+export type UpdateErrorKind = 'signature' | 'network' | 'other';
+export const SIGNATURE_ERROR_MESSAGE: string;
+export const NETWORK_ERROR_MESSAGE: string;
+export const GITHUB_INSTALLER_LABEL: string;
+export function describeUpdateError(input: unknown): { kind: UpdateErrorKind; message: string };
+
 export const PANEL_DISMISS_KEY: string;
 export function dismissedVersion(storage: Pick<Storage, 'getItem'> | null | undefined): string | null;
 export function clearDismissed(storage: Pick<Storage, 'removeItem'> | null | undefined): void;
@@ -33,6 +39,7 @@ export interface PanelState {
   update: UpdateInfo | null;
   percent: number;
   message: string | null;
+  errorKind: UpdateErrorKind | null;
   acted: boolean;
 }
 
@@ -49,6 +56,7 @@ export interface PanelView {
   notes: string[];
   progress: string | null;
   primary: { action: PanelAction; label: string } | null;
+  secondary: { action: PanelAction; label: string } | null;
   message: string | null;
 }
 

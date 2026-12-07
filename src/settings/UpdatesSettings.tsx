@@ -4,6 +4,7 @@ import { bridge } from '../live/bridge';
 import { formatDay, formatDayAndClock } from '../state/region';
 import { useRegion } from '../state/useRegion';
 import type { ReleaseSummary, UpdateChannel, UpdateEvent, UpdateSettings, UpdatesState } from './types';
+import { describeUpdateError, GITHUB_INSTALLER_LABEL } from '../../shared/update-version.js';
 
 const api = bridge.updates;
 
@@ -154,6 +155,7 @@ export function UpdatesPanel({ installedVersion }: Props) {
               onSkip={skip}
               onRestart={restart}
               onReleaseNotes={() => run(() => api.openReleasePage())}
+              onOpenInstaller={() => run(() => api.openDownloadPage())}
             />
           )}
 
@@ -235,9 +237,10 @@ interface StatusProps {
   onSkip: (version: string) => void;
   onRestart: () => void;
   onReleaseNotes: () => void;
+  onOpenInstaller: () => void;
 }
 
-function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownload, onDownloadAnyway, onRemindLater, onSkip, onRestart, onReleaseNotes }: StatusProps) {
+function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownload, onDownloadAnyway, onRemindLater, onSkip, onRestart, onReleaseNotes, onOpenInstaller }: StatusProps) {
   const region = useRegion();
   if (!event) {
     return <p className={`text-sm ${MUTED}`}>Press Check for updates to look for a newer version on GitHub.</p>;
@@ -354,20 +357,43 @@ function UpdateStatus({ event, lastCheckedAt, skippedVersion, onCheck, onDownloa
         </div>
       );
 
-    case 'UPDATE_ERROR':
+    case 'UPDATE_ERROR': {
+      // Cleaned again here: an error raised in this page (a failed IPC call) has not been through the main process.
+      const error = describeUpdateError(event.payload);
+      const installerButton = (
+        <button type="button" onClick={onOpenInstaller} className={error.kind === 'signature' ? amberButton : ghostButton}>
+          <Download size={15} aria-hidden /> {GITHUB_INSTALLER_LABEL}
+        </button>
+      );
       return (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-danger bg-danger/10 p-5 text-[#e4e4e7]">
           <span className="flex items-center gap-2 text-sm font-bold text-danger">
             <AlertTriangle size={16} aria-hidden /> The update could not be completed
           </span>
-          <p className="break-words font-mono text-xs text-[#fca5a5]">{event.payload.message}</p>
-          <div>
-            <button type="button" onClick={onCheck} className={ghostButton}>
-              <RefreshCw size={15} aria-hidden /> Retry Check
-            </button>
+          <p className="text-sm break-words text-[#fca5a5]">{error.message}</p>
+          <p className={`text-xs ${MUTED}`}>
+            The installer opens in your browser. Run the downloaded setup file and APCCMMA updates in place; your songs, plans and settings are kept.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {error.kind === 'signature' ? (
+              <>
+                {installerButton}
+                <button type="button" onClick={onCheck} className={ghostButton}>
+                  <RefreshCw size={15} aria-hidden /> Retry Check
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={onCheck} className={ghostButton}>
+                  <RefreshCw size={15} aria-hidden /> Retry Check
+                </button>
+                {installerButton}
+              </>
+            )}
           </div>
         </div>
       );
+    }
   }
 }
 

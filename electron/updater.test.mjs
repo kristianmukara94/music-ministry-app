@@ -23,7 +23,7 @@ const LATEST = {
 };
 
 /** A set-up updater with every outside effect recorded. */
-function rig(t, { version = '1.0.104', checkForUpdates, fetchImpl, packaged = true } = {}) {
+function rig(t, { version = '1.0.104', checkForUpdates, downloadUpdate, fetchImpl, packaged = true } = {}) {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'apccmma-updater-test-'));
   t.after(() => fs.rmSync(userData, { recursive: true, force: true }));
   const handlers = new Map();
@@ -33,7 +33,12 @@ function rig(t, { version = '1.0.104', checkForUpdates, fetchImpl, packaged = tr
   const intervals = [];
   const warnings = [];
   t.mock.method(console, 'warn', (...args) => warnings.push(args.join(' ')));
-  const autoUpdater = { on() {}, checkForUpdates: checkForUpdates ?? (async () => {}), downloadUpdate: async () => {} };
+  const listeners = {};
+  const autoUpdater = {
+    on: (event, fn) => (listeners[event] = fn),
+    checkForUpdates: checkForUpdates ?? (async () => {}),
+    downloadUpdate: downloadUpdate ?? (async () => {}),
+  };
   const { startBackgroundChecks } = setupUpdater({
     userData,
     ipc: { handle: (channel, fn) => handlers.set(channel, fn) },
@@ -47,9 +52,13 @@ function rig(t, { version = '1.0.104', checkForUpdates, fetchImpl, packaged = tr
     fetchImpl: fetchImpl ?? (async () => ({ ok: true, json: async () => LATEST })),
     windows: () => [{ isDestroyed: () => false, webContents: { send: (channel, payload) => sent.push({ channel, payload }) } }],
     openExternal: async (url) => opened.push(url),
+    verifySignature,
+    platform: 'win32',
   });
-  return { handlers, sent, opened, scheduled, intervals, warnings, startBackgroundChecks, autoUpdater };
+  return { handlers, sent, opened, scheduled, intervals, warnings, startBackgroundChecks, autoUpdater, listeners };
 }
+
+const verifySignature = async () => null;
 
 const failingUpdater = async () => {
   throw new Error('Cannot find latest.yml');
@@ -188,4 +197,31 @@ test('the open handlers only ever open github.com addresses', async (t) => {
   await r.handlers.get('updater:open-download')();
   await r.handlers.get('updater:open-release')();
   for (const url of r.opened) assert.match(url, /^https:\/\/github\.com\//);
+});
+
+test('the parish signature check replaces electron-updater\'s own on Windows', async (t) => {
+  const r = rig(t);
+  await r.handlers.get('CHECK_FOR_UPDATES')();
+  assert.equal(r.autoUpdater.verifyUpdateCodeSignature, verifySignature);
+});
+
+test('a refused installer reports a short message and opens the installer on GitHub', async (t) => {
+  const dump = 'New version 1.0.107 is not signed by the application owner: publisherNames: APCCMMA Presentation, raw info: {\n  "Status": 1\n}';
+  const r = rig(t, {
+    version: '1.0.105',
+    checkForUpdates: async function () {
+      r.listeners['update-available']({ version: '1.0.107', files: [{ url: 'APCCMMA-Setup-1.0.107.exe' }], path: 'APCCMMA-Setup-1.0.107.exe' });
+    },
+    downloadUpdate: async () => {
+      throw Object.assign(new Error(dump), { code: 'ERR_UPDATER_INVALID_SIGNATURE' });
+    },
+  });
+  await r.handlers.get('CHECK_FOR_UPDATES')();
+  await r.handlers.get('START_UPDATE_DOWNLOAD')(null, { force: true });
+  const error = r.sent.find((e) => e.channel === 'UPDATE_ERROR');
+  assert.equal(error.payload.kind, 'signature');
+  assert.doesNotMatch(error.payload.message, /raw info|Status/);
+  assert.ok(r.warnings.some((w) => w.includes('raw info')), 'the full error is kept in the log');
+  await r.handlers.get('updater:open-download')();
+  assert.deepEqual(r.opened, ['https://github.com/kristianmukara94/music-ministry-app/releases/download/v1.0.107/APCCMMA-Setup-1.0.107.exe']);
 });

@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { readConfig, UPDATE_CHANNELS, writeConfig } from './config.js';
-import { isNewerVersion, readLatestRelease } from '../shared/update-version.js';
+import { describeUpdateError, isNewerVersion, readLatestRelease } from '../shared/update-version.js';
+import { createSignatureVerifier } from './update-signature.js';
 import { lazyPackage } from './lazy-package.js';
 
 // Loaded at the first check, not at launch: electron-updater is one of the largest things the main process can load.
@@ -99,6 +100,16 @@ const releasePageOf = (version) => `https://github.com/${REPO}/releases/tag/v${v
 const isGitHubUrl = (url) => typeof url === 'string' && url.startsWith('https://github.com/');
 
 /**
+ * The installer's own download link on GitHub, from the file name latest.yml gives (info.files[0].url, or the older
+ * info.path), so the operator can download it by hand when the in-app install fails. Null when no plain file name is known.
+ */
+function installerUrlOf(info) {
+  const name = info?.files?.[0]?.url ?? info?.path;
+  if (typeof name !== 'string' || !/^[\w.-]+\.exe$/i.test(name) || typeof info?.version !== 'string') return null;
+  return `https://github.com/${REPO}/releases/download/v${encodeURIComponent(info.version)}/${encodeURIComponent(name)}`;
+}
+
+/**
  * Wires the updater into the main process: lifecycle events, the background checks, notifications,
  * and the IPC handlers the Settings page and the update panel call. electron-updater itself is loaded when a check or a
  * download first needs it. When it cannot check (an unsigned or hand-installed build, a missing latest.yml), the newest
@@ -115,6 +126,8 @@ export function setupUpdater({
   fetchImpl = (...args) => fetch(...args),
   windows = () => BrowserWindow.getAllWindows(),
   openExternal = (url) => shell.openExternal(url),
+  verifySignature = createSignatureVerifier(),
+  platform = process.platform,
 }) {
   let loaded = null;
   /** The updater, set up on the first call. */
@@ -125,6 +138,8 @@ export function setupUpdater({
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.allowPrerelease = readConfig(userData).update_channel === 'beta';
+    // Accepts the parish's self-signed certificate on PCs that do not trust its root. See update-signature.js.
+    if (platform === 'win32') autoUpdater.verifyUpdateCodeSignature = verifySignature;
     listen(autoUpdater);
     loaded = autoUpdater;
     return loaded;
@@ -156,8 +171,10 @@ export function setupUpdater({
     }
   }
 
+  /** The page gets a short explanation; the full error, with any certificate dump, goes to the log only. */
   function publishError(err) {
-    publish('UPDATE_ERROR', { message: err?.message ?? String(err) });
+    console.warn('[updater] update failed:', err?.message ?? err);
+    publish('UPDATE_ERROR', describeUpdateError(err));
   }
 
   function notify(title, body) {
@@ -186,7 +203,7 @@ export function setupUpdater({
     });
 
     autoUpdater.on('update-available', (info) =>
-      announce({ ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: null, manualInstall: false }, userInitiated),
+      announce({ ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: installerUrlOf(info), manualInstall: false }, userInitiated),
     );
 
     autoUpdater.on('update-not-available', (info) => {
@@ -206,7 +223,7 @@ export function setupUpdater({
 
     autoUpdater.on('update-downloaded', (info) => {
       download = 'downloaded';
-      publish('UPDATE_DOWNLOADED', { ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: null, manualInstall: false });
+      publish('UPDATE_DOWNLOADED', { ...updateInfo(info), releaseUrl: releasePageOf(info.version), downloadUrl: installerUrlOf(info), manualInstall: false });
       notify('APCCMMA update ready', `Version ${info.version} is downloaded. Restart APCCMMA to finish installing.`);
     });
 

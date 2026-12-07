@@ -108,7 +108,8 @@ export type UpdateEvent =
   /** The download waits because the connection is metered. Downloading anyway is the operator's choice. */
   | { channel: 'UPDATE_PAUSED'; payload: { reason: 'metered' } }
   | { channel: 'UPDATE_DOWNLOADED'; payload: UpdateInfo }
-  | { channel: 'UPDATE_ERROR'; payload: { message: string } };
+  /** `message` is already a short, plain explanation; `kind` says whether a retry can help ('signature' never does). */
+  | { channel: 'UPDATE_ERROR'; payload: { message: string; kind?: 'signature' | 'network' | 'other' } };
 
 export type UpdateChannel = 'stable' | 'beta';
 
