@@ -1,11 +1,7 @@
 {
   "name": "apccmma",
   "productName": "APCCMMA",
-<<<<<<< HEAD
   "version": "1.0.109",
-=======
-  "version": "1.0.108",
->>>>>>> 2c88014ed24dd9619d395c7d9f234af2b96c79e1
   "description": "Assumption Parish Church Charismatic Music Ministry App — live Mass presentation console",
   "author": "Our Lady of the Assumption Parish, Davao City",
   "private": true,
