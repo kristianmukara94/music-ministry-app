@@ -41,6 +41,7 @@ import { useMediaT } from './strings';
 import { LowerThirdButton, LowerThirdDrawer } from './LowerThirdDrawer';
 import { MediaContextMenu, type MediaMenuActions, type MediaMenuState } from './MediaContextMenu';
 import { MEDIA_DRAG, type MediaAsset, type MediaFolder } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.media;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -493,7 +494,7 @@ export function MediaView() {
   };
 
   const remove = async (m: MediaAsset) => {
-    if (!window.confirm(t('confirmDelete', { name: m.filename }))) return;
+    if (!(await confirmDialog(t('confirmDelete', { name: m.filename })))) return;
     try {
       // A deleted file cannot keep playing; the main process clears it from the background before deleting.
       await api.deleteMedia(m.id);
@@ -541,7 +542,7 @@ export function MediaView() {
   };
 
   const deleteFolder = async (folder: MediaFolder) => {
-    if (!window.confirm(`Delete the folder "${folder.name}"? Its media stays in the library.`)) return;
+    if (!(await confirmDialog(`Delete the folder "${folder.name}"? Its media stays in the library.`))) return;
     try {
       await api.deleteFolder(folder.id);
       await reload();

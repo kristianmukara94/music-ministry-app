@@ -166,7 +166,7 @@ export type ApplyAllResult =
  * loaded in the Service Queue when it is for that date, otherwise the first plan made for it. With no plan for the date, nothing is changed.
  * `confirmReplace` is asked, with the labels, before a slot holding the operator's own choice (a sung psalm) is replaced; a no keeps it.
  */
-export async function applyAllReadings(date: string, confirmReplace: (labels: string[]) => boolean): Promise<ApplyAllResult> {
+export async function applyAllReadings(date: string, confirmReplace: (labels: string[]) => boolean | Promise<boolean>): Promise<ApplyAllResult> {
   // A vigil plan holding the next day's readings is left with them.
   const onDate = (await bridge.plans.list()).filter((p) => p.liturgicalDate === date);
   const loaded = await Promise.all(onDate.map((p) => bridge.plans.get(p.id)));
@@ -178,7 +178,7 @@ export async function applyAllReadings(date: string, confirmReplace: (labels: st
   const [plan, day] = await Promise.all([bridge.plans.get(target.id), bridge.lectionary.getDay(date)]);
   const own = withAllReadings(plan.items, date, day, { replace: false }).slots.kept;
   const ownLabels = own.map((slot) => plan.items[indexOfSlot(plan.items, slot)]?.label ?? slot);
-  const replace = own.length === 0 || confirmReplace(ownLabels);
+  const replace = own.length === 0 || (await confirmReplace(ownLabels));
   const out = withAllReadings(plan.items, date, day, { replace });
 
   await bridge.plans.save(target.id, out.items);

@@ -23,6 +23,7 @@ import { EdidLockBadge } from './EdidLockBadge';
 import { toggleGoLiveFullscreen } from './fullscreen';
 import { WatchdogBadge } from './WatchdogBadge';
 import { WhiteboardCard } from './WhiteboardCard';
+import { confirmDialog } from '../components/AppDialog';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -161,7 +162,7 @@ export function GoLiveConsole() {
       await flushSave();
       if (usePw.getState().session?.id !== pwSession.id) await openSession(pwSession.id);
       // The module's own Go Live: it asks before taking the projector from something else, and asks to turn the projector on.
-      goLive();
+      await goLive();
     });
 
   const goLiveMass = () =>
@@ -169,7 +170,7 @@ export function GoLiveConsole() {
       if (!massPlan) return;
       const state = useLive.getState().state;
       const other = state.outputs.projector && state.projector.live.kind !== 'idle' && state.projector.source !== 'MASS_QUEUE';
-      if (other && !window.confirm(t('confirmReplace', { name: massPlan.name }))) return;
+      if (other && !(await confirmDialog(t('confirmReplace', { name: massPlan.name })))) return;
       if (state.queuePlanId !== massPlan.id) {
         await loadPlanToQueue(massPlan.id);
         await whenLive((s) => s.queuePlanId === massPlan.id);
@@ -181,9 +182,9 @@ export function GoLiveConsole() {
 
   // The picked session or plan is the one on air: Go Live turns into the red Live button. The views' On air badges read the same runOnAir.
   const pickedOnAir = tab === 'pw' ? runOnAir(live, 'pw', pickedPw) : tab === 'mass' && runOnAir(live, 'mass', pickedMass);
-  const endPicked = () => {
+  const endPicked = async () => {
     const name = (tab === 'pw' ? pwSession?.name : massPlan?.name) ?? '';
-    if (!window.confirm(t('confirmEndLive', { name }))) return;
+    if (!(await confirmDialog(t('confirmEndLive', { name })))) return;
     if (tab === 'pw') endSession();
     else endMassSession();
   };

@@ -496,6 +496,8 @@ contextBridge.exposeInMainWorld('apcc', {
 
   system: {
     health: () => ipcRenderer.invoke('system:health'),
+    /** Gives this page's window the keyboard again (electron/focus-restore.js). Resolves true when it did. */
+    ensureFocus: () => ipcRenderer.invoke('window:ensure-focus'),
   },
 
   database: {

@@ -32,6 +32,7 @@ import {
   type RosaryPrayer,
 } from '../rosary/types';
 import { CHUNK_MAX_CHARS, loadChunkOptions, MAX_LINES_CHOICES, saveChunkOptions, splitPrayerText, type ChunkOptions } from '../rosary/rosaryUtils';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.rosary;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -761,7 +762,7 @@ export function RosarySettings() {
   }, [saved]);
 
   /** Asks before throwing away unsaved text. */
-  const confirmDiscard = () => !dirty || window.confirm('You have unsaved changes to this item. Discard them?');
+  const confirmDiscard = async () => !dirty || (await confirmDialog('You have unsaved changes to this item. Discard them?'));
 
   const goTo = (id: string) => {
     setStatus(null);
@@ -769,14 +770,14 @@ export function RosarySettings() {
     setSelectedId(id);
   };
 
-  const selectItem = (id: string) => {
-    if (id === selectedId || !confirmDiscard()) return;
+  const selectItem = async (id: string) => {
+    if (id === selectedId || !(await confirmDiscard())) return;
     goTo(id);
   };
 
   const step = (by: -1 | 1) => {
     const next = ITEMS[itemIndex + by];
-    if (next) selectItem(next.id);
+    if (next) void selectItem(next.id);
   };
 
   /** Editing a language means it needs approving again, so its approval is cleared as soon as the text changes. */

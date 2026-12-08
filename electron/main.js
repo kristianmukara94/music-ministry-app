@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, screen, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, safeStorage, screen, session, shell } from 'electron';
 // First of the app's own modules: in the packaged app it refuses debugging flags before anything else is loaded (see anti-tamper.js).
 import { SECURE_WEB_PREFERENCES, setupAntiTamper } from './anti-tamper.js';
 // The launch timeline (see startup-metrics.js). It only takes timestamps.
@@ -84,6 +84,8 @@ import { isOwnPage, lockDownContents, restrictPermissions } from './web-lockdown
 import { createLineupPrinter, registerLineupPrinting } from './print-lineup.js';
 import { createCertificatePrinter, registerCertificatePrinting } from './license-certificate.js';
 import { checkLaunchTarget, LAUNCH_REFUSED_DETAIL } from './launch-target.js';
+import { attachFocusKeeper, ensureSenderFocus, installDialogFocusRestore, restoreWindowFocus } from './focus-restore.js';
+import { createDisplaySleepGuard, wantsDisplayAwake } from './power-save.js';
 import os from 'node:os';
 
 startupMetrics.mark('main:core-requires');
@@ -127,6 +129,10 @@ let settings = null;
 // What the Settings page and the sidebar badge report about the database.
 let dbStatus = { connected: false, path: null, fallback: false, error: null };
 const windows = { operator: null, projector: null, lowerThird: null, preview: null };
+
+// Every native dialog (file pickers, message boxes), from any module, gives the keyboard back to its window when it closes: on Windows the
+// console could otherwise be left taking clicks but no typing (electron/focus-restore.js).
+installDialogFocusRestore(dialog, { fallbackWindow: () => windows.operator });
 
 const ROUTES = { projector: 'projector', lowerThird: 'lower-third', preview: 'preview' };
 
@@ -188,6 +194,8 @@ function openSlideEditor(slideId) {
   });
   win.on('closed', () => {
     editorWindows.delete(slideId);
+    // Windows hands the focus to the next window in line, which can be the always-on-top projector. The console gets it back instead.
+    restoreWindowFocus(windows.operator);
     // The operator window is gone and was waiting on this one: the app can now quit.
     if (!windows.operator) app.quit();
   });
@@ -393,6 +401,8 @@ const watchdog = createSanctuaryWatchdog({
   failover: failoverSurface,
   screen,
   preferredDisplayId: () => state.settings.displayId,
+  // A projector plugged in mid-service takes the window fullscreen when Settings asks for it, even if it opened windowed on the laptop.
+  fullscreenSetting: () => state.settings.fullscreen,
   lockedTarget: () => edid?.target('projector') ?? { locked: false },
   onReanchor: (displayId) => edid?.reanchored(displayId),
   onStatus: (status) => {
@@ -419,19 +429,23 @@ const createOutput = {
       width: fullscreen ? b.width : 1280,
       height: fullscreen ? b.height : 720,
       fullscreen,
-      show: !parked,
+      // Created hidden and shown below without activating it: a plain show would take the keyboard from the operator's console, and on
+      // Windows the console could then stay deaf to typing until the operator switched programs.
+      show: false,
       frame: false,
       backgroundColor: '#000000',
       title: 'APCCMMA — Projector',
       icon: APP_ICON,
       webPreferences,
     });
-    // A projector window must be seen the moment it opens: show it, bring it forward, and keep it above other windows. Unless its monitor
-    // went away while it loaded.
+    // A projector window must be seen the moment it opens: shown at once (black until the page paints), brought forward, and kept above
+    // other windows. Unless its monitor went away while it loaded. The same hidden-then-showInactive path the watchdog uses to bring a
+    // parked projector back.
+    if (!parked) win.showInactive();
     win.once('ready-to-show', () => {
-      if (watchdog.status().parked) return;
-      win.show();
-      win.focus();
+      if (watchdog.status().parked || win.isDestroyed()) return;
+      if (!win.isVisible()) win.showInactive();
+      win.moveTop();
     });
     win.setAlwaysOnTop(true, 'screen-saver');
     // A parked window comes back fullscreen if Settings asks for it.
@@ -818,6 +832,10 @@ function saveQueueState() {
   }
 }
 
+// The laptop's displays stay awake while the projector is open or a service is on air, so a quiet homily never dims or sleeps the
+// projector (electron/power-save.js). Released when the service ends and when the app quits.
+const displaySleep = createDisplaySleepGuard(powerSaveBlocker);
+
 // A timed Sanctuary Alert comes down on its own. The id keeps a late timer from taking down a newer alert.
 const alertExpiry = createAlertExpiry({ clear: (id) => apply({ type: 'sanctuaryAlert/clear', id }) });
 
@@ -839,6 +857,7 @@ function apply(action) {
   // Only switching an output on or off opens or closes a window. New content (the welcome screen, a slide, Blackout) is a message to the
   // windows already open, and never moves or re-creates them.
   if (outputsChanged(prev, next)) reconcileWindows();
+  displaySleep.update(wantsDisplayAwake(state));
   broadcast();
 }
 
@@ -1093,6 +1112,8 @@ function createOperator({ onShown } = {}) {
   });
   setupAntiTamper(win, !app.isPackaged);
   windows.operator = win;
+  // Focusing or restoring the window also gives its page the keyboard (see electron/focus-restore.js).
+  attachFocusKeeper(win);
   startupMetrics.mark('window:created');
   win.once('ready-to-show', () => startupMetrics.mark('window:ready-to-show'));
   showWhenPainted(win, { onShown });
@@ -1128,6 +1149,10 @@ function createOperator({ onShown } = {}) {
 }
 
 ipcMain.handle('live:get', () => state);
+
+// The console or a slide editor clicked a text field while its page had no keyboard focus (src/system/focusRecovery.ts). Only the asking
+// page's own window is focused, so no page can pull the focus somewhere else.
+ipcMain.handle('window:ensure-focus', (event) => ensureSenderFocus(event.sender, (contents) => BrowserWindow.fromWebContents(contents)));
 
 // The operator page's own steps of the launch timeline. Other windows load the same bundle, and their marks are not the console's.
 ipcMain.on('startup:mark', (event, name, at) => {
@@ -2209,6 +2234,8 @@ app.whenReady().then(() => {
   reportStartupWhenAsked();
   // The notice belongs to a window the operator can see.
   windows.operator?.once('show', () => reportDatabaseRecovery(windows.operator));
+  // A restored session set the state without going through apply(): hold the displays awake for it now.
+  displaySleep.update(wantsDisplayAwake(state));
   if (recovered) {
     // A service is under way: its outputs and the phones' pages come back now, without waiting for the console to paint.
     void startLowerThirdServer();
@@ -2220,6 +2247,7 @@ app.whenReady().then(() => {
 });
 
 app.on('will-quit', () => {
+  displaySleep.dispose();
   closeSessionStore();
   void stopRemoteViews();
   closeCastWindows();

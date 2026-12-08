@@ -181,6 +181,8 @@ const en = {
   'keys.pickAction': 'Choose what the new shortcut does',
   'keys.allAssigned': 'Every action already has a shortcut.',
   'keys.cancel': 'Cancel',
+  'dialog.ok': 'OK',
+  'dialog.cancel': 'Cancel',
   'keys.empty': 'No shortcuts yet. Add one to run an action from the keyboard.',
   'keys.remove': 'Remove shortcut',
   'keys.unassigned': 'Not set',

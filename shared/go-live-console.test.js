@@ -33,15 +33,35 @@ test('the program monitor shows Blackout, Hide Text and the lower third band fro
   assert.match(monitors, /t\('consoleHiddenOverlay'\)/);
   assert.match(monitors, /t\('consoleShortcuts'\)/, 'the key legend under the program monitor');
   assert.match(monitors, /onClick=\{onPushNext \?\? undefined\}/, 'a click on the next monitor pushes it');
-  assert.match(monitors, /@2xl\/monitors:grid-cols-\[minmax\(0,7fr\)_minmax\(0,5fr\)\]/, '7 : 5 side by side, stacked when narrow');
+  // Program over preview at every width, in both consoles: side by side they squeezed the stage into three columns on a 1366 px laptop.
+  assert.match(monitors, /className="mx-auto grid w-full max-w-\[44rem\] grid-cols-1 gap-4"/, 'stacked, capped on a wide console');
+  assert.doesNotMatch(monitors, /grid-cols-\[minmax\(0,7fr\)/, 'never side by side');
+  assert.doesNotMatch(monitors, /shrink-0 flex-nowrap/, 'the caption buttons wrap in a narrow column instead of pushing past it');
   // Each console draws its monitors with the projector's own components.
   assert.match(read(VIEWS[0]), /program=\{<PwStageFace shown=\{shownAt\(session, deck, at\)\} \/>\}/);
   assert.match(read(VIEWS[1]), /program=\{<FramePreview frame=\{frame\} \/>\}/);
   assert.match(read('src/praise-worship/CurrentNextPreview.tsx'), /export function PwStageFace/);
 });
 
-test('the workspace is two columns (2 : 1) on a wide console and one stacked column on a narrow one', () => {
-  for (const view of VIEWS) assert.match(read(view), /@4xl\/work:grid-cols-\[minmax\(0,2fr\)_minmax\(0,1fr\)\]/, view);
+test('both consoles share one grid: lineup | stage column (program over preview) | editing column, stepping down by container width', () => {
+  const styles = read(`${CONSOLE_DIR}/styles.ts`);
+  // Lineup beside the work area from 576 px (a 1024 px window with the sidebar open), 240–320 px wide.
+  assert.match(styles, /CONSOLE_GRID = 'grid grid-cols-1 items-start gap-5 @xl\/pw:grid-cols-\[minmax\(240px,min\(30%,320px\)\)_minmax\(0,1fr\)\]'/);
+  // Editing column on the right from 640 px of work area (a 1366 px laptop with the sidebar open), never under 272 px.
+  assert.match(styles, /WORK_GRID = 'grid grid-cols-1 items-start gap-5 @min-\[40rem\]\/work:grid-cols-\[minmax\(0,2fr\)_minmax\(272px,1fr\)\]'/);
+  assert.match(styles, /WORK_AREA = '@container\/work min-w-0'/);
+  assert.match(styles, /STAGE_CARD = `\$\{CARD\} @container\/stage flex min-w-0 flex-col gap-4 p-4`/);
+  for (const view of VIEWS) {
+    const src = read(view);
+    for (const part of ['className={WORK_AREA}', 'className={WORK_GRID}', 'className={STAGE_COLUMN}', 'className={STAGE_CARD}', '<aside className={EDIT_COLUMN}>']) {
+      assert.ok(src.includes(part), `${view}: ${part}`);
+    }
+    assert.doesNotMatch(src, /@4xl\/(work|pw):grid-cols/, `${view} draws no grid of its own`);
+  }
+  assert.ok(read(VIEWS[0]).includes('className={focused ? CONSOLE_GRID_FOCUSED : CONSOLE_GRID}'), 'the focus view drops the lineup track only');
+  assert.ok(read(VIEWS[1]).includes('className={CONSOLE_GRID}'));
+  // The Response Quick-Pad goes four across by the stage card's own width, not the work area's.
+  assert.match(read(`${CONSOLE_DIR}/ResponsePad.tsx`), /grid grid-cols-2 gap-1\.5 @md\/stage:grid-cols-4/);
 });
 
 test('Jump to Cue: Cards and Index views, a search over words, tags and numbers, tabs, and Key 1–9 badges', () => {

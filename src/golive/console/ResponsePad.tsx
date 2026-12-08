@@ -70,7 +70,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-1.5 @2xl/work:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 @md/stage:grid-cols-4">
         {responses.map((r) => {
           const on = showing?.lang === lang && showing.id === r.id;
           return (

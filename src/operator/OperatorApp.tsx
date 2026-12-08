@@ -7,6 +7,7 @@ import { useT } from '../i18n/strings';
 import { setUi, useUi } from '../state/ui';
 import { comboOf } from '../../shared/shortcuts.js';
 import { navHotkeyView } from '../../shared/sidebar-nav.js';
+import { liveStepDelta } from '../../shared/live-step-keys.js';
 import { toggleFullscreen } from './actions';
 import { runShortcut } from './shortcuts';
 import { BibleDeck, GoLiveConsole, LectionaryDeck, MediaView, NotesPrayersView, PlannerView, prefetchViews, RosaryDeck, Settings, SongLyrics, UnifiedDeckView } from './views';
@@ -88,16 +89,12 @@ function useGlobalHotkeys() {
         return;
       }
       // Presentation clickers send PageUp/PageDown. While Praise & Worship or the Holy Mass is on air they step its lineup instead, the same way
-      // as the console's Next and Back. On a live console, Down, Up and Space step it too; a focused button keeps Space for itself.
+      // as the console's Next and Back. On a live console, Down, Up and Space step it too (laptops have no numpad or clicker); a focused
+      // button keeps Space for itself. The mapping and its stand-down in text fields: shared/live-step-keys.js.
       const live = useLive.getState().state;
       const lineup = live.pw?.onAir ? 'pw' : massShowing(live) ? 'mass' : null;
-      const consoleKeys = lineup !== null && (ui.view === 'goLive' || ui.view === 'praiseWorship') && !(e.key === ' ' && (e.target as HTMLElement).closest('button'));
-      const delta =
-        e.key === 'PageDown' || e.key === 'ArrowRight' || (consoleKeys && (e.key === 'ArrowDown' || e.key === ' '))
-          ? 1
-          : e.key === 'PageUp' || e.key === 'ArrowLeft' || (consoleKeys && e.key === 'ArrowUp')
-            ? -1
-            : 0;
+      const consoleKeys = lineup !== null && (ui.view === 'goLive' || ui.view === 'praiseWorship');
+      const delta = liveStepDelta(e, { consoleKeys });
       // With a dialog open (Add slides, Reset order), the keys are the dialog's: nothing on screen moves behind it.
       if (!delta || document.querySelector('[aria-modal="true"]')) return;
       // Keys a control already handled (tab lists, arrangement chips) do not step the lineup.

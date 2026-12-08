@@ -13,6 +13,7 @@ import { bridge, type RemoteViewStatus } from '../live/bridge';
 import { remoteStatusPoll } from '../system/remoteStatus';
 import { remotePillLabel } from '../../shared/remote-view-ui.js';
 import { liveCommands, stepWelcomeSlide, welcomeSlidePosition } from './actions';
+import { alertError } from '../components/AppDialog';
 
 /**
  * The header is the window's drag area, because the native title bar is hidden (see main.js). Buttons opt
@@ -309,7 +310,7 @@ export function GoLiveShortcut() {
   const override = useLive((s) => mainLiveStatus(s.state).override);
   // The welcome screen over the run on air: Back to Main Live takes it down and the covered slide comes back.
   const covered = useLive((s) => welcomeCover(s.state) !== null);
-  const run = () => void goToMainLive().catch((err) => window.alert(err instanceof Error ? err.message : String(err)));
+  const run = () => void goToMainLive().catch((err) => alertError(err));
   // Every label the shortcut can show, held at the widest, so switching between them never moves the bar.
   const ghosts = [
     <BackToMainButton key="back" glow onClick={noop} />,

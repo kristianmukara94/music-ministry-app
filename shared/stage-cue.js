@@ -2,6 +2,7 @@
 // keys. The React components in src/golive/console/ draw them; nothing here touches the live state or the database, so every rule is tested
 // on its own (shared/stage-cue.test.js).
 import { applyTextCase } from './text-fit.js';
+import { isTypingTarget } from './typing-target.js';
 
 /** Two digits, as every counter in the console reads: 01, 02 … 99, then 100. */
 export const pad2 = (n) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, '0');
@@ -213,14 +214,8 @@ export const canDeleteSlide = (count) => Number.isInteger(count) && count > 1;
 
 const CONSOLE_KEYS = { b: 'blackout', l: 'lowerThird', h: 'hideText', e: 'edit' };
 
-/** True when focus is in a field: an input, a textarea, a select or an editable element. Keys there are the field's. */
-export function isTypingTarget(target) {
-  if (!target || typeof target !== 'object') return false;
-  const tag = String(target.tagName ?? '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
-  if (target.isContentEditable === true) return true;
-  return typeof target.closest === 'function' && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
-}
+/** True when focus is in a field: an input, a textarea, a select or an editable element. Keys there are the field's (shared/typing-target.js). */
+export { isTypingTarget };
 
 /** The action a key press runs on the console, or null. A key with Ctrl, Alt, Meta or Shift, a repeat, or a key typed in a field runs none. */
 export function consoleKeyAction(e) {

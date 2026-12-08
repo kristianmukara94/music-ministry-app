@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CloudDownload, Loader2, Pause, Play, Trash2, X } from 'lucide-react';
 import { bridge } from '../live/bridge';
 import type { ApiBibleProgress, Translation } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.bible.apiBible;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -65,7 +66,7 @@ export function ApiBibleBar({ translation, onChanged }: { translation: Translati
   const active = progress?.state === 'running' || progress?.state === 'paused';
 
   const clear = async () => {
-    if (!window.confirm(`Delete the downloaded text of ${translation.name} from this computer? It is fetched again when you open a chapter.`)) return;
+    if (!(await confirmDialog(`Delete the downloaded text of ${translation.name} from this computer? It is fetched again when you open a chapter.`))) return;
     await run(async () => {
       await api.clearCache(id);
       setProgress(null);

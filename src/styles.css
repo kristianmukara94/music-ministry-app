@@ -493,3 +493,14 @@
   -webkit-text-stroke: 0 transparent;
   color: #1c1917 !important;
 }
+
+/*
+ * Click-and-drag scrolling on empty space (src/system/useDragScroll.ts): while a drag scrolls, the hand cursor shows everywhere and no text
+ * is selected along the way.
+ */
+html.apcc-drag-scrolling,
+html.apcc-drag-scrolling * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}

@@ -254,6 +254,8 @@ export interface SystemHealth {
 
 export interface SystemApi {
   health(): Promise<SystemHealth>;
+  /** Gives this page's window the keyboard again, after Windows left it taking clicks but no typing. True when it did. */
+  ensureFocus(): Promise<boolean>;
 }
 
 /** What the sanctuary failover surface draws (electron/watchdog.js). */
@@ -483,6 +485,8 @@ const offlineEdid: EdidApi = {
 /** Browser preview: no laptop to measure. The dashboard shows its health card as unavailable. */
 const offlineSystem: SystemApi = {
   health: async () => offlineError(),
+  // A browser tab has no window to focus from here.
+  ensureFocus: async () => false,
 };
 
 /** Browser preview: no database to back up or restore. */

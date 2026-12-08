@@ -10,6 +10,7 @@ import { useRefrainMode } from './refrainMode';
 import { expandReference, stripResponseMark } from '../../shared/reading-display.js';
 import { LECT_LANGS, lectT } from '../../shared/lectionary-i18n.js';
 import type { ResolvedScripture } from '../services/citationResolver';
+import { confirmDialog } from '../components/AppDialog';
 
 /** The reader's endings in every language. Text fetched from the Bible already ends with one, so the card does not show it twice. */
 const ENDINGS = new Set(LECT_LANGS.flatMap((lang) => [lectT(lang, 'endingWord'), lectT(lang, 'endingGospel')]));
@@ -88,7 +89,7 @@ export function ApplyAllReadings({ date, dateLabel, day, drafts, onSaveDrafts, u
   const applyAll = () =>
     run(async () => {
       await onSaveDrafts();
-      const out = await applyAllReadings(date, (labels) => window.confirm(t('applyAllReplace', { parts: labels.join(', ') })));
+      const out = await applyAllReadings(date, (labels) => confirmDialog(t('applyAllReplace', { parts: labels.join(', ') })));
       if (out.status === 'noPlan') throw new Error(t('applyAllNoPlan', { date: dateLabel }));
       return [
         t('applyAllDone', { plan: out.planName, parts: out.placed.map(name).join(', ') }),

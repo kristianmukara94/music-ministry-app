@@ -47,6 +47,7 @@ import { addToQueue } from '../planner/plan-api';
 import { HymnalCleanupModal } from './HymnalCleanupModal';
 import { BatchTagBar } from './BatchTagBar';
 import { SongTransfer } from './SongTransfer';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lyrics;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -580,7 +581,7 @@ export function SongLyrics() {
   };
 
   const deleteSetlist = async () => {
-    if (setlistId == null || !window.confirm(t('confirmDeleteSetlist'))) return;
+    if (setlistId == null || !(await confirmDialog(t('confirmDeleteSetlist')))) return;
     try {
       await api.deleteSetlist(setlistId);
       await reloadSetlists(null);
@@ -590,7 +591,7 @@ export function SongLyrics() {
   };
 
   const deleteHymn = async (summary: HymnSummary) => {
-    if (!window.confirm(t('confirmDeleteHymn', { title: summary.title }))) return;
+    if (!(await confirmDialog(t('confirmDeleteHymn', { title: summary.title })))) return;
     try {
       await api.deleteHymn(summary.id);
       await reloadHymns();

@@ -7,8 +7,8 @@ import { confirmLeaveGoLive } from './leaveGuard';
  * `plannerRequest`. Only the view changes: nothing is dispatched to the live state, so the projector, the queue and a lineup on air carry on,
  * and the top bar's Go Live shortcut brings the operator straight back to the console.
  */
-export function openMatchingPlanner(target: PlannerTarget): void {
+export async function openMatchingPlanner(target: PlannerTarget): Promise<void> {
   // While the run is ON AIR the operator is asked first. Nothing on air changes either way.
-  if (!confirmLeaveGoLive('planner')) return;
+  if (!(await confirmLeaveGoLive('planner'))) return;
   setUi({ plannerRequest: target, view: 'planner' });
 }

@@ -5,6 +5,7 @@ import { bridge } from '../live/bridge';
 import { builtInItems } from './templates';
 import type { PlannerT } from './strings';
 import type { PlanItem, PlanTemplateSummary } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.plans;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -52,17 +53,17 @@ export function MassTemplates({ t, lang, items, onApply, onError, onNotice, onCl
     };
   }, [onClose]);
 
-  const confirmReplace = (title: string) => items.length === 0 || window.confirm(t('templateLoadConfirm', { name: title }));
+  const confirmReplace = async (title: string) => items.length === 0 || (await confirmDialog(t('templateLoadConfirm', { name: title })));
 
-  const loadBuiltIn = (id: string) => {
+  const loadBuiltIn = async (id: string) => {
     const title = t(`template_${id}`);
-    if (!confirmReplace(title)) return;
+    if (!(await confirmReplace(title))) return;
     onApply(builtInItems(id, lang), title, 0);
     onClose();
   };
 
   const loadSaved = async (template: PlanTemplateSummary) => {
-    if (!confirmReplace(template.name)) return;
+    if (!(await confirmReplace(template.name))) return;
     setBusy(true);
     try {
       const full = await api.getTemplate(template.id);
@@ -77,7 +78,7 @@ export function MassTemplates({ t, lang, items, onApply, onError, onNotice, onCl
   };
 
   const remove = async (template: PlanTemplateSummary) => {
-    if (!window.confirm(t('templateDeleteConfirm', { name: template.name }))) return;
+    if (!(await confirmDialog(t('templateDeleteConfirm', { name: template.name })))) return;
     try {
       await api.deleteTemplate(template.id);
       await reload();

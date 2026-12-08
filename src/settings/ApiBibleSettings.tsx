@@ -4,6 +4,7 @@ import { bridge } from '../live/bridge';
 import type { ApiBibleCatalogEntry, ApiBibleStatus, ApiBibleSyncResult } from '../bible/types';
 import { isCatholicOrPhilippine, sortByLabel, translationLabel } from '../../shared/api-bible.js';
 import { Card, PageHeader, PRIMARY, SECONDARY, SUB } from './settingsUi';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.bible.apiBible;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -43,7 +44,7 @@ export function ApiBibleSettings() {
   };
 
   const forget = async () => {
-    if (!window.confirm('Remove the API.Bible key from this computer? Chapters already downloaded stay available offline.')) return;
+    if (!(await confirmDialog('Remove the API.Bible key from this computer? Chapters already downloaded stay available offline.'))) return;
     setError(null);
     try {
       setStatus(await api.clearKey());
@@ -63,7 +64,7 @@ export function ApiBibleSettings() {
   };
 
   const resetDefaults = async () => {
-    if (!window.confirm('Reset the Bible dropdown list to the Catholic and licensed Bibles? Bibles you switched on by hand are switched off again; downloaded text is kept.')) return;
+    if (!(await confirmDialog('Reset the Bible dropdown list to the Catholic and licensed Bibles? Bibles you switched on by hand are switched off again; downloaded text is kept.'))) return;
     setError(null);
     try {
       setCatalog(await api.resetDefaults());

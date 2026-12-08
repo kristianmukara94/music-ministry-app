@@ -120,11 +120,17 @@ export function createHeartbeat({
  * - `stay`: its display is still connected (or it is parked and no external display is back yet).
  * - `move`: to `displayId`, an external display. A parked projector prefers the display it was on, then the one chosen in Settings.
  * - `park`: its display is gone and only the primary (the operator's screen) is left, so it is hidden.
+ * A projector on the operator's own screen (no projector was plugged in when it opened) moves to an external display as soon as one is
+ * plugged in, unless the operator chose the primary display in Settings.
  */
 export function planProjectorDisplay({ displays, primaryId, currentId, preferredId = null, parked = false }) {
   const ids = new Set((displays ?? []).map((d) => d.id));
   const external = (id) => id != null && id !== primaryId && ids.has(id);
-  if (!parked && ids.has(currentId)) return { action: 'stay' };
+  if (!parked && ids.has(currentId)) {
+    if (currentId !== primaryId || preferredId === primaryId) return { action: 'stay' };
+    const plugged = [preferredId].find(external) ?? (displays ?? []).find((d) => d.id !== primaryId)?.id ?? null;
+    return plugged != null ? { action: 'move', displayId: plugged } : { action: 'stay' };
+  }
   const pick = [parked ? currentId : null, preferredId].find(external) ?? (displays ?? []).find((d) => d.id !== primaryId)?.id ?? null;
   if (pick != null) return { action: 'move', displayId: pick };
   return parked ? { action: 'stay' } : { action: 'park' };
@@ -175,6 +181,8 @@ export function createSanctuaryWatchdog({
   failover,
   screen,
   preferredDisplayId = () => null,
+  // Settings' "fullscreen on the projector", read when the window moves to another display. Without it the window keeps the way it opened.
+  fullscreenSetting = null,
   // The EDID lock (electron/edid-watchdog.js): `{ locked: false }`, or `{ locked: true, display }` with the Electron display of the pinned
   // monitor, `display: null` when it must not be shown anywhere, or `pending: true` while Electron catches up with Windows.
   lockedTarget = () => ({ locked: false }),
@@ -385,6 +393,8 @@ export function createSanctuaryWatchdog({
     const wasParked = parked;
     parked = false;
     displayId = display.id;
+    // Fullscreen only on an external display, and only when Settings asks for it now: the same rule the window opened with.
+    if (typeof fullscreenSetting === 'function') fullscreen = Boolean(fullscreenSetting()) && display.id !== screen.getPrimaryDisplay().id;
     const b = display.bounds;
     const bounds = fullscreen ? { ...b } : { x: b.x + 80, y: b.y + 80, width: 1280, height: 720 };
     if (projector.isFullScreen()) projector.setFullScreen(false);

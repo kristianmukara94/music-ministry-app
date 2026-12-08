@@ -12,6 +12,7 @@ import { usePlanList } from './dashboardQueue';
 import { Panel } from './Panel';
 import { useCopy } from './useCopy';
 import { pollWhileVisible } from '../../shared/polling.js';
+import { alertError } from '../components/AppDialog';
 
 /** CPU is measured between two readings in the main process, so a few seconds apart gives a steady figure. */
 const POLL_MS = 3000;
@@ -104,7 +105,7 @@ function RecentPlans() {
       if (id === useLive.getState().state.queuePlanId) setUi({ view: 'goLive' });
       else await loadMassPlanToQueue(id);
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : String(err));
+      alertError(err);
     } finally {
       setBusy(null);
     }

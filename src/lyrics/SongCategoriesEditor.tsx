@@ -3,6 +3,7 @@ import { bridge } from '../live/bridge';
 import { useLyT, type LyT } from './strings';
 import { DEFAULT_TARGET_MODE, TARGET_MODE_OPTIONS } from './songTaxonomy';
 import type { CategoryTargetMode, SongCategory } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lyrics;
 
@@ -139,8 +140,8 @@ export function SongCategoriesEditor({ onChanged }: { onChanged?: () => void }) 
     if (await run(() => api.renameSongCategory(editing.id, { name: editing.name, targetMode: editing.targetMode }))) setEditing(null);
   };
 
-  const remove = (category: SongCategory) => {
-    if (!window.confirm(t('songCategoryRemoveConfirm', { name: category.name }))) return;
+  const remove = async (category: SongCategory) => {
+    if (!(await confirmDialog(t('songCategoryRemoveConfirm', { name: category.name })))) return;
     void run(() => api.deleteSongCategory(category.id));
   };
 

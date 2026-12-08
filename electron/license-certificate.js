@@ -3,6 +3,7 @@
 // page would not do: the packaged app refuses every window.open (electron/anti-tamper.js). No Electron import here: main.js passes BrowserWindow
 // and the dialogs in, so the tests run this under plain Node with stand-ins.
 import path from 'node:path';
+import { restoreWindowFocus } from './focus-restore.js';
 import { certificateDocument, certificateFileName, checkCertificateJob, expiryDayOf, paperOf } from '../shared/license-certificate.js';
 
 export const CERTIFICATE_PRINT_CHANNEL = 'certificate:print';
@@ -68,6 +69,8 @@ export function createCertificatePrinter({ BrowserWindow, showSaveDialog, writeF
       });
     } finally {
       if (!win.isDestroyed()) win.destroy();
+      // The Print dialog belonged to the hidden sheet, now gone: the keyboard goes back to the page that asked to print.
+      restoreWindowFocus(owner);
     }
   });
 

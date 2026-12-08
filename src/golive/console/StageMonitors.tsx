@@ -75,8 +75,9 @@ function ShortcutsPopover() {
 }
 
 /**
- * The two stage monitors: CURRENT SLIDE · PROGRAM (7 parts) and NEXT SLIDE · PREVIEW (5 parts), side by side on a wide console and stacked on
- * a narrow one. The program monitor shows what the congregation sees: STAGE BLACKOUT ACTIVE under Blackout, LYRICS HIDDEN under Hide Text,
+ * The two stage monitors, stacked in the stage column: CURRENT SLIDE · PROGRAM on top, NEXT SLIDE · PREVIEW under it, at every width (both
+ * consoles, so Praise & Worship and Holy Mass look the same). Side by side they squeezed the stage into three columns beside the editing column
+ * on a 1366 px laptop. On a wide console the pair stops at 44rem and centres, so the transport under it stays near the top. The program monitor shows what the congregation sees: STAGE BLACKOUT ACTIVE under Blackout, LYRICS HIDDEN under Hide Text,
  * and the lower third's band in place while one is on air. A click on the next monitor (or Push Next) puts that slide up.
  */
 export function StageMonitors({
@@ -98,12 +99,12 @@ export function StageMonitors({
   const band = useLive((s) => s.state.lowerThird.live);
   const lyricBottom = useLive((s) => lyricBottomOf(s.state.projector.live));
   return (
-    <div ref={boxRef} className="@container/monitors" data-stage-monitors>
-      <div className="grid grid-cols-1 gap-4 @2xl/monitors:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <div ref={boxRef} className="min-w-0" data-stage-monitors>
+      <div className="mx-auto grid w-full max-w-[44rem] grid-cols-1 gap-4">
         <figure className="flex min-w-0 flex-col gap-2">
-          <figcaption className="flex items-center justify-between gap-2">
+          <figcaption className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className={`${EYEBROW} min-w-0 truncate text-accent`}>{t('consoleProgram')}</span>
-            <span className="flex shrink-0 flex-nowrap items-center gap-2">
+            <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
               <ShortcutsPopover />
               {onEditLive && (
                 <button type="button" onClick={onEditLive} title={t('consoleEditLiveTip')} aria-keyshortcuts="E" className={LINK}>
@@ -151,9 +152,9 @@ export function StageMonitors({
           )}
         </figure>
         <figure className="flex min-w-0 flex-col gap-2">
-          <figcaption className="flex items-center justify-between gap-2">
+          <figcaption className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className={`${EYEBROW} min-w-0 truncate text-muted`}>{t('consolePreview')}</span>
-            <span className="flex shrink-0 flex-nowrap items-center gap-2">
+            <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
               {onEditNext && (
                 <button type="button" onClick={onEditNext} title={t('consoleEditNextTip')} className={LINK}>
                   <Pencil size={11} aria-hidden />

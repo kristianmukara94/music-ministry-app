@@ -28,6 +28,7 @@ import { isGoLiveCopy } from './slideCopies';
 import { slotById } from '../../shared/mass-slots.js';
 import { AddSlotNotePrayerModal } from '../golive/AddSlotNotePrayerModal';
 import { useGoLiveT } from '../golive/strings';
+import { confirmDialog } from '../components/AppDialog';
 
 /** "Slot 12 · Prayers of the Faithful" for a note written for a Holy Mass slot in Go Live, or null. */
 const slotTag = (note: Note) => {
@@ -272,7 +273,7 @@ export function NotesPrayersView() {
   };
 
   const remove = async (note: Note) => {
-    if (!window.confirm(`Delete "${note.title}"? This cannot be undone.`)) return;
+    if (!(await confirmDialog(`Delete "${note.title}"? This cannot be undone.`))) return;
     try {
       prayerRemovedWhileLive(note);
       await api.remove(note.id);

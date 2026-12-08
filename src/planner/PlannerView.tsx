@@ -23,6 +23,7 @@ import { AnnualCleanupBanner, PlannerCleanupDialog, cleanupNotice } from './Plan
 import { annualCleanupPrompt, dismissCleanupPrompt, readDismissedYear } from '../../shared/planner-cleanup.js';
 import { NO_DRAG } from '../components/appRegion';
 import type { DayNotes, MassSchedule, PlanSummary, PlannerCleanupResult } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 /** localStorage, or null where it cannot be read (a private window, blocked site data). */
 function safeStorage(): Storage | null {
@@ -268,13 +269,13 @@ export function PlannerView() {
 
   const goLiveFromCalendar = (id: number, name: string) => {
     setError(null);
-    openPlanInGoLive(id, () => window.confirm(t('calGoLiveReplace', { name }))).catch((err) => setError(errorText(err)));
+    openPlanInGoLive(id, () => confirmDialog(t('calGoLiveReplace', { name }))).catch((err) => setError(errorText(err)));
   };
 
   /** Prepare Sundays & Solemnities: asks first, then makes each day's plan with its readings, and says what could not be done. */
   const prepare = async (isos: string[]) => {
     const dayNames = (list: string[]) => list.map((iso) => formatIsoDay(iso, region)).join(', ');
-    if (preparing || !window.confirm(t('calPrepareConfirm', { n: isos.length, days: dayNames(isos) }))) return;
+    if (preparing || !(await confirmDialog(t('calPrepareConfirm', { n: isos.length, days: dayNames(isos) })))) return;
     setError(null);
     setCleanupDone(null);
     setPreparing({ done: 0, total: isos.length });

@@ -50,10 +50,12 @@ import { FloatingProgram } from './console/FloatingProgram';
 import { useCueMeta } from './console/cueMeta';
 import { AutoAdvanceToggle } from './console/AutoAdvance';
 import { ResponsePad } from './console/ResponsePad';
+import { CONSOLE_GRID, EDIT_COLUMN, STAGE_CARD, STAGE_COLUMN, WORK_AREA, WORK_GRID } from './console/styles';
 import { restoreMainLive } from './mainLive';
 import { responseLangOf } from '../../shared/golive-quick.js';
 import { frameOwnLook, massLookKey } from '../../shared/slide-look.js';
 import type { Frame, LineRole } from '../../shared/live.js';
+import { confirmDialog } from '../components/AppDialog';
 
 /** A Holy Mass slide as the editor previews it: with the words being typed in place of the saved ones. A picture has no words to change. */
 function withWords(frame: Frame, text: string): Frame {
@@ -400,7 +402,7 @@ function MassLineup({
         <h2 id="mass-lineup" className="text-lg font-bold tracking-tight whitespace-nowrap">{t('massOrder')}</h2>
         <span className="font-mono text-xs whitespace-nowrap text-muted">{t('massDoneOf', { done, total: items.length })}</span>
       </div>
-      <div className="mb-3 flex gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         <AddMenu busy={busy} notes={notes} onSlides={onAdd} onNote={() => onAddNote(null)} onHubItem={onHubItem} />
         <button
           type="button"
@@ -663,10 +665,15 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
    * Takes a row out of the Mass (the lineup's ✕). A row on screen is only taken out once the operator confirms, since the next item then goes
    * on screen in its place; any other row goes straight away, with a notice saying what went.
    */
-  const removeRow = (i: number) => {
+  const removeRow = async (i: number) => {
     const row = queue[i];
     if (!row) return;
-    if (i === cursor && onAir && !window.confirm(t('massConfirmRemoveLive', { item: row.label }))) return;
+    if (i === cursor && onAir) {
+      if (!(await confirmDialog(t('massConfirmRemoveLive', { item: row.label })))) return;
+      // The Mass kept running while the question was up (the remote and the clicker still step it): take the row out only if it is
+      // still the one the operator was asked about.
+      if (useLive.getState().state.queue[i]?.id !== row.id) return;
+    }
     void run(async () => {
       const removed = await removeFromFlow(i);
       const slot = slotById(removed.slot);
@@ -855,11 +862,11 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
               type="button"
               className={`${BTN} hover:!border-danger/60 hover:!text-danger`}
               disabled={live.projector.live.kind === 'idle'}
-              onClick={() => window.confirm(t('massConfirmClear')) && dispatch({ type: 'projector/clear' })}
+              onClick={async () => (await confirmDialog(t('massConfirmClear'))) && dispatch({ type: 'projector/clear' })}
             >
               {t('massClear')}
             </button>
-            <button type="button" className={`${BTN} hover:!border-danger/60 hover:!text-danger`} disabled={cursor < 0} onClick={() => window.confirm(t('massConfirmEnd')) && endMassSession()}>
+            <button type="button" className={`${BTN} hover:!border-danger/60 hover:!text-danger`} disabled={cursor < 0} onClick={async () => (await confirmDialog(t('massConfirmEnd'))) && endMassSession()}>
               {tp('endSession')}
             </button>
           </>
@@ -925,7 +932,7 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
       )}
       {confirmingReset && <ConfirmResetModal onConfirm={resetOrder} onClose={() => setConfirmingReset(false)} />}
 
-      <div className="grid grid-cols-1 items-start gap-5 @4xl/pw:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+      <div className={CONSOLE_GRID}>
         <MassLineup
           items={queue}
           cursor={cursor >= 0 ? cursor : parkedItem ? parked!.index : cursor}
@@ -949,10 +956,10 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
           onReset={() => setConfirmingReset(true)}
         />
 
-        <div className="@container/work min-w-0">
-          <div className="grid grid-cols-1 items-start gap-5 @4xl/work:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-5">
-              <section aria-label={t('consoleProgram')} className={`${CARD} flex flex-col gap-4 p-4`}>
+        <div className={WORK_AREA}>
+          <div className={WORK_GRID}>
+            <div className={STAGE_COLUMN}>
+              <section aria-label={t('consoleProgram')} className={STAGE_CARD}>
                 {item ? (
                   // The slide on screen (or staged and ready), with what Next puts up beside it: the next slide of this item, or the next item.
                   <StageMonitors
@@ -1097,7 +1104,7 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
               </OutputsCard>
             </div>
 
-            <aside className="flex min-w-0 flex-col gap-5">
+            <aside className={EDIT_COLUMN}>
               <SlideEditorCard
                 target={editTarget}
                 onOpenEditor={slideCount > 0 ? () => openEditor(slideAt) : null}

@@ -255,8 +255,9 @@ test('the keyboard steps the Holy Mass the same way as its Next and Back buttons
   const app = read('src/operator/OperatorApp.tsx');
   assert.match(app, /const lineup = live\.pw\?\.onAir \? 'pw' : massShowing\(live\) \? 'mass' : null;/);
   assert.match(app, /void \(lineup === 'pw' \? stepLive\(delta\) : stepMass\(delta\)\);/, 'one handler, so a key never steps twice');
-  // Down, Up and Space step a live console; Space on a focused button presses the button instead.
-  assert.match(app, /\(ui\.view === 'goLive' \|\| ui\.view === 'praiseWorship'\) && !\(e\.key === ' ' && \(e\.target as HTMLElement\)\.closest\('button'\)\)/);
+  // Down, Up and Space step a live console; Space on a focused button presses the button instead (shared/live-step-keys.js, tested in
+  // shared/booth-laptop.test.js).
+  assert.match(app, /const consoleKeys = lineup !== null && \(ui\.view === 'goLive' \|\| ui\.view === 'praiseWorship'\);\s+const delta = liveStepDelta\(e, \{ consoleKeys \}\);/);
   assert.match(app, /if \(!delta \|\| document\.querySelector\('\[aria-modal="true"\]'\)\) return;/, 'an open dialog keeps its keys');
   assert.match(app, /const typing = \(e\.target as HTMLElement\)\.closest\('input, textarea, select, \[contenteditable="true"\]'\);/, 'typing in the live editor never steps');
   assert.doesNotMatch(read('src/golive/MassLiveView.tsx'), /addEventListener\('keydown'[^)]*step/, 'the console adds no second listener');

@@ -25,7 +25,7 @@ const LAPTOP = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
 const SANCTUARY = { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } };
 const SIDE = { id: 3, bounds: { x: -1280, y: 0, width: 1280, height: 720 } };
 
-function setup({ mode = 'emblem', displays = [LAPTOP, SANCTUARY], preferred = null } = {}) {
+function setup({ mode = 'emblem', displays = [LAPTOP, SANCTUARY], preferred = null, fullscreenSetting, attach = { displayId: SANCTUARY.id, fullscreen: true } } = {}) {
   const log = [];
   const clock = fakeClock();
   const statuses = [];
@@ -35,13 +35,14 @@ function setup({ mode = 'emblem', displays = [LAPTOP, SANCTUARY], preferred = nu
     failover: fakeSurface(log),
     screen,
     preferredDisplayId: () => preferred,
+    ...(fullscreenSetting ? { fullscreenSetting } : {}),
     onStatus: (s) => statuses.push(s),
     mode,
     log: quiet,
     ...clock,
   });
   const win = fakeWindow(log);
-  dog.attachProjector(win, { displayId: SANCTUARY.id, fullscreen: true });
+  dog.attachProjector(win, attach);
   /** The projector page answers every ping sent so far, as the preload does. */
   const answer = () => {
     for (const [channel, seq] of win.webContents.sent.splice(0)) if (channel === PING_CHANNEL) dog.pong(win.webContents, seq);
@@ -151,6 +152,15 @@ test('a parked projector returns to its own display when it is plugged back in, 
   assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP, SIDE, SANCTUARY], primaryId: 1, currentId: 2, parked: true }), { action: 'move', displayId: 2 });
   assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP], primaryId: 1, currentId: 2, parked: true }), { action: 'stay' });
   assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP], primaryId: 1, currentId: 2, preferredId: 1, parked: true }), { action: 'stay' });
+});
+
+test('a projector opened on the laptop (no HDMI at launch) moves to a projector plugged in later', () => {
+  assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP, SANCTUARY], primaryId: 1, currentId: 1 }), { action: 'move', displayId: 2 });
+  assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP, SIDE, SANCTUARY], primaryId: 1, currentId: 1, preferredId: 2 }), { action: 'move', displayId: 2 });
+});
+
+test('a projector the operator put on the laptop screen in Settings stays there when another display is plugged in', () => {
+  assert.deepEqual(planProjectorDisplay({ displays: [LAPTOP, SANCTUARY], primaryId: 1, currentId: 1, preferredId: 1 }), { action: 'stay' });
 });
 
 test('a windowed projector on the laptop is never parked', () => {
@@ -388,6 +398,31 @@ test('unplugging the sanctuary display hides the projector, and plugging it back
   const s = dog.status();
   assert.equal(s.parked, false);
   assert.equal(s.displayId, SANCTUARY.id);
+});
+
+test('plugging in the projector while the output is on snaps the window fullscreen onto it, without taking the focus', () => {
+  const { log, screenState, dog, win } = setup({
+    displays: [LAPTOP],
+    fullscreenSetting: () => true,
+    attach: { displayId: LAPTOP.id, fullscreen: false },
+  });
+  win.setBounds({ x: 80, y: 80, width: 1280, height: 720 });
+  log.length = 0;
+  screenState.displays = [LAPTOP, SANCTUARY];
+  dog.displaysChanged();
+  assert.ok(log.includes('projector.setBounds 1920,0 1920x1080'), log.join(' | '));
+  assert.ok(log.includes('projector.fullscreen true'), 'fullscreen, as Settings asks');
+  assert.ok(!log.some((l) => /projector\.(show|focus)$/.test(l)), 'never a plain show or focus: the console keeps the keyboard');
+  assert.equal(dog.status().displayId, SANCTUARY.id);
+});
+
+test('a projector moved onto a new display follows the fullscreen setting of the moment, and never goes fullscreen on the laptop', () => {
+  const { log, screenState, dog } = setup({ fullscreenSetting: () => false });
+  log.length = 0;
+  screenState.displays = [LAPTOP, SIDE];
+  dog.displaysChanged();
+  assert.ok(log.includes('projector.setBounds -1200,80 1280x720'), log.join(' | '));
+  assert.ok(!log.includes('projector.fullscreen true'));
 });
 
 test('metrics changes on a connected display leave the projector alone', () => {

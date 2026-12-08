@@ -28,6 +28,7 @@ import { addToQueue } from '../planner/plan-api';
 import { useUi } from '../state/ui';
 import { CategorySelectGroup } from './CategorySelectGroup';
 import { useLyT } from './strings';
+import { confirmDialog } from '../components/AppDialog';
 import { PartSelect } from './PartSelect';
 import type { HymnLanguage, PrimaryCategory, SongCategory } from './types';
 
@@ -38,7 +39,7 @@ type DupAction = 'skip' | 'update' | 'new';
 type DT = (key: DocxKey, vars?: Record<string, string | number>) => string;
 
 /** Asks before the import goes away with songs reviewed but not saved. Returns true when it may close. */
-export type CloseGuard = { current: (() => boolean) | null };
+export type CloseGuard = { current: (() => boolean | Promise<boolean>) | null };
 
 /** A song on the review screen: the parsed song, whether it is ticked, and what to do when it is already in the library. */
 interface ReviewSong extends DocxSong {
@@ -234,7 +235,7 @@ export function DocxImportView({
   const unsaved = phase === 'review' && songs.length > 0;
   // Asked whichever tab is showing: reviewed songs here are lost however the dialog closes.
   useEffect(() => {
-    closeGuard.current = () => phase !== 'saving' && (!unsaved || window.confirm(t('discardConfirm')));
+    closeGuard.current = async () => phase !== 'saving' && (!unsaved || (await confirmDialog(t('discardConfirm'))));
   });
 
   // Escape closes the dialog (the close guard asks first).
@@ -594,7 +595,7 @@ export function DocxImportView({
             )}
           </div>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => window.confirm(t('backConfirm')) && startOver()} disabled={phase === 'saving'} className={BUTTON}>
+            <button type="button" onClick={async () => (await confirmDialog(t('backConfirm'))) && startOver()} disabled={phase === 'saving'} className={BUTTON}>
               <ChevronLeft size={14} aria-hidden /> {t('back')}
             </button>
             <button type="button" onClick={() => void importSelected()} disabled={!canImport || phase === 'saving'} className={PRIMARY}>

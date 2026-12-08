@@ -17,9 +17,9 @@ export async function loadMassPlanToQueue(planId: number): Promise<void> {
  * The calendar's ▶ Go Live: loads the plan and opens the Go Live console on it. Nothing goes on screen; the console's Go Live does that.
  * When another Holy Mass is on screen or parked, `confirmReplace` is asked first, and a no leaves everything as it was.
  */
-export async function openPlanInGoLive(planId: number, confirmReplace: () => boolean): Promise<void> {
+export async function openPlanInGoLive(planId: number, confirmReplace: () => boolean | Promise<boolean>): Promise<void> {
   const state = useLive.getState().state;
-  if (state.queuePlanId !== planId && (massShowing(state) || state.queueParked) && !confirmReplace()) return;
+  if (state.queuePlanId !== planId && (massShowing(state) || state.queueParked) && !(await confirmReplace())) return;
   await loadPlanToQueue(planId);
   // The console picks the loaded plan as it opens, so wait for the queue to come back from the main process.
   await whenLive((s) => s.queuePlanId === planId);

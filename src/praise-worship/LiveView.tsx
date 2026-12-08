@@ -28,6 +28,7 @@ import { FloatingProgram } from '../golive/console/FloatingProgram';
 import { FooterCell, OutputsCard } from '../golive/console/OutputsCard';
 import { AutoAdvanceToggle } from '../golive/console/AutoAdvance';
 import { ResponsePad } from '../golive/console/ResponsePad';
+import { CONSOLE_GRID, CONSOLE_GRID_FOCUSED, EDIT_COLUMN, STAGE_CARD, STAGE_COLUMN, WORK_AREA, WORK_GRID } from '../golive/console/styles';
 import { responseLangOf } from '../../shared/golive-quick.js';
 import { useUi } from '../state/ui';
 import { useCueMeta } from '../golive/console/cueMeta';
@@ -37,10 +38,10 @@ import { setPwState, usePw } from './store';
 import { setGoLiveFocused, useFocusEscape } from './useGoLiveFocus';
 import { usePwT, type PwT } from './strings';
 import type { PwSession } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const BTN = 'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-sm font-semibold text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 const BTN_ACCENT = 'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-ok bg-ok px-5 text-sm font-extrabold text-canvas shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
-const CARD = 'rounded-xl border border-line bg-panel';
 
 /** One step as the preview shows it: its slide (with its look key, so its own look shows), or a black screen for the end-of-segment step. */
 function shownAt(session: PwSession, deck: LiveStep[][], at: { segment: number; slide: number }): Shown {
@@ -258,7 +259,7 @@ export function LiveView() {
           className={BTN_ACCENT}
           onClick={() => {
             setGoLiveFocused(true);
-            goLive();
+            void goLive();
           }}
         >
           <Play size={18} aria-hidden fill="currentColor" /> {t('goLive')}
@@ -382,7 +383,7 @@ export function LiveView() {
         }
         actions={
           <>
-            <button type="button" className={`${BTN} hover:!border-danger/60 hover:!text-danger`} onClick={() => window.confirm(t('confirmEnd')) && endSession()}>
+            <button type="button" className={`${BTN} hover:!border-danger/60 hover:!text-danger`} onClick={async () => (await confirmDialog(t('confirmEnd'))) && endSession()}>
               {t('endSession')}
             </button>
             {focused ? (
@@ -429,14 +430,14 @@ export function LiveView() {
       )}
 
       {/* In the focus view the lineup steps aside and the workspace takes its room; the header's switcher and Back and Next still walk it. */}
-      <div className={`grid grid-cols-1 items-start gap-5 ${focused ? '' : '@4xl/pw:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]'}`}>
+      <div className={focused ? CONSOLE_GRID_FOCUSED : CONSOLE_GRID}>
         {!focused && <LiveLineup session={session} segment={segmentIndex} hymns={hymns} playingHymn={playingHymn} selected={browsing ? browseIndex : null} onPick={(i) => setBrowse(i === segmentIndex ? null : session.segments[i]?.key ?? null)} />}
 
         {segment && (
-          <div className="@container/work min-w-0">
-            <div className="grid grid-cols-1 items-start gap-5 @4xl/work:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="flex min-w-0 flex-col gap-5">
-                <section aria-label={tg('consoleProgram')} className={`${CARD} flex flex-col gap-4 p-4`}>
+          <div className={WORK_AREA}>
+            <div className={WORK_GRID}>
+              <div className={STAGE_COLUMN}>
+                <section aria-label={tg('consoleProgram')} className={STAGE_CARD}>
                   {/* The current step and the next one, drawn with the projector's own face (PwSlideFace), case and size. */}
                   <StageMonitors
                     boxRef={monitorsRef}
@@ -526,7 +527,7 @@ export function LiveView() {
                 </OutputsCard>
               </div>
 
-              <aside className="flex min-w-0 flex-col gap-5">
+              <aside className={EDIT_COLUMN}>
                 <SlideEditorCard
                   target={editTarget}
                   onOpenEditor={liveStep.current !== null ? () => openEditor(at.slide) : null}

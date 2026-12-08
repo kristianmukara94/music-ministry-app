@@ -429,11 +429,11 @@ export function AddSongModal({
   const lang = useUi((s) => s.lang);
   const editor = useSongEditor(hymn);
   const [tab, setTab] = useState<AddSongTab>(hymn ? 'type' : initialTab);
-  const closeGuard: CloseGuard = useRef<(() => boolean) | null>(null);
+  const closeGuard: CloseGuard = useRef<(() => boolean | Promise<boolean>) | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
-  const requestClose = () => {
-    if (closeGuard.current?.() ?? true) onClose();
+  const requestClose = async () => {
+    if (await (closeGuard.current?.() ?? true)) onClose();
   };
 
   // Focus goes back where it was when the dialog closes.

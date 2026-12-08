@@ -34,6 +34,7 @@ import { UpdatesPanel } from './UpdatesSettings';
 import { AboutLicensing } from './AboutLicensing';
 import { ChurchProfileSettings } from './ChurchProfileSettings';
 import type { ConfigState, Language, MigrationProgress } from './types';
+import { alertDialog } from '../components/AppDialog';
 
 const api = bridge.config;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -234,11 +235,11 @@ export function Settings() {
     try {
       const result = await api.changeLocation();
       if (result?.changed) {
-        window.alert('Database path updated. Please restart APCCMMA to apply changes.');
+        void alertDialog('Database path updated. Please restart APCCMMA to apply changes.');
         await reload();
         setStorageRefresh((n) => n + 1);
       } else if (result && !result.changed) {
-        window.alert('That is already the active database location.');
+        void alertDialog('That is already the active database location.');
       }
     } catch (err) {
       setError(errorText(err));
@@ -255,7 +256,7 @@ export function Settings() {
     try {
       const result = await api.backup();
       if (result) {
-        window.alert(`Quick DB snapshot saved and verified (database only, no media):\n${result.path}`);
+        void alertDialog(`Quick DB snapshot saved and verified (database only, no media):\n${result.path}`);
         await reload();
       }
     } catch (err) {

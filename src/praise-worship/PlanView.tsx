@@ -21,6 +21,7 @@ import { PW_LANGUAGES, PW_TIME_PRESETS, sessionSchedule, songLanguageOfSession }
 import { MAX_MASS_TIME, canonicalMassTime, normalizeMassLanguage, normalizeMassTime } from '../../shared/mass-schedule.js';
 import { scheduleText } from '../planner/MassSchedule';
 import type { PwSession } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const INPUT = 'h-10 rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/40';
 const BTN = 'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-sm font-semibold text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
@@ -261,7 +262,7 @@ export function PlanView() {
         <button
           type="button"
           className={`${BTN} hover:!border-danger/60 hover:!text-danger`}
-          onClick={() => window.confirm(t('confirmDeleteSession', { name: session.name })) && void deleteSession(session.id)}
+          onClick={async () => (await confirmDialog(t('confirmDeleteSession', { name: session.name }))) && void deleteSession(session.id)}
         >
           <Trash2 size={16} aria-hidden /> {t('deleteSession')}
         </button>

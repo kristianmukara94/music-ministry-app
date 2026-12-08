@@ -102,7 +102,7 @@ export function PraiseWorship() {
               await flushSave();
               // The live console opens in its focus view: the stage takes the workspace until ✕ or Escape.
               setPwState({ tab: 'live', isGoLiveFocused: true });
-              goLive();
+              await goLive();
             }}
           >
             <Play size={16} aria-hidden fill="currentColor" /> {t('goLive')}

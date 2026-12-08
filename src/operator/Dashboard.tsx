@@ -14,6 +14,7 @@ import { PreServiceWidget } from './PreServiceWidget';
 import { SystemHealthPanel } from './SystemHealthPanel';
 import { massOnScreen, nextPlayable, stageNext, startMass, takeStaged, usePlanList } from './dashboardQueue';
 import { useNow } from './useNow';
+import { alertError, confirmDialog } from '../components/AppDialog';
 
 // ── Header ────────────────────────────────────────────────────────────────
 
@@ -237,7 +238,7 @@ function QueueCard() {
     try {
       await task();
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : String(err));
+      alertError(err);
     } finally {
       setBusy(false);
     }
@@ -247,9 +248,9 @@ function QueueCard() {
     run(async () => {
       const state = useLive.getState().state;
       if (massOnScreen(state)) {
-        if (!window.confirm(t('queue.confirmRestart'))) return;
+        if (!(await confirmDialog(t('queue.confirmRestart')))) return;
       } else if (state.outputs.projector && state.projector.live.kind !== 'idle' && state.projector.source !== 'MASS_QUEUE') {
-        if (!window.confirm(t('queue.confirmReplace'))) return;
+        if (!(await confirmDialog(t('queue.confirmReplace')))) return;
       }
       setStaged(null);
       await startMass(planName);

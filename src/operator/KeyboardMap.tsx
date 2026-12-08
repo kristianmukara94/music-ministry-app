@@ -6,6 +6,8 @@ import { setUi, useUi } from '../state/ui';
 import { DEFAULT_SHORTCUTS, comboOf, displayCombo, findConflict, isReserved, type Shortcut } from '../../shared/shortcuts.js';
 import { Panel } from './Panel';
 import { SHORTCUT_ACTIONS, actionById } from './shortcuts';
+import { confirmDialog } from '../components/AppDialog';
+import { isTypingTarget } from '../../shared/typing-target.js';
 
 /** The four original actions have translated names. The others show their English name. */
 const TRANSLATED: Record<string, StringKey> = {
@@ -81,12 +83,19 @@ export function KeyboardMap() {
     const onPointer = (e: MouseEvent) => {
       if (!(e.target as Element | null)?.closest?.('[data-rebinding]')) stopCapture();
     };
+    // So does the focus landing in a text field by any other way (Tab, a field focusing itself): while capturing, every key is swallowed, and
+    // the field would look dead to typing.
+    const onFocusIn = (e: FocusEvent) => {
+      if (isTypingTarget(e.target) && !(e.target as Element).closest?.('[data-rebinding]')) stopCapture();
+    };
     window.addEventListener('keydown', onKey, { capture: true });
     window.addEventListener('mousedown', onPointer, { capture: true });
+    window.addEventListener('focusin', onFocusIn, { capture: true });
     window.addEventListener('blur', stopCapture);
     return () => {
       window.removeEventListener('keydown', onKey, { capture: true });
       window.removeEventListener('mousedown', onPointer, { capture: true });
+      window.removeEventListener('focusin', onFocusIn, { capture: true });
       window.removeEventListener('blur', stopCapture);
       setUi({ capturingHotkey: false });
     };
@@ -110,8 +119,8 @@ export function KeyboardMap() {
 
   const isDefault =
     shortcuts.length === DEFAULT_SHORTCUTS.length && DEFAULT_SHORTCUTS.every((d) => shortcuts.some((s) => s.actionId === d.actionId && s.key === d.key));
-  const restore = () => {
-    if (!window.confirm(t('keys.restore') + '?')) return;
+  const restore = async () => {
+    if (!(await confirmDialog(t('keys.restore') + '?'))) return;
     setCapturingId(null);
     save(DEFAULT_SHORTCUTS.map((s) => ({ ...s })));
   };

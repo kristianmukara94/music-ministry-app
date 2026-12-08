@@ -13,6 +13,7 @@ import {
   type PanelAction,
   type PanelState,
 } from '../../shared/update-version.js';
+import { confirmDialog } from './AppDialog';
 
 const api = bridge.updates;
 
@@ -97,7 +98,9 @@ function Panel() {
         api.openDownloadPage().catch(fail);
         break;
       case 'install':
-        if (window.confirm('APCCMMA will close to install the update. Continue?')) api.installUpdate().catch(fail);
+        void confirmDialog('APCCMMA will close to install the update. Continue?').then((ok) => {
+          if (ok) api.installUpdate().catch(fail);
+        });
         break;
     }
   };

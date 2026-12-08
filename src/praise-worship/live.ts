@@ -3,6 +3,7 @@ import { pwT } from '../../shared/pw-i18n.js';
 import { pwLookKey } from '../../shared/slide-look.js';
 import { blackoutOverPw, isAnyOutputLive, welcomeOverPw } from '../../shared/live.js';
 import type { Frame, LiveState, LowerThird } from '../../shared/live.js';
+import { confirmDialog } from '../components/AppDialog';
 import { dispatch, useLive } from '../live/store';
 import { turnOnProjectorAndGo } from '../live/startup';
 import { setUi, useUi } from '../state/ui';
@@ -119,9 +120,9 @@ export function otherSourceOnAir(live: LiveState = useLive.getState().state): st
 }
 
 /** Asks before Praise & Worship takes the projector from something else. True when it may go ahead. */
-export function confirmTakeover(): boolean {
+export async function confirmTakeover(): Promise<boolean> {
   const other = otherSourceOnAir();
-  return !other || window.confirm(pwT(lang(), 'takeOverConfirm', { source: other }));
+  return !other || confirmDialog(pwT(lang(), 'takeOverConfirm', { source: other }));
 }
 
 /**
@@ -193,9 +194,11 @@ export function liveSession(): PwSession | null {
 }
 
 /** Loads the open session for live use and puts its current place (its start, the first time) on the projector. */
-export function goLive() {
+export async function goLive() {
+  if (!usePw.getState().session || !(await confirmTakeover())) return;
+  // Read after the question: the open session is the one the operator answered for.
   const session = usePw.getState().session;
-  if (!session || !confirmTakeover()) return;
+  if (!session) return;
   // Read before dispatching: the main process applies pw/load, so the mirror has not seen it yet.
   // Loading the session that is already loaded keeps its place, so resume from there.
   const pw = useLive.getState().state.pw;

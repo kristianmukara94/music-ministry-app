@@ -4,6 +4,7 @@
 // PDF viewer (Edge, Acrobat …) for a full native preview. No Electron import here: main.js passes BrowserWindow and the dialogs in,
 // so the tests run this under plain Node with stand-ins.
 import path from 'node:path';
+import { restoreWindowFocus } from './focus-restore.js';
 import { checkPrintJob, lineupDocument, pdfFileName, sheetOf } from '../shared/print-lineup-html.js';
 import { plannerT } from '../shared/planner-i18n.js';
 
@@ -110,6 +111,8 @@ export function createLineupPrinter({
       });
     } finally {
       if (!win.isDestroyed()) win.destroy();
+      // The Print dialog belonged to the hidden paper window, now gone: the keyboard goes back to the page that asked to print.
+      restoreWindowFocus(owner);
     }
   });
 

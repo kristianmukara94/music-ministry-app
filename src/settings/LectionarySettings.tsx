@@ -9,6 +9,7 @@ import { useRegion } from '../state/useRegion';
 import { setUi, useUi } from '../state/ui';
 import { SlideTextCard } from './SlideTextCard';
 import { Bar, Card, PageHeader, SECONDARY, Stat, SUB } from './settingsUi';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lectionary;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -219,8 +220,8 @@ function BackupCard({ onRestored }: { onRestored: () => void }) {
       if (result) setNote(`Backup saved to ${result.path} (${result.readings} ${result.readings === 1 ? 'reading' : 'readings'}).`);
     });
 
-  const importBackup = () => {
-    if (!window.confirm('Importing replaces any reading already saved on the same date and slot. Readings the file does not mention are kept. Continue?')) return;
+  const importBackup = async () => {
+    if (!(await confirmDialog('Importing replaces any reading already saved on the same date and slot. Readings the file does not mention are kept. Continue?'))) return;
     void run(async () => {
       const result = await api.importJSON();
       if (!result) return;

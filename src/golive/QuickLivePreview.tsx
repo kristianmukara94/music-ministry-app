@@ -11,12 +11,13 @@ import { BTN, BTN_PRIMARY, EYEBROW, MONITOR } from './console/styles';
 import { restoreMainLive } from './mainLive';
 import { closeQuickLivePreview, exitQuickLivePreview, useQuickLivePreview } from './quickLiveSession';
 import { useGoLiveT } from './strings';
+import { alertError } from '../components/AppDialog';
 
 /** Every control in the popup: clickable over the frameless window's drag regions (see appRegion.ts), whatever sits under it. */
 const CONTROL = 'pointer-events-auto no-drag';
 
 /** Leaves the popup: the parked run comes back, or the item comes off the screen. */
-const exit = () => void exitQuickLivePreview(restoreMainLive).catch((err) => window.alert(err instanceof Error ? err.message : String(err)));
+const exit = () => void exitQuickLivePreview(restoreMainLive).catch((err) => alertError(err));
 
 /** Back (-1) or Next (+1) through the item on air. Read from the live state at the press, so a key held down never steps from a stale place. */
 function step(delta: 1 | -1) {

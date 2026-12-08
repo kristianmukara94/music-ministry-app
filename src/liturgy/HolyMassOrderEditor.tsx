@@ -7,6 +7,7 @@ import { findMassPart, standardName, standardSlides } from './massOrder';
 import { createMassOrderItem, deleteMassOrderItem, resetMassOrderText, saveMassOrderEntries, useMassOrderTexts } from './massOrderStore';
 import type { PlannerT } from '../planner/strings';
 import { errorText } from '../whiteboard/errors';
+import { confirmDialog } from '../components/AppDialog';
 
 type Draft = { text: string; title: string };
 type Drafts = Record<MassOrderLang, Draft>;
@@ -116,12 +117,12 @@ export function HolyMassOrderEditor({ partId, lang, t, onClose, onNotice }: { pa
   };
 
   // A built-in part goes back to the standard text and name in this language. Unsaved changes simply go; saved ones are removed after a confirmation.
-  const reset = () => {
+  const reset = async () => {
     if (!isCustomized(partId!, tab, overrides)) {
       setDrafts((d) => ({ ...d, [tab]: standard(tab) }));
       return;
     }
-    if (!window.confirm(t('moResetConfirm', { part: standardName(part!, tab) }))) return;
+    if (!(await confirmDialog(t('moResetConfirm', { part: standardName(part!, tab) })))) return;
     return run(async () => {
       await resetMassOrderText(partId!, tab);
       setDrafts((d) => ({ ...d, [tab]: standard(tab) }));
@@ -129,8 +130,8 @@ export function HolyMassOrderEditor({ partId, lang, t, onClose, onNotice }: { pa
     });
   };
 
-  const remove = () => {
-    if (!window.confirm(t('moDeleteConfirm', { part: heading }))) return;
+  const remove = async () => {
+    if (!(await confirmDialog(t('moDeleteConfirm', { part: heading })))) return;
     return run(async () => {
       await deleteMassOrderItem(partId!);
       onNotice(t('moDeleted', { part: heading }));

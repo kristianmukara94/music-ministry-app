@@ -47,6 +47,8 @@ import { canvasBytes, captureVideoThumbnail, renderEditedToCanvas } from './bake
 import { useMediaT, type MediaT } from './strings';
 import type { MediaAsset } from './types';
 import { DRAG, NO_DRAG, TITLE_BAR_CLEARANCE } from '../components/appRegion';
+import { confirmDialog } from '../components/AppDialog';
+import { isTypingTarget } from '../../shared/typing-target.js';
 
 const api = bridge.media;
 /** The projector's shape. The Studio frames every picture for it. */
@@ -416,14 +418,14 @@ export function MediaStudioModal({ asset, onClose, onSaved }: { asset: MediaAsse
   const setOut = () => patch(normalizeMediaEditSettings({ ...s, trimEnd: time }, duration || undefined), 'trim');
 
   // ---- Keyboard -------------------------------------------------------------------------------------------------------------------------
-  const requestClose = useCallback(() => {
-    if (dirty && !window.confirm(t('discardConfirm'))) return;
+  const requestClose = useCallback(async () => {
+    if (dirty && !(await confirmDialog(t('discardConfirm')))) return;
     onClose();
   }, [dirty, onClose, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA');
+      const typing = isTypingTarget(e.target);
       const key = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && key === 'z' && !e.shiftKey) {
         e.preventDefault();

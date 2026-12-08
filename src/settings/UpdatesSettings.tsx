@@ -5,6 +5,7 @@ import { formatDay, formatDayAndClock } from '../state/region';
 import { useRegion } from '../state/useRegion';
 import type { ReleaseSummary, UpdateChannel, UpdateEvent, UpdateSettings, UpdatesState } from './types';
 import { describeUpdateError, GITHUB_INSTALLER_LABEL } from '../../shared/update-version.js';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.updates;
 
@@ -86,8 +87,8 @@ export function UpdatesPanel({ installedVersion }: Props) {
     run(() => api.check());
   };
   const download = (force = false) => run(() => api.download(force));
-  const restart = () => {
-    if (window.confirm('APCCMMA will close to install the update. Continue?')) run(() => api.restart());
+  const restart = async () => {
+    if ((await confirmDialog('APCCMMA will close to install the update. Continue?'))) run(() => api.restart());
   };
   const changeChannel = (channel: UpdateChannel) => {
     if (channel === state.settings.channel) return;

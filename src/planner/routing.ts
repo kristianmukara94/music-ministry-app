@@ -31,6 +31,7 @@ import { quickLiveBand, songPreviewFrames } from '../praise-worship/useQuickLive
 import { planLanguage } from './plan-api';
 import { noteSource } from '../../shared/notes.js';
 import { assetFrame } from '../media/frame';
+import { alertError } from '../components/AppDialog';
 
 /** How a queue item is played. `inPlace` shows songs, announcements and media where the operator is (the Go Live console), without switching panels. */
 export interface PlayOptions {
@@ -164,7 +165,7 @@ export async function openQueueItem(item: QueueItem, index: number, opts: PlayOp
       try {
         return await stageBiblePassage(item.sourceId);
       } catch (err) {
-        window.alert(err instanceof Error ? err.message : String(err));
+        alertError(err);
         return false;
       }
     }
@@ -246,13 +247,13 @@ export async function playQueueAt(index: number, opts: PlayOptions = {}): Promis
         turnOnAndGo: () => {
           setUi({ projectorPrompt: null });
           turnOnProjectorAndGo(() => {
-            void takeQueueItem(item, index, opts).catch((err) => window.alert(err instanceof Error ? err.message : String(err)));
+            void takeQueueItem(item, index, opts).catch((err) => alertError(err));
           });
         },
         // Live without the projector: no window opens and the startup helper is not used. The preview shows the item.
         skip: () => {
           setUi({ projectorPrompt: null, projectorPromptChoice: 'skip' });
-          void takeQueueItem(item, index, opts).catch((err) => window.alert(err instanceof Error ? err.message : String(err)));
+          void takeQueueItem(item, index, opts).catch((err) => alertError(err));
         },
       },
     });

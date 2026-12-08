@@ -55,6 +55,7 @@ import { EMPTY_SCHEDULE, ScheduleFormDialog, ScheduleSwitcher, scheduleText } fr
 import { songCategoryOf, stepFor, type MassStep } from '../../shared/mass-flow.js';
 import { overlayLyricsItems } from '../../shared/hymn-cache.js';
 import { type LibraryItem, type LiturgicalBlock, type MassLanguage, type MassSchedule, type NoteKind, type PlanItem, type PlanSummary, type ReadingDisplay, type SourceModule } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.plans;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -659,7 +660,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
     setError(null);
     setNotice(null);
     const name = t(`lang_${language}`);
-    const update = window.confirm(t('switchLanguage', { language: name }));
+    const update = (await confirmDialog(t('switchLanguage', { language: name })));
     try {
       await setPlanLanguage(planId, language);
       setPlans((list) => list.map((p) => (p.id === planId ? { ...p, language } : p)));
@@ -900,7 +901,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   const showCalendar = () => onShowCalendar();
 
   const deletePlan = async () => {
-    if (planId == null || !window.confirm(t('confirmDeletePlan'))) return;
+    if (planId == null || !(await confirmDialog(t('confirmDeletePlan')))) return;
     try {
       await api.deletePlan(planId);
       await reloadPlans(null);
@@ -1467,7 +1468,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                 type="button"
                 onClick={() => {
                   setError(null);
-                  openPlanInGoLive(currentPlan.id, () => window.confirm(t('calGoLiveReplace', { name: currentPlan.name }))).catch(fail);
+                  openPlanInGoLive(currentPlan.id, () => confirmDialog(t('calGoLiveReplace', { name: currentPlan.name }))).catch(fail);
                 }}
                 className="ml-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-4 text-xs font-bold tracking-wide text-accent uppercase transition hover:bg-accent hover:text-on-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
               >

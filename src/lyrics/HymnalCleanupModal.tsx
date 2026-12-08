@@ -4,6 +4,7 @@ import { hasChords } from '../../shared/chords.js';
 import { findDuplicates, findJunk, suggestTags, type CleanupSong } from '../../shared/hymnal-cleanup.js';
 import { bridge } from '../live/bridge';
 import type { LyT } from './strings';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lyrics;
 const BTN = 'h-8 rounded-md border px-3 text-[11px] font-bold tracking-wide uppercase transition disabled:cursor-not-allowed disabled:opacity-40';
@@ -88,8 +89,8 @@ export function HymnalCleanupModal({ onClose, onChanged, t }: { onClose: () => v
     setBusy(false);
   };
 
-  const remove = (ids: number[]) => {
-    if (ids.length === 0 || !window.confirm(t('cleanupConfirmDelete', { n: ids.length }))) return;
+  const remove = async (ids: number[]) => {
+    if (ids.length === 0 || !(await confirmDialog(t('cleanupConfirmDelete', { n: ids.length })))) return;
     void run(async () => {
       for (const id of ids) await api.deleteHymn(id);
       return t('cleanupDeleted', { n: ids.length });
@@ -108,8 +109,8 @@ export function HymnalCleanupModal({ onClose, onChanged, t }: { onClose: () => v
     return language || songCategory ? [{ id: s.song.id, language, songCategory }] : [];
   });
 
-  const strip = () => {
-    if (!window.confirm(t('cleanupConfirmStrip', { n: chorded.length }))) return;
+  const strip = async () => {
+    if (!(await confirmDialog(t('cleanupConfirmStrip', { n: chorded.length })))) return;
     void run(async () => {
       const result = await api.stripSongChords(chorded.map((s) => s.id));
       return t('cleanupStripped', { n: result.changed, skipped: result.skipped });

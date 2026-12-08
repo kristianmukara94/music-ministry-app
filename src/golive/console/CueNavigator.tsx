@@ -118,7 +118,7 @@ export function CueNavigator({ cues, activeIndex, onSelect, disabled = false, em
       ) : (
         <>
           {tabs.length > 1 && (
-            <div role="group" aria-label={t('consoleCueTabs')} className="flex gap-1.5 overflow-x-auto py-3">
+            <div role="group" aria-label={t('consoleCueTabs')} className="flex flex-wrap gap-1.5 py-3">
               {[null, ...tabs].map((value) => {
                 const on = tab === value;
                 return (
@@ -128,7 +128,7 @@ export function CueNavigator({ cues, activeIndex, onSelect, disabled = false, em
                     aria-pressed={on}
                     onClick={() => setTab(value)}
                     title={value ?? undefined}
-                    className={`max-w-[16rem] shrink-0 truncate rounded-md border px-2.5 py-1 text-xs whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+                    className={`max-w-[min(16rem,100%)] shrink-0 truncate rounded-md border px-2.5 py-1 text-xs whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
                       on ? 'border-accent bg-accent font-bold text-on-accent' : 'border-transparent bg-panel-2 text-fg/85 hover:border-line'
                     }`}
                   >

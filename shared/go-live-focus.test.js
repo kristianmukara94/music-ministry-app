@@ -25,9 +25,9 @@ test('Go Live turns focus on: a song from search, the header button and the Live
   // A song from Library search no longer takes the focus view: it opens the Quick-Live popup, the same as a prayer's LIVE.
   assert.doesNotMatch(hook, /setCue\(hymn\);/);
   assert.match(hook, /openQuickLivePreview\(before, \{ title: hymn\.title, frames: songPreviewFrames\(hymn\) \}\);/);
-  assert.match(shell, /setPwState\(\{ tab: 'live', isGoLiveFocused: true \}\);\n\s+goLive\(\);/);
+  assert.match(shell, /setPwState\(\{ tab: 'live', isGoLiveFocused: true \}\);\n\s+await goLive\(\);/);
   assert.match(shell, /setPwState\(\{ tab: id, isGoLiveFocused: false \}\)/, 'switching tabs starts the new view in its normal layout');
-  assert.match(liveView, /setGoLiveFocused\(true\);\n\s+goLive\(\);/);
+  assert.match(liveView, /setGoLiveFocused\(true\);\n\s+void goLive\(\);/);
 });
 
 test('✕ leaves focus only: it never dispatches to the projector', () => {

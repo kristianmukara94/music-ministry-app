@@ -17,6 +17,7 @@ import { setUi, useUi } from '../state/ui';
 import { DaySchedulesDialog, EMPTY_SCHEDULE, ScheduleFields, TimeConflictBanner, scheduleLanguageLabel, scheduleText, timeConflictOf, errorMessage } from './MassSchedule';
 import type { PlannerT } from './strings';
 import type { DayNotes, MassSchedule, PlanSummary } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 /** The two kinds of plan the Planner holds. */
 export type PlanKind = 'mass' | 'pw';
@@ -797,10 +798,11 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
   const weekly = kinds.includes('mass') && !vigil;
   const savedSlots = weekly ? weekdaySlots(parishTimes, weekday) : [];
   const openSlots = savedSlots.filter((slot) => !timeConflictOf(dayPlans, iso, slot.massTime));
-  const forgetSlot = (massTime: string, label: string) => {
+  const forgetSlot = async (massTime: string, label: string) => {
     const times = useUi.getState().massTimes;
-    if (isEveryDaySlot(times, weekday, massTime) && !window.confirm(t('savedRemoveEveryDay', { slot: label }))) return;
-    setUi({ massTimes: forgetWeekdaySlot(times, weekday, massTime) });
+    if (isEveryDaySlot(times, weekday, massTime) && !(await confirmDialog(t('savedRemoveEveryDay', { slot: label })))) return;
+    // Read again: the question no longer blocks the page, so the saved times may have moved on while it was up.
+    setUi({ massTimes: forgetWeekdaySlot(useUi.getState().massTimes, weekday, massTime) });
   };
   const [remember, setRemember] = useState(false);
   const canRemember = parseMassTime(schedule.massTime) != null;

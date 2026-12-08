@@ -21,6 +21,7 @@ import { AddNoteOverlayModal } from './AddNoteOverlayModal';
 import { usePreviewSeat } from '../live/previewChannel';
 import { useBibleT } from './strings';
 import type { BibleBook, ChapterInfo, SearchHit, Testament, Translation, Verse } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.bible;
 /**
@@ -395,7 +396,7 @@ export function BibleDeck() {
 
   /** Removes the imported NABRE text from this computer, after asking. NABRE stays listed with its import banner. */
   const removeNabre = async () => {
-    if (!window.confirm(t('nabreRemoveConfirm'))) return;
+    if (!(await confirmDialog(t('nabreRemoveConfirm')))) return;
     setError(null);
     try {
       await api.removePack();

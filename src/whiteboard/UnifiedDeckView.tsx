@@ -53,6 +53,7 @@ import { TemplateModal, type TemplateId } from './TemplateModal';
 import { DeckControlBar, loadPlayback, savePlayback, type Playback } from './DeckControlBar';
 import { SpeakerNotesDrawer } from './SpeakerNotesDrawer';
 import type { WhiteboardFolder, WhiteboardSlide, WhiteboardSlideInput } from './types';
+import { confirmDialog } from '../components/AppDialog';
 
 const annApi = bridge.announcements;
 const wbApi = bridge.whiteboard;
@@ -810,7 +811,7 @@ export function UnifiedDeckView() {
       store === 'ann'
         ? tr('confirmDeleteFolder', { name: folder.name })
         : `Delete the folder "${folder.name}"?${folder.count === 0 ? '' : ` Its ${plural(folder.count, 'slide', 'slides')} ${folder.count === 1 ? 'is' : 'are'} kept and move to Unfiled.`}`;
-    if (!window.confirm(warning)) return;
+    if (!(await confirmDialog(warning))) return;
     setError(null);
     try {
       if (store === 'ann') await annApi.deleteFolder(folder.id);

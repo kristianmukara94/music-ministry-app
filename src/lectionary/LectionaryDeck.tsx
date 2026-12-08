@@ -32,6 +32,7 @@ import { ApplyAllReadings, FullReadings } from './FullReadings';
 import { fromScripture, resolveCitationToText, type ResolvedScripture } from '../services/citationResolver';
 import { getTranslations } from '../services/bibleService';
 import type { Translation } from '../bible/types';
+import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lectionary;
 const PSALM: ReadingType = 'Responsorial Psalm';
@@ -239,19 +240,19 @@ export function LectionaryDeck() {
   }, [day, slot, drafts]);
 
   /** Guards against silently discarding typed text when moving to another date or slot. */
-  const confirmDiscard = () => !dirty || window.confirm(t('discardConfirm'));
-  const changeDate = (next: string) => {
-    if (confirmDiscard()) setDate(next);
+  const confirmDiscard = async () => !dirty || (await confirmDialog(t('discardConfirm')));
+  const changeDate = async (next: string) => {
+    if (await confirmDiscard()) setDate(next);
   };
-  const changeSlot = (next: ReadingType) => {
+  const changeSlot = async (next: ReadingType): Promise<boolean> => {
     if (next === slot) return true;
-    if (!confirmDiscard()) return false;
+    if (!(await confirmDiscard())) return false;
     setSlot(next);
     return true;
   };
   /** A card's Edit: shows its part in the editor, then focuses the response where one is still missing, else the text. */
-  const editFromCard = (type: ReadingType) => {
-    if (!changeSlot(type)) return;
+  const editFromCard = async (type: ReadingType) => {
+    if (!(await changeSlot(type))) return;
     const current = type === slot ? response : day?.readings.find((r) => r.readingType === type)?.congregationResponse;
     setEditRequest({ response: hasResponse(type) && !current?.trim() });
   };
@@ -312,7 +313,7 @@ export function LectionaryDeck() {
       if (out.status === 'unreadable') return setError(t('citationUnreadable', { citation: cite }));
       if (out.status === 'notFound') return setError(t('citationNotFound', { citation: cite, translation: nameOf(translationId) }));
       const { text } = out.scripture;
-      if (master.trim() && master !== text && !window.confirm(t('replaceWithBible', { citation: cite, translation: nameOf(translationId) }))) return;
+      if (master.trim() && master !== text && !(await confirmDialog(t('replaceWithBible', { citation: cite, translation: nameOf(translationId) })))) return;
       edit(() => setMaster(text));
       setBibleSource(translationId);
       setPageIndex(0);
@@ -411,7 +412,7 @@ export function LectionaryDeck() {
   };
 
   const clearSlot = async () => {
-    if (!window.confirm(t('clearConfirm', { slot: t(SLOT_KEY[slot] as Parameters<LectT>[0]) }))) return;
+    if (!(await confirmDialog(t('clearConfirm', { slot: t(SLOT_KEY[slot] as Parameters<LectT>[0]) })))) return;
     setBusy(true);
     try {
       await api.clearReading(date, slot);

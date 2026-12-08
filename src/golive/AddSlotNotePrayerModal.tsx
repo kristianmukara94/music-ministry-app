@@ -26,6 +26,7 @@ import { MassSlotPicker } from '../whiteboard/TargetSlotSelectorModal';
 import { errorText } from '../whiteboard/errors';
 import type { Note, NoteDisplay } from '../notes/types';
 import type { GoLiveT } from './strings';
+import { confirmDialog } from '../components/AppDialog';
 
 type Where = 'slot' | 'next' | 'none';
 type Projected = Exclude<NoteDisplay, 'operator'>;
@@ -203,9 +204,9 @@ export function AddSlotNotePrayerModal({
   // Esc closes (asking first when something was typed), and Ctrl+Enter saves from anywhere in the form. The latest values are read from a ref,
   // so the listener is added once.
   const keys = useRef({ save, close: () => {} });
-  const close = () => {
+  const close = async () => {
     if (busy) return;
-    if (!changed || window.confirm(t('noteDiscard'))) onClose();
+    if (!changed || (await confirmDialog(t('noteDiscard')))) onClose();
   };
   keys.current = { save, close };
   useEffect(() => {

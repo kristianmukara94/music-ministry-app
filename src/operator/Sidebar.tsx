@@ -15,6 +15,7 @@ import { useChurchName, useMinistryName } from '../context/ChurchProfileContext'
 import { ChurchEmblem } from '../church/ChurchEmblem';
 import { FOOTER_TEXT } from '../legal/license';
 import { LibraryTransferDialog } from './LibraryTransfer';
+import { alertError } from '../components/AppDialog';
 
 /** `short`: the name shown instead of `label` on compact viewports (below the xl breakpoint). */
 export const NAV: { key: ViewKey; icon: LucideIcon; label: StringKey; short?: StringKey }[] = [
@@ -302,7 +303,7 @@ export function Sidebar() {
             <button type="button" onClick={exportSettings} className="rounded-full border border-fg/15 px-3 py-1 text-xs text-fg/85 transition hover:border-accent/50 hover:bg-fg/[0.06]">{t('side.export')}</button>
             <button type="button" onClick={() => fileInput.current?.click()} className="rounded-full border border-fg/15 px-3 py-1 text-xs text-fg/85 transition hover:border-accent/50 hover:bg-fg/[0.06]">{t('side.import')}</button>
             <input ref={fileInput} type="file" accept="application/json" hidden
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) importSettings(f).catch((err) => alert(err.message)); e.target.value = ''; }} />
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) importSettings(f).catch((err) => alertError(err)); e.target.value = ''; }} />
             <button type="button" onClick={() => setLibraryOpen(true)} className="rounded-full border border-fg/15 px-3 py-1 text-xs text-fg/85 transition hover:border-accent/50 hover:bg-fg/[0.06]">Library</button>
           </div>
         )}
