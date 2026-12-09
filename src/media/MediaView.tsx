@@ -1052,7 +1052,7 @@ function NameEditor({ name, onDone }: { name: string; onDone: (name: string | nu
         if (e.key === 'Enter') finish(value);
         else if (e.key === 'Escape') finish(null);
       }}
-      className="h-7 min-w-0 flex-1 rounded border border-accent bg-panel-2 px-2 text-[13px] font-semibold text-fg outline-none"
+      className="h-7 min-w-0 flex-1 rounded border border-accent bg-panel-2 px-2 text-sm font-semibold text-fg outline-none"
     />
   );
 }
@@ -1195,7 +1195,7 @@ function FolderTree({
   });
 
   const row = (active: boolean, drop: boolean) =>
-    `group flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] transition ${
+    `group flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition ${
       drop ? 'bg-accent/20 ring-1 ring-accent' : active ? 'bg-accent/15 font-semibold text-accent' : 'text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
     }`;
 
@@ -1291,11 +1291,11 @@ function FolderTree({
               maxLength={80}
               placeholder="Folder name"
               aria-label="New folder name"
-              className="h-8 w-full rounded-md border border-accent bg-panel-2 px-3 text-[13px] text-fg outline-none"
+              className="h-8 w-full rounded-md border border-accent bg-panel-2 px-3 text-sm text-fg outline-none"
             />
           </form>
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
+          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted hover:bg-fg/[0.06] hover:text-fg">
             <FolderPlus size={14} aria-hidden /> New Folder
           </button>
         )}
@@ -1528,7 +1528,7 @@ const AssetCard = memo(function AssetCard({
         {renaming ? (
           <NameEditor name={m.filename} onDone={onRename} />
         ) : (
-          <span onDoubleClick={onStartRename} title={renameHint} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg">
+          <span onDoubleClick={onStartRename} title={renameHint} className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
             {m.filename}
           </span>
         )}
@@ -1682,7 +1682,7 @@ function Inspector({
       </div>
       <div className="px-3">
         {/* The preview applies the look exactly as the projector will: the media with its Studio edits, then the tint, then sample text. */}
-        <div className="relative aspect-video overflow-hidden rounded-md border border-line bg-black [container-type:inline-size]">
+        <div className="slide-face relative aspect-video overflow-hidden rounded-md border border-line bg-black [container-type:inline-size]">
           {asset && !isAudio ? (
             <>
               <EditedMediaRenderer

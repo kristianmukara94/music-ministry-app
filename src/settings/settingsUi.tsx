@@ -15,7 +15,7 @@ export function PageHeader({ eyebrow, title, description, autoSave = true }: { e
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <div className="text-[11px] font-bold tracking-[0.2em] text-faint uppercase">{eyebrow}</div>
-        <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{title}</h1>
+        <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{title}</h1>
         <p className="mt-2 max-w-xl text-sm text-muted">{description}</p>
       </div>
       {autoSave && (

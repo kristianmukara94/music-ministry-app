@@ -1012,7 +1012,7 @@ function FramePreviewBody({ shown, counter, background }: { shown: Frame; counte
   const planBackground = planBackgroundShown({ frame: shown, appearance: useFramePlanLook(shown), ownBackdrop: useFrameOwnLook(shown)?.backdrop ?? null, libraryBackground: Boolean(background) });
   return (
     <OnAirLook.Provider value={false}>
-      <div className="relative isolate h-full w-full overflow-hidden bg-stone-950 text-white select-none [container-type:size]">
+      <div className="slide-face relative isolate h-full w-full overflow-hidden bg-stone-950 text-white select-none [container-type:size]">
         {/* A Media Library background, as the projector puts one behind the text: covering the slide, under its usual shade. */}
         {background && (
           <>
@@ -1142,7 +1142,7 @@ function ProjectorViewBody({ mirror = false, embedded = false, ignoreBlackout = 
 
   return (
     <div
-      className={`relative isolate flex items-center justify-center overflow-hidden text-white select-none ${
+      className={`slide-face relative isolate flex items-center justify-center overflow-hidden text-white select-none ${
         embedded ? 'h-full w-full' : 'h-screen w-screen'
       } ${mirror ? 'bg-stone-950' : 'bg-black'} ${mirror || embedded ? '' : 'cursor-none'}`}
     >

@@ -226,7 +226,7 @@ export function SlideEditorModal({ index, cueAt, title, onIndex, onClose, backdr
             the close button leave and a long name ends in an ellipsis (the whole name on hover), so the controls never drop to a second row. */}
         <header data-editor-header className="flex flex-nowrap items-center justify-between gap-3 border-b border-line bg-surface-2 px-5 py-3.5">
           <div data-editor-heading className="min-w-0 flex-1">
-            <h2 id="slide-editor-modal-title" className="truncate text-[15px] font-bold text-fg">{t('consoleEdTitle', { n: pad2(cue.index + 1) })}</h2>
+            <h2 id="slide-editor-modal-title" className="truncate text-md font-bold text-fg">{t('consoleEdTitle', { n: pad2(cue.index + 1) })}</h2>
             <p className="flex min-w-0 items-center gap-2 text-xs text-muted">
               <span data-editor-subtitle className="min-w-0 truncate" title={title}>{title}</span>
               <span className={`shrink-0 rounded-full border px-2 py-px text-[10px] font-bold tracking-wide uppercase ${cue.onAir ? 'border-ok/50 bg-ok/10 text-ok' : 'border-line text-muted'}`}>
@@ -272,7 +272,7 @@ export function SlideEditorModal({ index, cueAt, title, onIndex, onClose, backdr
               </div>
             </div>
 
-            <div ref={monitorRef} className={`${MONITOR} ${editable ? 'cursor-text' : ''}`} data-editor-preview>
+            <div ref={monitorRef} className={`slide-face ${MONITOR} ${editable ? 'cursor-text' : ''}`} data-editor-preview>
               {lowerThird ? (
                 // The slide's words as they read in a lower-third band over the stage. Typing on it, the band's own line is the text box.
                 <div className="absolute inset-0 bg-black">

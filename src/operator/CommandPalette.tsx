@@ -73,7 +73,7 @@ export function CommandPalette() {
               if (e.key === 'Enter') run(results[cursor]);
             }}
             placeholder={t('palette.placeholder')}
-            className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+            className="h-12 flex-1 bg-transparent text-md outline-none placeholder:text-faint"
           />
           <span className="kbd">Esc</span>
         </div>

@@ -117,7 +117,7 @@ export function StageMonitors({
           <div className={MONITOR} data-program-monitor>
             {program}
             {band && !blackout && (
-              <div aria-hidden className="pointer-events-none absolute inset-0 z-20 [container-type:size]">
+              <div aria-hidden className="slide-face pointer-events-none absolute inset-0 z-20 [container-type:size]">
                 <LowerThirdStage value={band} lyricBottomShare={lyricBottom} />
               </div>
             )}

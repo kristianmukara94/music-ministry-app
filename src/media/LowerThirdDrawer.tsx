@@ -194,7 +194,7 @@ export function LowerThirdDrawer({ open, onClose }: { open: boolean; onClose: ()
 
           <div
             aria-label="Lower third preview"
-            className="relative aspect-video overflow-hidden rounded-[10px] border border-line bg-gradient-to-br from-[#3a1020] to-[#100306] [container-type:inline-size]"
+            className="slide-face relative aspect-video overflow-hidden rounded-[10px] border border-line bg-gradient-to-br from-[#3a1020] to-[#100306] [container-type:inline-size]"
           >
             {value ? <LowerThirdStage value={value} /> : <p className="absolute inset-0 grid place-items-center text-xs text-white/70">Type a line to preview it.</p>}
           </div>

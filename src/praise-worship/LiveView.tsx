@@ -160,7 +160,7 @@ function LiveLineup({
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   {/* The name sits in its own span so it can shrink: a long unbroken word breaks inside the row, at most two lines, never past it. */}
-                  <span className={`flex min-h-8 min-w-0 items-center text-[15px] leading-tight ${done ? 'text-muted' : 'font-semibold'}`}>
+                  <span className={`flex min-h-8 min-w-0 items-center text-md leading-tight ${done ? 'text-muted' : 'font-semibold'}`}>
                     <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={s.name}>{s.name}</span>
                   </span>
                   {/* Under the name, not beside it, so a short column never squeezes the segment's name onto two lines. */}
@@ -175,7 +175,7 @@ function LiveLineup({
                           <span
                             key={song.id}
                             data-on-air={onAir || undefined}
-                            className={`flex min-w-0 items-center gap-1.5 text-[13px] leading-snug ${
+                            className={`flex min-w-0 items-center gap-1.5 text-sm leading-snug ${
                               onAir ? 'font-bold text-accent' : done ? 'text-muted' : 'text-fg/85'
                             }`}
                           >

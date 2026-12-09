@@ -216,7 +216,7 @@ function PlanAppearanceDrawer({ kind, planId, planName, onClose }: { kind: PlanK
       >
         <header className="flex items-start gap-3 border-b border-fg/10 px-5 py-3" style={NO_DRAG}>
           <div className="min-w-0 flex-1">
-            <h2 id="plan-appearance-title" className="text-xl font-extrabold tracking-tight">
+            <h2 id="plan-appearance-title" className="text-lg font-bold tracking-tight text-fg">
               {t('appearance_title')}
             </h2>
             <p className="mt-0.5 truncate text-sm text-fg/80">{planName ? `${planName} · ${subtitle}` : subtitle}</p>
@@ -293,7 +293,7 @@ function PlanAppearanceDrawer({ kind, planId, planName, onClose }: { kind: PlanK
                 {/* Full size: capped near a third of the window height. Docked: a fixed compact height. Width follows, keeping 16:9. */}
                 <div
                   data-plan-preview
-                  className="relative mx-auto aspect-video w-full overflow-hidden rounded-lg border border-fg/20 bg-black [container-type:size]"
+                  className="slide-face relative mx-auto aspect-video w-full overflow-hidden rounded-lg border border-fg/20 bg-black [container-type:size]"
                   style={{ maxWidth: docked ? `${(DOCK_PREVIEW_HEIGHT * 16) / 9}px` : 'calc(34vh * 16 / 9)' }}
                 >
                   <PlanLookOverride.Provider value={preview}>

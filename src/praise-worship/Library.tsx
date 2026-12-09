@@ -328,7 +328,7 @@ export function Library({ quick, focused = false }: { quick: QuickLive; focused?
           }}
           placeholder={t('search')}
           aria-describedby="pw-lib-keys"
-          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
+          className="min-w-0 flex-1 bg-transparent text-md outline-none placeholder:text-muted"
         />
       </label>
       {tab === 'song' && (
@@ -412,7 +412,7 @@ export function Library({ quick, focused = false }: { quick: QuickLive; focused?
             tabIndex={tab === x.id ? 0 : -1}
             onClick={() => setTab(x.id)}
             onKeyDown={(e) => onTabKey(e, tab, setTab)}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold transition-all duration-300 ${
+            className={`-mb-px min-h-11 border-b-2 px-3 text-md font-semibold transition-all duration-300 ${
               tab === x.id ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'
             }`}
           >

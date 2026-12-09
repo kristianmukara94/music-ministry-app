@@ -94,7 +94,7 @@ export function WelcomeCanvas({ settings, anchor, onBackgroundMissing }: { setti
 
   return (
     <div
-      className={`absolute inset-0 flex items-center justify-center overflow-hidden text-center ${filled ? '' : 'p-[6cqw]'}`}
+      className={`slide-face absolute inset-0 flex items-center justify-center overflow-hidden text-center ${filled ? '' : 'p-[6cqw]'}`}
       style={{ backgroundColor: background.color ?? WELCOME_CANVAS_COLOR, color: settings.textColor }}
     >
       {background.media && <BackgroundMedia media={background.media} onFail={onBackgroundError} />}

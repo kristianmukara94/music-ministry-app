@@ -380,6 +380,6 @@ test('the projector, the mirror, Holy Mass and the P&W previews all draw lyric l
   assert.match(face, /useTextAutoFit\(\{ boxRef, textRef, naturalSize, deps: \[children, fontFamily, box\.top, box\.bottom\], heightShare: EDGE_TO_EDGE\.heightShare, grow: true \}\);/, 'MAX on the P&W face keeps its lines too, wrapping only when that draws it clearly larger');
   const preview = read('src/praise-worship/CurrentNextPreview.tsx');
   assert.match(preview, /<PwSlideFace/, 'CURRENT SLIDE and NEXT SLIDE draw through the face');
-  assert.match(preview, /const STAGE = 'relative aspect-video w-full overflow-hidden/, 'each preview frame clips');
+  assert.match(preview, /const STAGE = 'slide-face relative aspect-video w-full overflow-hidden/, 'each preview frame clips');
   assert.match(read('src/output/useBalancedLines.ts'), /getComputedStyle\(el\)\.whiteSpace === 'pre'/, 'whole lines are not re-balanced');
 });

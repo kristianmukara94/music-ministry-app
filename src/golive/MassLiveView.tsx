@@ -172,7 +172,7 @@ function NoteDrawer({
           )}
         </div>
       ) : (
-        <div data-theme="default" className="relative aspect-video overflow-hidden rounded-md border border-line bg-canvas [container-type:size]">
+        <div data-theme="default" className="slide-face relative aspect-video overflow-hidden rounded-md border border-line bg-canvas [container-type:size]">
           <LowerThirdStage value={lowerThirdOf(note)} />
         </div>
       )}
@@ -245,7 +245,7 @@ function AddMenu({
     run();
   };
   const ITEM = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none';
-  const ENTRY = 'flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-left text-[13px] text-fg/85 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none';
+  const ENTRY = 'flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-left text-sm text-fg/85 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none';
   return (
     <div ref={box} className="relative flex-1">
       <button
@@ -425,7 +425,7 @@ function MassLineup({
                   <div className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-dashed border-fg/15 py-2 pr-9 pl-3 text-left opacity-60 group-hover:opacity-80">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-fg/25 font-mono text-[11px] text-muted">{slot.position}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[15px] leading-tight text-fg/70">{slot.name}</span>
+                      <span className="truncate text-md leading-tight text-fg/70">{slot.name}</span>
                       <span className="text-[10px] font-semibold tracking-wider text-faint uppercase">{t('massEmptySlot')}</span>
                     </span>
                   </div>
@@ -483,7 +483,7 @@ function MassLineup({
                     <img src={deckThumb(item)!} alt="" loading="lazy" className="h-8 w-14 shrink-0 rounded border border-line object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate text-[15px] leading-tight ${isDone ? 'text-muted' : 'font-semibold'} ${item.stale ? 'line-through' : ''}`}>{item.label}</span>
+                    <span className={`truncate text-md leading-tight ${isDone ? 'text-muted' : 'font-semibold'} ${item.stale ? 'line-through' : ''}`}>{item.label}</span>
                     <span className="flex min-w-0 items-center gap-1.5">
                       {note && <NoteBadge note={note} t={t} />}
                       <span className="truncate text-[10px] font-semibold tracking-wider text-faint uppercase">

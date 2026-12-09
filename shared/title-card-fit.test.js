@@ -73,12 +73,12 @@ test('the preview reads the scale from the store, and passes it into the slide, 
 
 test('the slide canvas clips everything, so no text can draw outside the 16:9 frame', () => {
   const face = read('src/praise-worship/PwSlideFace.tsx');
-  assert.match(face, /const rootClass = background\?\.media \? 'absolute inset-0 overflow-hidden text-fg' : 'absolute inset-0 overflow-hidden bg-canvas text-fg';/);
+  assert.match(face, /const rootClass = background\?\.media \? 'slide-face absolute inset-0 overflow-hidden text-fg' : 'slide-face absolute inset-0 overflow-hidden bg-canvas text-fg';/);
 });
 
 test('every slide preview is a strict 16:9 frame that clips its contents', () => {
   const next = read('src/praise-worship/CurrentNextPreview.tsx');
-  assert.match(next, /const STAGE = 'relative aspect-video w-full overflow-hidden rounded-(xl|lg)/);
+  assert.match(next, /const STAGE = 'slide-face relative aspect-video w-full overflow-hidden rounded-(xl|lg)/);
   const panel = read('src/operator/PreviewPanel.tsx');
   assert.match(panel, /<div className="relative overflow-hidden" style=\{\{ width: 'min\(100cqw, calc\(100cqh \* 16 \/ 9\)\)', height: 'min\(100cqh, calc\(100cqw \* 9 \/ 16\)\)' \}\}>/);
 });

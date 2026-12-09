@@ -111,7 +111,7 @@ export function CardBackgroundPicker({ t, sourceId, name, display, onApply, onCl
     <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/75 p-4" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="card-bg-title" className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl" style={NO_DRAG}>
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h2 id="card-bg-title" className="text-base font-bold">
+          <h2 id="card-bg-title" className="text-lg font-bold tracking-tight text-fg">
             {t('cardBgTitle', { reading: name })}
           </h2>
           <button type="button" onClick={onClose} aria-label={t('cardBgCancel')} className={`grid size-8 place-items-center rounded-full hover:bg-fg/10 ${FOCUS}`}>

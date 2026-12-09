@@ -331,7 +331,7 @@ export function RosaryDeck() {
     return (
       <div className="p-5">
         <div className={`${CARD} p-8`}>
-          <h1 className="text-4xl font-extrabold tracking-tight text-fg">{t('title')}</h1>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg">{t('title')}</h1>
           <p className="mt-2 max-w-xl text-fg/70">{t('noData')}</p>
         </div>
       </div>
@@ -381,7 +381,7 @@ export function RosaryDeck() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">{t('eyebrow')}</div>
-          <h1 id="rosary-heading" className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:mt-0 short:text-3xl">{t('title')}</h1>
+          <h1 id="rosary-heading" className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:mt-0 short:text-3xl">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg/70 short:hidden">{t('subtitle')}</p>
         </div>
 
@@ -550,7 +550,7 @@ export function RosaryDeck() {
             >
               <p className="mb-3 text-[11px] font-semibold tracking-wider text-accent uppercase">{frame.prayer}</p>
               <p
-                className="text-3xl leading-relaxed whitespace-pre-line text-fg"
+                className="slide-face text-3xl leading-relaxed whitespace-pre-line text-fg"
                 style={{
                   color: previewStyle?.textColor,
                   fontFamily: fontCss(previewStyle),

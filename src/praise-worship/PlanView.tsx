@@ -298,7 +298,7 @@ export function PlanView() {
       <header className={`flex-wrap items-start justify-between gap-5 ${focused ? 'hidden' : 'flex'}`}>
         <div className="min-w-0">
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">{t('eyebrow_plan')}</p>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{session.name}</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{session.name}</h1>
           {/* The date reads as a plain label. Pressing it opens the calendar. */}
           <label className="relative mt-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-sm font-semibold text-fg/85 transition focus-within:ring-2 focus-within:ring-accent hover:bg-fg/10">
             <CalendarDays size={15} className="text-accent" aria-hidden />

@@ -404,7 +404,7 @@ export function Settings() {
     <fieldset disabled={moving} aria-busy={moving} className="m-0 flex h-full w-full min-w-0 flex-col overflow-hidden border-0 p-0 disabled:opacity-60">
       <header className="flex shrink-0 flex-col border-b border-line bg-panel">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 pt-4">
-          <h1 className="text-2xl leading-tight font-extrabold tracking-tight text-fg">Settings</h1>
+          <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-fg">Settings</h1>
 
           {/* The categories, as tabs. Each opens the section last used in it. */}
           <nav aria-label="Settings categories" className="-mb-px flex min-w-0 flex-1 flex-wrap items-end gap-1">

@@ -77,12 +77,12 @@ export function PwSlideFace({
   // this slide. So the slide's root is transparent when there is one, and only the shade and the text are drawn on top of it.
   const layers = background?.shade && background.media ? <BackgroundShade area={textAreaStyle()} target="slide" /> : null;
   // The slide canvas clips everything: no text or child can draw outside the 16:9 frame.
-  const rootClass = background?.media ? 'absolute inset-0 overflow-hidden text-fg' : 'absolute inset-0 overflow-hidden bg-canvas text-fg';
+  const rootClass = background?.media ? 'slide-face absolute inset-0 overflow-hidden text-fg' : 'slide-face absolute inset-0 overflow-hidden bg-canvas text-fg';
 
   if (slide.kind === 'picture') {
     // A PowerPoint slide is its own design: drawn whole on black, with no background, caption or count over it.
     return (
-      <div data-theme="default" className="absolute inset-0 overflow-hidden bg-black">
+      <div data-theme="default" className="slide-face absolute inset-0 overflow-hidden bg-black">
         <img src={slide.src} alt={slide.label} draggable={false} className="absolute inset-0 size-full object-contain" />
       </div>
     );

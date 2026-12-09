@@ -44,9 +44,39 @@
  * text-faint, not a faded text-fg/NN, which cannot be kept readable on every theme.
  */
 @theme {
-  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  /*
+   * Interface type. Inter for every control, list, table, form and modal; Archivo (--font-display) only for the large page titles and the
+   * `condensed` labels. Slides never take these: see .slide-face below.
+   */
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /*
+   * The interface type scale. Every text-xs … text-lg in the app reads these, so a 1366×768 booth laptop (100% or 125% scaling) and a wide
+   * monitor get the same proportions. Line heights land on whole pixels. Tracking follows Inter's own size curve: a touch tighter as text
+   * grows; at 11–14px Inter needs none, so those sizes keep any tracking their parent sets.
+   */
+  --text-xs: 11px;
+  --text-xs--line-height: calc(16 / 11);
+  --text-sm: 12.5px;
+  --text-sm--line-height: calc(18 / 12.5);
+  --text-base: 14px;
+  --text-base--line-height: calc(20 / 14);
+  --text-md: 15px;
+  --text-md--line-height: calc(22 / 15);
+  --text-md--letter-spacing: -0.006em;
+  --text-lg: 18px;
+  --text-lg--line-height: calc(26 / 18);
+  --text-lg--letter-spacing: -0.012em;
+
+  /*
+   * Weights: 400 body, 500 controls and labels, 600 card titles, 700 headers. Inter's 800 and 900 are much heavier than Archivo's were, so in
+   * the interface font-extrabold draws 700 and font-black 800.
+   */
+  --font-weight-extrabold: 700;
+  --font-weight-black: 800;
 
   --color-canvas: #100306;
   --color-panel: rgb(47 14 22 / 0.72);
@@ -92,7 +122,10 @@
   }
 }
 
-/* Condensed display cut of Archivo — headlines, labels, the booth clock. */
+/*
+ * Condensed display cut of Archivo — headlines, labels, the booth clock. It narrows the face it is given: Inter has no width axis, so an
+ * interface label pairs it with font-display (Archivo). On a slide it keeps narrowing the slide's own face, as before.
+ */
 @utility condensed {
   font-stretch: 72%;
 }
@@ -114,10 +147,35 @@
   }
   /*
    * One typeface for the whole interface, in every window and view (Go Live, Praise & Worship, Song Lyrics, Planner, modals and dialogs):
-   * the bundled Archivo (@fontsource, imported above), so a Windows laptop never swaps in Segoe UI or another system font. Form controls
+   * the bundled Inter (@fontsource, imported above), so a Windows laptop never swaps in Segoe UI or another system font. Form controls
    * take it too, since a browser gives them its own font by default. Slide renderers set their chosen slide font on their own elements.
    */
   html {
+    font-family: var(--font-sans);
+  }
+  /*
+   * Slides keep the face and sizes they had before the interface moved to Inter. A slide with no font of its own inherits the face around
+   * it, and the line balancer and the fitters measure whatever face that is, so every slide surface (the output windows' <html>, the
+   * projector and preview frames, each editor and settings preview) carries .slide-face. Inside it the font and every type token are
+   * Archivo and Tailwind's own values again, so a slide wraps, fits and pages exactly as it did. `initial` on the tracking tokens makes
+   * text-md / text-lg inherit their parent's tracking, as they did before the tokens existed. Guarded by shared/ui-typography.test.js.
+   */
+  .slide-face {
+    --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+    --text-xs: 0.75rem;
+    --text-xs--line-height: calc(1 / 0.75);
+    --text-sm: 0.875rem;
+    --text-sm--line-height: calc(1.25 / 0.875);
+    --text-base: 1rem;
+    --text-base--line-height: 1.5;
+    --text-md: 1rem;
+    --text-md--line-height: 1.5;
+    --text-md--letter-spacing: initial;
+    --text-lg: 1.125rem;
+    --text-lg--line-height: calc(1.75 / 1.125);
+    --text-lg--letter-spacing: initial;
+    --font-weight-extrabold: 800;
+    --font-weight-black: 900;
     font-family: var(--font-sans);
   }
   button,
@@ -164,10 +222,12 @@
   }
 }
 
+/* Section header above a group: the smallest step of the scale, in caps. */
 .eyebrow {
-  font-size: 11px;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-muted);
 }

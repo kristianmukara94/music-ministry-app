@@ -91,7 +91,7 @@ function QuickRow({ icon: Icon, label, collapsed, onClick, children }: {
 }) {
   return (
     <button type="button" onClick={onClick} title={label}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-1 text-left text-[15px] font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm">
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-1 text-left text-base font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm">
       <Icon size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
       {!collapsed && <span className="flex-1">{label}</span>}
       {!collapsed && children}
@@ -230,7 +230,7 @@ export function Sidebar() {
                 <button key={key} type="button" onClick={() => goToView(key)}
                   title={[name, hint && `(${hint})`, count > 0 && `· ${countLabel}`].filter(Boolean).join(' ')}
                   disabled={soon} aria-current={active ? 'page' : undefined} aria-keyshortcuts={hint ?? undefined}
-                  className={`relative flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 text-[15px] leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${
+                  className={`relative flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 text-base leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${
                     active ? 'focus-visible:ring-fg' : 'focus-visible:ring-accent/70'
                   } ${
                     collapsed ? 'justify-center px-0' : 'px-3'
@@ -287,7 +287,7 @@ export function Sidebar() {
             <kbd className={KBD}>Ctrl+K</kbd>
           </QuickRow>
 
-          <div className="flex items-center gap-3 rounded-lg px-3 py-1 text-[15px] font-medium text-fg/85 short:py-0.5 short:text-sm">
+          <div className="flex items-center gap-3 rounded-lg px-3 py-1 text-base font-medium text-fg/85 short:py-0.5 short:text-sm">
             <Languages size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
             {!collapsed && <span className="flex-1">{t('side.language')}</span>}
             {!collapsed && <LangSwitch />}

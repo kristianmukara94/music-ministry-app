@@ -36,7 +36,7 @@ const ICON = 'grid size-7 place-items-center rounded-md text-muted transition ho
 function CuePreview({ stanza, fontScale }: { stanza: PreviewStanza; fontScale: number }) {
   const size = `${previewFontCqw(stanza.lyricsText, fontScale)}cqw`;
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black" style={{ containerType: 'size' }}>
+    <div className="slide-face relative aspect-video w-full overflow-hidden rounded-md bg-black" style={{ containerType: 'size' }}>
       <div className="absolute inset-0 flex items-center justify-center px-[6%] text-center leading-[1.3] font-semibold whitespace-pre-line text-white" style={{ fontSize: size }} data-font-scale={fontScale}>
         {stanza.lyricsText}
       </div>
@@ -457,7 +457,7 @@ export function AddSongModal({
         className="relative flex h-[min(920px,100%)] w-full max-w-[1180px] flex-col overflow-hidden rounded-xl border border-fg/15 bg-surface shadow-2xl"
       >
         <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-6 py-3.5">
-          <h2 id="add-song-heading" className="text-xl font-bold tracking-tight text-fg">
+          <h2 id="add-song-heading" className="text-lg font-bold tracking-tight text-fg">
             {hymn ? t('editHymn') : t('addSongTitle')}
           </h2>
           {!hymn && (

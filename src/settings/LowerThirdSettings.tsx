@@ -250,7 +250,7 @@ export function LowerThirdSettings() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="text-[11px] font-bold tracking-[0.2em] text-faint uppercase">Output</div>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Lower 3rd &amp; OBS</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Lower 3rd &amp; OBS</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">Style the lower 3rd overlay for your stream and connect to OBS.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-panel-2/80 px-3 py-1 text-xs font-semibold text-accent/90 shadow-sm">
@@ -549,7 +549,7 @@ export function LowerThirdSettings() {
               Updates in real time
             </span>
           </div>
-          <div className="relative aspect-video w-full max-w-full overflow-hidden rounded-lg border border-accent/30 bg-gradient-to-br from-fg/10 to-panel [container-type:inline-size]">
+          <div className="slide-face relative aspect-video w-full max-w-full overflow-hidden rounded-lg border border-accent/30 bg-gradient-to-br from-fg/10 to-panel [container-type:inline-size]">
             <div className="absolute inset-0 flex items-center justify-center text-xs tracking-widest text-faint uppercase">Screen</div>
             <LowerThirdStage value={{ ...SAMPLE, template: SAMPLE.template }} />
           </div>

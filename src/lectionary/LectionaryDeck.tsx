@@ -585,7 +585,7 @@ export function LectionaryDeck() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">{t('eyebrow')}</div>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{t('title')}</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg/70">{t('subtitle')}</p>
         </div>
         <ApplyAllReadings key={date} date={date} dateLabel={dateLabel} day={day} drafts={drafts} onSaveDrafts={saveDrafts} unsaved={unsavedDrafts} />
@@ -699,7 +699,7 @@ export function LectionaryDeck() {
                 maxLength={160}
                 placeholder={t('responsePrayersPlaceholder')}
                 onChange={(e) => edit(() => setResponse(e.target.value))}
-                className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-[15px] font-semibold text-accent outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40"
+                className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-md font-semibold text-accent outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40"
               />
             </label>
           )}
@@ -748,7 +748,7 @@ export function LectionaryDeck() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && canSaveRef.current) void saveRef.current();
                 }}
-                className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-[15px] font-semibold text-accent normal-case outline-none placeholder:font-normal placeholder:text-faint placeholder:italic placeholder:opacity-70 focus:border-accent focus:ring-1 focus:ring-accent/40"
+                className="h-11 rounded-lg border border-fg/15 bg-panel-2 px-3 text-md font-semibold text-accent normal-case outline-none placeholder:font-normal placeholder:text-faint placeholder:italic placeholder:opacity-70 focus:border-accent focus:ring-1 focus:ring-accent/40"
               />
             </div>
           )}
@@ -984,7 +984,7 @@ export function LectionaryDeck() {
 function PsalmPreview({ response, text, style = null, refrainSlide = false, header = true, missing }: { response: string; text: string; style?: TextStyle | null; refrainSlide?: boolean; header?: boolean; missing: string }) {
   const line = refrainLine(refrainSlide ? text : response);
   return (
-    <div className="relative flex aspect-video w-full flex-col overflow-hidden rounded-[10px] border border-fg/15 bg-black px-[6%] py-[3%]" style={{ containerType: 'inline-size', backgroundColor: style?.bgColor }}>
+    <div className="slide-face relative flex aspect-video w-full flex-col overflow-hidden rounded-[10px] border border-fg/15 bg-black px-[6%] py-[3%]" style={{ containerType: 'inline-size', backgroundColor: style?.bgColor }}>
       {(header || refrainSlide) && (
         <p className={`text-center leading-[1.2] font-extrabold break-words text-accent normal-case ${refrainSlide ? 'my-auto' : 'shrink-0'} ${line ? '' : 'opacity-50'}`} style={{ fontSize: '3.6cqw' }}>
           {line || missing}

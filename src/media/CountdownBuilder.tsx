@@ -72,7 +72,7 @@ function Backdrop({ media }: { media: MediaFrame | null }) {
 /** A 16:9 picture of the countdown over a background. */
 function CountdownPreview({ frame, background }: { frame: CountdownFrame; background: MediaFrame | null }) {
   return (
-    <div className="relative aspect-video overflow-hidden rounded-md border border-line bg-black [container-type:size]">
+    <div className="slide-face relative aspect-video overflow-hidden rounded-md border border-line bg-black [container-type:size]">
       <Backdrop media={background} />
       <div className="absolute inset-0 flex items-center justify-center">
         <CountdownFace frame={frame} />

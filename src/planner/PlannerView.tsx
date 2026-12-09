@@ -402,7 +402,7 @@ export function PlannerView() {
         <header className="relative z-20 flex flex-wrap items-end gap-4 px-5 pt-5 pb-1">
           <div className="min-w-0">
             <div className="text-sm font-semibold tracking-wider text-accent uppercase">{t('plannerEyebrow')}</div>
-            <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{title}</h1>
+            <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">{title}</h1>
             <p className="mt-1 text-sm text-fg/70">{subtitle}</p>
           </div>
           {/* The open plan's own tools: its default look for every slide (Plan Appearance), and Duplicate. Both kinds of plan have them. */}

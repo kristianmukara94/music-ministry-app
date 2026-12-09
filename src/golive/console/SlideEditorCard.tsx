@@ -174,7 +174,7 @@ export function SlideEditorCard({ target, emptyHint, fallback, number = null, on
         <>
           {state.adding && <p className="rounded-md border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs text-accent">{t('consoleNewSlide', { n: pad2(target.number) })}</p>}
           <div>
-            <label htmlFor="slide-editor-tag" className="mb-1.5 block text-xs text-muted">{t('consoleSectionTag')}</label>
+            <label htmlFor="slide-editor-tag" className="mb-1.5 block text-xs font-medium text-muted">{t('consoleSectionTag')}</label>
             {target.tagOptions ? (
               <select
                 id="slide-editor-tag"
@@ -194,7 +194,7 @@ export function SlideEditorCard({ target, emptyHint, fallback, number = null, on
             )}
           </div>
           <div>
-            <label htmlFor="slide-editor-lines" className="mb-1.5 block text-xs text-muted">{t('consoleSlideLines')}</label>
+            <label htmlFor="slide-editor-lines" className="mb-1.5 block text-xs font-medium text-muted">{t('consoleSlideLines')}</label>
             <textarea
               id="slide-editor-lines"
               rows={Math.min(10, Math.max(4, state.draft.text.split('\n').length))}

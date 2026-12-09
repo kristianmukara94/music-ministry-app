@@ -3,7 +3,8 @@ import type { OutputStatus } from '../../../shared/stage-cue.js';
 // The console's look, shared by its cards. Theme tokens only (see the theme contrast engine): the accent is the console's gold, ok / warn /
 // danger its emerald, amber and red.
 export const CARD = 'rounded-xl border border-line bg-panel';
-export const CARD_TITLE = 'text-sm font-bold text-fg';
+// Card titles sit one step above the 11px eyebrows and the 12.5px controls, at the 600 weight, so a card's name leads without shouting.
+export const CARD_TITLE = 'text-base font-semibold text-fg';
 export const EYEBROW = 'text-[11px] font-bold tracking-wider uppercase';
 export const BTN =
   'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel-2 px-3 text-xs font-medium text-fg/90 transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';

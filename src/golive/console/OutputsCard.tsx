@@ -42,9 +42,9 @@ export function OutputsCard({ titleId, children }: { titleId: string; children?:
         </div>
         <div className="flex gap-2.5">
           <figure className="flex w-32 min-w-0 flex-col gap-1">
-            <figcaption className="flex items-center gap-1.5 truncate text-[11px] text-muted">
+            <figcaption title={tp('congregation')} className="flex min-w-0 items-center gap-1 text-[11px] text-muted">
               <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${projectorOn ? 'bg-ok' : 'bg-faint'}`} />
-              {tp('congregation')}
+              <span className="min-w-0 truncate">{tp('congregation')}</span>
             </figcaption>
             <div className={MONITOR}>
               <ProjectorView mirror embedded />
@@ -52,9 +52,9 @@ export function OutputsCard({ titleId, children }: { titleId: string; children?:
             </div>
           </figure>
           <figure className="flex w-32 min-w-0 flex-col gap-1">
-            <figcaption className="flex items-center gap-1.5 truncate text-[11px] text-muted">
+            <figcaption title={tp('livestream')} className="flex min-w-0 items-center gap-1 text-[11px] text-muted">
               <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${band ? 'bg-ok' : 'bg-faint'}`} />
-              {tp('livestream')}
+              <span className="min-w-0 truncate">{tp('livestream')}</span>
             </figcaption>
             {band ? (
               <div data-theme="default" className={MONITOR}>

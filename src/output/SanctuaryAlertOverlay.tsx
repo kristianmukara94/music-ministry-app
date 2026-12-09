@@ -55,7 +55,7 @@ export function SanctuaryAlertOverlay({ value }: { value: SanctuaryAlert | null 
     <div
       role="alert"
       aria-live="assertive"
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-[70] flex h-[10cqh] items-center gap-[1.6cqw] px-[2.4cqw] text-white"
+      className="slide-face pointer-events-none absolute inset-x-0 bottom-0 z-[70] flex h-[10cqh] items-center gap-[1.6cqw] px-[2.4cqw] text-white"
       style={{
         backgroundColor: 'rgba(17, 10, 14, 0.92)',
         borderTop: `0.35cqh solid ${accent}`,

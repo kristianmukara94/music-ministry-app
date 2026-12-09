@@ -289,7 +289,7 @@ export function LibraryTransferDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-fg/20 bg-surface-2 p-6 text-fg shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">Library: export and import</h2>
+          <h2 className="text-lg font-bold tracking-tight text-fg">Library: export and import</h2>
           <button type="button" onClick={close} className={BUTTON}>
             Close
           </button>

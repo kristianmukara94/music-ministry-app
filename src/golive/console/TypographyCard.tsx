@@ -14,7 +14,7 @@ import { BTN, BTN_ACTIVE, CARD, CARD_TITLE } from './styles';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const ROW = 'flex flex-wrap items-center justify-between gap-2';
-const LABEL = 'text-xs text-muted';
+const LABEL = 'text-xs font-medium text-muted';
 
 /** The swatch each quick theme shows: the colour it sets, lit from one corner as the stage reads it. */
 const SWATCH: Record<BackdropThemeId, string> = {

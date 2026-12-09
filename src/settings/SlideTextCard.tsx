@@ -56,7 +56,7 @@ export function SlideTextCard({ id, sample, note }: { id: string; sample: string
     >
       {/* A slide in miniature. Its type is sized as a share of its width, as the projector sizes it, so the preview is true at any window size. */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div role="img" aria-label="Preview of a slide at the chosen font and size" className="aspect-video w-full overflow-hidden rounded-lg border border-line bg-black" style={{ containerType: 'inline-size' }}>
+        <div role="img" aria-label="Preview of a slide at the chosen font and size" className="slide-face aspect-video w-full overflow-hidden rounded-lg border border-line bg-black" style={{ containerType: 'inline-size' }}>
           <div className="grid h-full place-items-center p-[6%] text-center text-white" style={{ fontFamily: slideFontCss(settings.slideFont), fontSize: `${4.2 * scaleDraft}cqw`, lineHeight: 1.3 }}>
             <p>
               {sample.map((line, i) => (

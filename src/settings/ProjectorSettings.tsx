@@ -122,7 +122,7 @@ export function ProjectorSettingsPanel() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="text-[11px] font-bold tracking-[0.2em] text-faint uppercase">Output</div>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Projector</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Projector</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">Choose the display the congregation sees, then open or close the projector.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-panel-2/80 px-3 py-1 text-xs font-semibold text-accent/90 shadow-sm">

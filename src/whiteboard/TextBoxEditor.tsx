@@ -431,7 +431,7 @@ export function TextBoxEditor({
       >
         <SlideCanvas slide={slide} hiddenBox={typing} className="pointer-events-none absolute inset-0 h-full w-full" />
         {/* The layer the boxes are handled on. It is a container too, so text typed in place has the slide's own sizes. */}
-        <div data-stage="bg" className="absolute inset-0" style={{ containerType: 'inline-size' }}>
+        <div data-stage="bg" className="slide-face absolute inset-0" style={{ containerType: 'inline-size' }}>
           {boxes.map((b, i) => {
             const isSelected = selected === i;
             const isTyping = typing === i;

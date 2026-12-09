@@ -270,7 +270,7 @@ function CategoryRail({
                         type="button"
                         aria-current={on ? 'true' : undefined}
                         onClick={() => onSelect(item.id)}
-                        className={`flex w-full items-center gap-2 rounded-md border-l-[3px] px-2 py-1.5 text-left text-[13px] transition-colors ${FOCUS} ${
+                        className={`flex w-full items-center gap-2 rounded-md border-l-[3px] px-2 py-1.5 text-left text-sm transition-colors ${FOCUS} ${
                           on ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
                         }`}
                       >

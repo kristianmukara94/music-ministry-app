@@ -48,7 +48,7 @@ export function SegmentLowerThird({ value, sizes }: { value: LowerThird; sizes?:
   const titlePx = sizes?.titlePx ?? LOWER_THIRD_BAND.titlePx;
   const composerPx = sizes?.composerPx ?? composerFor(LOWER_THIRD_BAND.titlePx);
   return (
-    <div data-theme="default" className="flex w-full min-w-0 flex-col items-start [overflow-wrap:anywhere]">
+    <div data-theme="default" className="slide-face flex w-full min-w-0 flex-col items-start [overflow-wrap:anywhere]">
       {value.tag && (
         <div
           className="font-sans font-extrabold tracking-[0.18em] uppercase"
@@ -99,7 +99,7 @@ export function LowerThirdCard({ value, style }: { value: LowerThird; style: Low
   if (template === 'response') {
     // A liturgical response on a white pill, for example "R: And with your spirit".
     return (
-      <div className="inline-flex max-w-[80cqw] items-center rounded-full bg-white [overflow-wrap:anywhere] px-[2.6cqw] py-[1.1cqw] text-[2.2cqw] font-extrabold text-black shadow-2xl">
+      <div className="slide-face inline-flex max-w-[80cqw] items-center rounded-full bg-white [overflow-wrap:anywhere] px-[2.6cqw] py-[1.1cqw] text-[2.2cqw] font-extrabold text-black shadow-2xl">
         {value.line1}
       </div>
     );
@@ -149,7 +149,7 @@ export function LowerThirdCard({ value, style }: { value: LowerThird; style: Low
 
   return (
     <div
-      className="flex items-center"
+      className="slide-face flex items-center"
       style={{
         width: `${style.width}%`,
         boxSizing: 'border-box',
@@ -190,7 +190,7 @@ export function LowerThirdStage({
   if (value.template === 'segment') {
     return (
       <div
-        className={'pointer-events-none absolute z-50 ' + className}
+        className={'slide-face pointer-events-none absolute z-50 ' + className}
         style={{ left: LOWER_THIRD_BAND.left + '%', right: LOWER_THIRD_BAND.left + '%', bottom: LOWER_THIRD_BAND.bottom + '%' }}
       >
         <SegmentLowerThird value={value} sizes={bandSizesBelow(value, lyricBottomShare)} />
@@ -200,7 +200,7 @@ export function LowerThirdStage({
 
   if (value.template === 'response') {
     return (
-      <div className={`pointer-events-none absolute z-50 flex bottom-[6%] left-1/2 max-w-[70%] -translate-x-1/2 justify-center text-center ${className}`}>
+      <div className={`slide-face pointer-events-none absolute z-50 flex bottom-[6%] left-1/2 max-w-[70%] -translate-x-1/2 justify-center text-center ${className}`}>
         <LowerThirdCard value={value} style={style} />
       </div>
     );
@@ -210,7 +210,7 @@ export function LowerThirdStage({
   const vertical = style.position === 'top' ? { top: edge } : { bottom: edge };
   return (
     <div
-      className={`pointer-events-none absolute z-50 flex ${className}`}
+      className={`slide-face pointer-events-none absolute z-50 flex ${className}`}
       style={{ left: '5%', width: '90%', justifyContent: JUSTIFY[style.align], ...vertical }}
     >
       <LowerThirdCard value={value} style={style} />
@@ -284,7 +284,7 @@ export function LowerThirdView() {
   }, []);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden select-none [container-type:inline-size]">
+    <div className="slide-face relative h-screen w-screen overflow-hidden select-none [container-type:inline-size]">
       {shown && (
         <LowerThirdStage
           value={shown}

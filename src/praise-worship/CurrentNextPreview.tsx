@@ -30,7 +30,7 @@ export interface Shown {
   lookKey?: string;
 }
 
-const STAGE = 'relative aspect-video w-full overflow-hidden rounded-lg border border-fg/15 [container-type:size]';
+const STAGE = 'slide-face relative aspect-video w-full overflow-hidden rounded-lg border border-fg/15 [container-type:size]';
 
 /** The face of a slide drawn over the plan's background: no colour or shade of its own, so the plan layer under it shows. */
 const SEE_THROUGH: WelcomeBackground = { color: null, media: { kind: 'image', src: '', fit: 'cover', loop: false }, shade: false };

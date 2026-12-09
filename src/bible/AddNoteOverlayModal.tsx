@@ -148,7 +148,7 @@ export function AddNoteOverlayModal({ reference, verseText, onClose }: {
           <div className="rounded-lg border border-fg/20 bg-panel-2 px-3 py-2 font-mono text-sm text-fg/80">
             Preview: {prefixOn && prefix.trim() ? `${prefix.trim()}: ` : ''}{previewText}
           </div>
-          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-black [container-type:inline-size]">
+          <div className="slide-face relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-black [container-type:inline-size]">
             <div className="absolute inset-x-0 bottom-[6cqh] flex justify-center">
               <NoteCallout value={{ ...value, text: previewText }} />
             </div>

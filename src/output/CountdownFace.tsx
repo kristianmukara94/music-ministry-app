@@ -9,7 +9,7 @@ import { useNow } from '../operator/useNow';
 export function CountdownFace({ frame }: { frame: CountdownFrame }) {
   const now = useNow().getTime();
   return (
-    <div role="timer" aria-live="off" className="flex flex-col items-center gap-[1.5cqw] px-[6cqw] text-center text-white [text-shadow:0_0.2cqw_1cqw_rgba(0,0,0,0.85)]">
+    <div role="timer" aria-live="off" className="slide-face flex flex-col items-center gap-[1.5cqw] px-[6cqw] text-center text-white [text-shadow:0_0.2cqw_1cqw_rgba(0,0,0,0.85)]">
       <p data-slide-words className="max-w-[86cqw] text-[3.6cqw] leading-tight font-semibold tracking-[0.04em] text-balance">
         {frame.title}
       </p>

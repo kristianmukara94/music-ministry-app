@@ -112,7 +112,7 @@ export function SlideCanvas({ slide, className = '', hiddenBox = null, hideTitle
 
   return (
     <div
-      className={`relative flex flex-col overflow-hidden ${className}`}
+      className={`slide-face relative flex flex-col overflow-hidden ${className}`}
       style={{ containerType: 'inline-size', backgroundColor: d.bgColor, color: d.textColor, ...backgroundFor(d.pattern) }}
     >
       {/* The background picture sits under the pattern and the text. A dim layer keeps the text readable over a bright picture. */}

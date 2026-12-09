@@ -1100,7 +1100,7 @@ export function UnifiedDeckView() {
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-5 px-6 pt-5 pb-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">Slide deck</div>
-          <h1 className="mt-1 text-3xl leading-tight font-extrabold tracking-tight text-fg xl:text-4xl">Announcements &amp; Whiteboard</h1>
+          <h1 className="font-display mt-1 text-3xl leading-tight font-extrabold tracking-tight text-fg xl:text-4xl">Announcements &amp; Whiteboard</h1>
           <nav aria-label="Breadcrumb" className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted">
             <button type="button" onClick={() => changeView('all')} className="hover:text-fg">
               All Slides &amp; Decks
@@ -1216,7 +1216,7 @@ export function UnifiedDeckView() {
           onDrop={dropFiles}
         >
           {fileDragOver && (
-            <div className="pointer-events-none sticky top-0 z-30 mx-auto mb-3 w-fit rounded-md bg-accent px-4 py-2 text-sm font-extrabold uppercase condensed text-on-accent">
+            <div className="pointer-events-none sticky top-0 z-30 mx-auto mb-3 w-fit rounded-md bg-accent px-4 py-2 text-sm font-extrabold uppercase font-display condensed text-on-accent">
               {dest.store === 'ann' ? `${tr('dropHint')} → ${destName}` : 'Choose an Announcements folder to drop files into'}
             </div>
           )}

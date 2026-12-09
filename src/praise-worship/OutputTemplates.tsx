@@ -76,7 +76,7 @@ export function OutputTemplates() {
   usePw((s) => s.prayers);
   usePw((s) => s.day);
   const samples = samplesFor(session, t);
-  const stage = 'relative aspect-video w-full overflow-hidden rounded-lg border border-line [container-type:size]';
+  const stage = 'slide-face relative aspect-video w-full overflow-hidden rounded-lg border border-line [container-type:size]';
 
   return (
     <section aria-labelledby="pw-out-heading" className="flex flex-col gap-4 rounded-[10px] border border-line bg-panel p-5">

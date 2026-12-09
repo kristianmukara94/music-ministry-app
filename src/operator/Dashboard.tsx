@@ -41,7 +41,7 @@ function ConsoleHeader() {
           <span className="text-fg/85">{dateLine}</span>
         </div>
         {/* A greeting for the hour. The APCCMMA name already heads the sidebar, so the page title speaks to the operator instead. */}
-        <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:mt-0 short:text-[26px] short:xl:text-[28px]">
+        <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:mt-0 short:text-[26px] short:xl:text-[28px]">
           {t(greetingKey(today.getHours()))}
         </h1>
         <p className="mt-1 text-sm leading-relaxed font-normal text-fg/70 short:mt-0 short:text-xs">
@@ -376,7 +376,7 @@ function ActionCenter() {
               <Icon size={24} strokeWidth={1.7} aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <span data-testid="action-title" className="block truncate text-[15px] leading-tight font-semibold whitespace-nowrap text-fg 2xl:text-base">{t(title)}</span>
+              <span data-testid="action-title" className="block truncate text-md leading-tight font-semibold whitespace-nowrap text-fg 2xl:text-[16px]">{t(title)}</span>
               <span className="mt-0.5 line-clamp-2 h-[2lh] text-xs leading-snug font-normal text-muted short:line-clamp-1 short:h-[1lh]">{t(desc)}</span>
             </span>
             {/* The arrow only where the card has room for it beside a one-line title. */}

@@ -12,7 +12,7 @@ import type { LyT } from './strings';
 import type { Hymn } from './types';
 
 const BTN =
-  'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold tracking-wide whitespace-nowrap uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 const OFF = 'border-fg/15 bg-panel-2 text-fg/80 hover:bg-fg/10 hover:text-fg';
 const STEP =
   'grid size-8 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
@@ -193,7 +193,8 @@ export function LiveQuickControls({ hymn, keys, t }: { hymn: Hymn | null; keys: 
           <span className={`absolute top-0.5 size-2.5 rounded-full bg-canvas transition-all ${lowerLive ? 'left-3' : 'left-0.5'}`} />
         </span>
       </button>
-      <div className="ml-auto flex items-center gap-1.5">
+      {/* Wraps as a group on a narrow panel (a 1366px booth laptop), so no label breaks inside its button and nothing is cut off at the edge. */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         <ChordsSwitch t={t} />
         <TextCaseControl t={t} />
         <BalanceLinesSwitch t={t} />

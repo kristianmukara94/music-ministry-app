@@ -15,7 +15,7 @@ export function NoteCallout({ value, className = '' }: { value: NoteOverlay; cla
   const custom = value.accent !== NOTE_GOLD || value.textColor !== NOTE_WHITE;
   return (
     <div
-      className={`flex min-w-[min(280px,80cqw)] max-w-[70cqw] flex-col items-center gap-[0.8cqh] rounded-xl border border-amber-500/50 bg-stone-900/95 px-[2cqw] py-[1.8cqh] shadow-2xl shadow-amber-950/40 ${className}`}
+      className={`slide-face flex min-w-[min(280px,80cqw)] max-w-[70cqw] flex-col items-center gap-[0.8cqh] rounded-xl border border-amber-500/50 bg-stone-900/95 px-[2cqw] py-[1.8cqh] shadow-2xl shadow-amber-950/40 ${className}`}
       style={
         custom
           ? {

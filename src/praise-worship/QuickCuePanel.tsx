@@ -152,7 +152,7 @@ export function QuickCuePanel({ quick, t, focused = false }: { quick: QuickLive;
                   <span className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">{stanza.stanzaType}</span>
                   {live && <span className="rounded bg-danger px-1.5 py-0.5 text-[10px] font-extrabold text-white uppercase">{t('onAirBadge')}</span>}
                 </span>
-                <span className={`block leading-snug whitespace-pre-line ${focused ? 'line-clamp-6 text-[15px]' : 'line-clamp-3 text-sm'}`}>{stanza.lyricsText || ' '}</span>
+                <span className={`block leading-snug whitespace-pre-line ${focused ? 'line-clamp-6 text-md' : 'line-clamp-3 text-sm'}`}>{stanza.lyricsText || ' '}</span>
               </button>
               <button
                 type="button"

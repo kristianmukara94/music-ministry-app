@@ -100,7 +100,7 @@ test('the sidebar is a full-height column whose navigation alone scrolls, and no
 test('on a 768px-tall window the sidebar tightens so every link, Quick Actions, Output Status and the license footer fit', () => {
   const side = read('src/operator/Sidebar.tsx');
   // Navigation items and section labels.
-  assert.match(side, /border-l-\[3px\] py-1\.5 text-\[15px\] leading-tight transition-colors duration-150 short:py-1/);
+  assert.match(side, /border-l-\[3px\] py-1\.5 text-base leading-tight transition-colors duration-150 short:py-1/);
   assert.match(side, /mt-3 mb-1 flex items-center gap-2 px-3 short:mt-1\.5 short:mb-0\.5/);
   // Quick Actions fold into one toolbar row; the four full rows hide.
   assert.match(side, /<div className="hidden items-center gap-0\.5 px-2 short:flex" data-testid="quick-actions-compact">/);
@@ -134,7 +134,7 @@ test('Action Center titles stay on one line and every card has the same title an
   const center = body(dash, 'function ActionCenter()');
   const title = center.match(/<span data-testid="action-title" className="([^"]*)">\{t\(title\)\}<\/span>/);
   assert.ok(title, 'the card title');
-  for (const cls of ['whitespace-nowrap', 'truncate', 'text-[15px]', 'leading-tight']) assert.ok(title[1].split(' ').includes(cls), cls);
+  for (const cls of ['whitespace-nowrap', 'truncate', 'text-md', 'leading-tight']) assert.ok(title[1].split(' ').includes(cls), cls);
   // The description always takes the same number of lines: two, or one on a short window.
   assert.match(center, /line-clamp-2 h-\[2lh\] text-xs leading-snug font-normal text-muted short:line-clamp-1 short:h-\[1lh\]/);
   // The arrow gives its width back to the title below the 2xl breakpoint.

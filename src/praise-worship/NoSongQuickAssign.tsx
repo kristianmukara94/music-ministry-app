@@ -130,7 +130,7 @@ export function NoSongQuickAssign({ segment, index, label, variant = 'pill' }: {
                   <button
                     type="button"
                     onClick={() => pick(h)}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none"
+                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none"
                   >
                     <Music size={12} aria-hidden className="shrink-0 opacity-70" />
                     <span className="min-w-0 flex-1 truncate" title={h.title}>

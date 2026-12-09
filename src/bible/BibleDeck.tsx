@@ -860,7 +860,7 @@ export function BibleDeck() {
       {/* Title and search share one header: the search is an embedded glass field, not a separate form. */}
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 id="bible-heading" className="text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:text-2xl">{t('title')}</h1>
+          <h1 id="bible-heading" className="font-display text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:text-2xl">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg/70 short:hidden">{t('subtitle')}</p>
         </div>
 

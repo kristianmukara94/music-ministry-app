@@ -325,7 +325,7 @@ function CropOverlay({
 /** Projector safe areas, the lower-third band and a sample lyric line, so a face or logo can be framed clear of the text. */
 function SafeZoneOverlay({ sample }: { sample: string }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 [container-type:inline-size]">
+    <div aria-hidden className="slide-face pointer-events-none absolute inset-0 [container-type:inline-size]">
       <div className="absolute inset-[5%] rounded-sm border border-dashed border-white/50" />
       <div className="absolute inset-[10%] rounded-sm border border-dashed border-accent/80" />
       <div className="absolute inset-x-[5%] bottom-[5%] h-[18%] rounded-sm border border-dashed border-sky-300/70 bg-sky-300/10" />

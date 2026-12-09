@@ -117,7 +117,7 @@ function ModulePlaceholder() {
     <div className="p-5">
       <div className="rounded-xl border border-line bg-panel p-8">
         <nav.icon size={28} strokeWidth={1.6} aria-hidden />
-        <h1 className="mt-4 text-4xl font-extrabold tracking-tight">{t(nav.label)}</h1>
+        <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight">{t(nav.label)}</h1>
         <p className="mt-2 max-w-xl text-muted">{t('module.soon')}</p>
       </div>
     </div>
@@ -129,7 +129,7 @@ function EdgeTabs() {
   const remoteOpen = useUi((s) => s.remoteOpen);
   // Each tab slides a little toward the centre on hover, so the edge reads as a set of buttons.
   const tab = 'group relative flex h-[150px] w-12 flex-col items-center justify-center gap-2.5 rounded-l-xl border border-r-0 border-fg/15 bg-panel-2 transition-transform duration-200 hover:-translate-x-1.5 hover:bg-fg/10';
-  const label = 'text-[13px] font-black tracking-[0.2em] uppercase condensed [writing-mode:vertical-rl]';
+  const label = 'text-[13px] font-black tracking-[0.2em] uppercase font-display condensed [writing-mode:vertical-rl]';
   const icon = 'text-accent transition-transform duration-200 group-hover:scale-110';
   return (
     // Below the top bar, wherever it ends. The bar is one row when the window is wide and two when it is not.

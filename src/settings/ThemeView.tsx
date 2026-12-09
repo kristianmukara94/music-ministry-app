@@ -138,7 +138,7 @@ export function ThemeView() {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
         <div>
           <h2 id="theme-heading" className="text-4xl leading-tight font-extrabold tracking-tight text-fg">Theme</h2>
-          <p className="mt-2 text-[15px] text-muted">
+          <p className="mt-2 text-md text-muted">
             Colours for APCCMMA's own windows. Projected slides keep their own styles.
           </p>
           <p className="mt-2 text-sm text-fg" data-testid="theme-current">

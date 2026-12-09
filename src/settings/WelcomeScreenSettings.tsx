@@ -467,7 +467,7 @@ function LivePreview({ settings, onBackgroundMissing }: { settings: WelcomeSetti
           </button>
         }
       />
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-black shadow-inner [container-type:size]">
+      <div className="slide-face relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-black shadow-inner [container-type:size]">
         <WelcomeCanvas settings={settings} anchor={anchor} onBackgroundMissing={onBackgroundMissing} />
       </div>
 
@@ -603,7 +603,7 @@ export function WelcomeScreenSettings() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="text-[11px] font-bold tracking-[0.2em] text-faint uppercase">Output</div>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Welcome Screen</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Welcome Screen</h1>
           <p className="mt-2 text-sm text-muted">What the projector shows before the service starts.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-panel-2 px-3 py-1 text-xs font-semibold text-accent/90">

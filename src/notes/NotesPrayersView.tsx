@@ -338,7 +338,7 @@ export function NotesPrayersView() {
     <section aria-labelledby="hub-heading" className="flex min-h-full flex-col gap-5 p-5 pb-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 id="hub-heading" className="text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Liturgical Content Hub</h1>
+          <h1 id="hub-heading" className="font-display text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Liturgical Content Hub</h1>
           <p className="mt-1 max-w-3xl text-sm text-fg/70">Central database for creating, managing, and projecting prayers, Holy Mass flow sequences, and parish announcements.</p>
         </div>
         <button type="button" onClick={() => setEditing('new')} className={ADD_BUTTON}>
@@ -648,7 +648,7 @@ export function NotesPrayersView() {
                         className={`aspect-video w-full rounded-[10px] border normal-case ${slideLive ? 'border-ok ring-2 ring-ok/40' : 'border-fg/15'}`}
                       />
                     ) : (
-                      <div className={`relative aspect-video w-full overflow-hidden rounded-[10px] border bg-black [container-type:inline-size] ${live ? 'border-ok ring-2 ring-ok/40' : 'border-fg/15'}`}>
+                      <div className={`slide-face relative aspect-video w-full overflow-hidden rounded-[10px] border bg-black [container-type:inline-size] ${live ? 'border-ok ring-2 ring-ok/40' : 'border-fg/15'}`}>
                         <LowerThirdStage value={lowerThirdOf(current)} />
                       </div>
                     )}

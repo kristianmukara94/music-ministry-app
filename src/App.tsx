@@ -30,6 +30,11 @@ const EditorWindow = lazyView(() => import('./golive/EditorWindow').then((m) => 
 const OUTPUT_ROUTES = new Set(['projector', 'preview', 'cast-projector', 'cast-stage', 'failover', 'lower-third', 'pdf-converter', 'thumbnailer']);
 if (editorSlide || !OUTPUT_ROUTES.has(route)) installFocusRecovery();
 
+// The windows that draw slides for the congregation, the stream and the TVs keep the slide face and sizes on the whole page, not Inter and
+// the interface type scale (see .slide-face in src/styles.css). Set before the first render, so no frame is ever drawn in the wrong face.
+const SLIDE_WINDOW_ROUTES = new Set(['projector', 'preview', 'cast-projector', 'cast-stage', 'failover', 'lower-third']);
+if (SLIDE_WINDOW_ROUTES.has(route)) document.documentElement.classList.add('slide-face');
+
 export function App() {
   if (editorSlide) {
     return (

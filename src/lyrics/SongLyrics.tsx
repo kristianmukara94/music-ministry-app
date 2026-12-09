@@ -756,7 +756,7 @@ export function SongLyrics() {
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 px-5 pt-5 pb-4 short:pt-1 short:pb-2">
         <div className="min-w-0">
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">{ministryName}</div>
-          <h1 className="mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:text-2xl xl:short:text-2xl">{t('title')}</h1>
+          <h1 className="font-display mt-1 text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px] short:text-2xl xl:short:text-2xl">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg/70 short:hidden">{t('subtitle')}</p>
         </div>
         <LiveStatusBadge t={t} />
@@ -1228,7 +1228,7 @@ export function SongLyrics() {
                           {live && <span className="rounded bg-ok px-1.5 py-0.5 text-[10px] font-extrabold text-on-accent uppercase">{t('live')}</span>}
                           {next && !live && <span className="text-[10px] font-bold text-muted uppercase">{t('next')}</span>}
                         </div>
-                        <p className="line-clamp-4 text-[15px] leading-snug whitespace-pre-line">{stanza.lyricsText}</p>
+                        <p className="line-clamp-4 text-md leading-snug whitespace-pre-line">{stanza.lyricsText}</p>
                       </button>
                     </li>
                   );

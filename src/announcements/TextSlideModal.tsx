@@ -52,7 +52,7 @@ export function SlidePreview({
 
   return (
     <div
-      className={`relative overflow-hidden ${className}`}
+      className={`slide-face relative overflow-hidden ${className}`}
       style={{ containerType: 'inline-size', backgroundColor: bgSrc ? undefined : (style?.bgColor ?? '#000000') }}
     >
       {bgSrc && (

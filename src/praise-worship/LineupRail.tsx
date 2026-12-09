@@ -489,7 +489,7 @@ export function LineupRail() {
                                 e.currentTarget.blur();
                               }
                             }}
-                            className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-panel px-2 py-1 text-[15px] font-semibold text-fg/90"
+                            className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-panel px-2 py-1 text-md font-semibold text-fg/90"
                           />
                           {/* The card's function, beside its name: Song, Prayer or Scripture. */}
                           <div className="flex w-full flex-wrap items-center gap-2 pl-9">
@@ -517,7 +517,7 @@ export function LineupRail() {
                           className="ml-3 flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-r-xl py-2 pr-3 text-left"
                         >
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="text-[15px] leading-tight font-semibold text-fg/90">{segment.name}</span>
+                            <span className="text-md leading-tight font-semibold text-fg/90">{segment.name}</span>
                             <span className="truncate text-xs text-muted">{items.length + primaryCount > 1 ? t('itemsCount', { n: items.length + primaryCount }) : assignedLabel(segment, t, names)}</span>
                           </span>
                           {/* Capped and wrapping, so a long translated status never runs over the segment name. */}
