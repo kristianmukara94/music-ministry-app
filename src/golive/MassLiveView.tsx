@@ -402,7 +402,7 @@ function MassLineup({
         <h2 id="mass-lineup" className="text-lg font-bold tracking-tight whitespace-nowrap">{t('massOrder')}</h2>
         <span className="font-mono text-xs whitespace-nowrap text-muted">{t('massDoneOf', { done, total: items.length })}</span>
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-3 flex gap-2">
         <AddMenu busy={busy} notes={notes} onSlides={onAdd} onNote={() => onAddNote(null)} onHubItem={onHubItem} />
         <button
           type="button"

@@ -643,7 +643,7 @@ export function RosaryDeck() {
               <RotateCcw size={15} aria-hidden /> {t('reset')}
             </button>
             {/* A system face, so the two arrows stay clearly arrows at this size. */}
-            <p className="ml-auto text-xs text-faint" style={{ fontFamily: '"Segoe UI", "Segoe UI Symbol", system-ui, sans-serif' }}>{t('hotkeys')}</p>
+            <p className="ml-auto text-xs text-faint" style={{ fontFamily: 'var(--font-sans), "Segoe UI Symbol"' }}>{t('hotkeys')}</p>
           </div>
 
           {/* The slide style is set once and kept, so it stays folded away until it is needed. */}

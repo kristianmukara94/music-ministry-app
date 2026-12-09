@@ -22,25 +22,23 @@ export const STATUS_TONE: Record<OutputStatus, string> = {
 };
 
 /*
- * The live consoles' grid, one for Praise & Worship and Holy Mass alike. Sized by container, not by window, so a 1366×768 booth laptop, the same
- * laptop at 125% Windows scaling (about 1093 px wide) and a 1024 px screen all land on one of these steps:
- *   - CONSOLE_GRID (container `pw`, the console): the lineup beside the work area from 576 px, one stacked column below that. The lineup takes
- *     30% of the console between 240 and 320 px.
- *   - WORK_GRID (container `work`): the stage column (program over preview, transport, cues, outputs) and the editing column on its right
- *     (slide editor, typography, secondary controls) from 640 px; one column below that, the editing tools under the stage. The editing column
- *     never goes under 272 px, so its controls never clip.
+ * The live consoles' grid, one for Praise & Worship and Holy Mass alike: the v1.0.108 layout, restored in v1.0.111 after v1.0.109's tighter
+ * steps split a booth laptop's console into a separate full-height cue-list column. Sized by container, not by window:
+ *   - CONSOLE_GRID (container `pw`, the console): the lineup (260–320 px) beside the work area from 56rem; above it, stacked, below that.
+ *   - WORK_GRID (container `work`): the stage column (current and next slide, transport, cues, outputs) 2 : 1 with the editing column on its
+ *     right (Quick Slide Edits, Stage Typography & Backdrop, secondary controls) from 56rem; the editing tools under the stage below that.
  * Every track is minmax(0, …) or has a fixed floor, and every column is min-w-0, so a long word or title wraps inside its card instead of
  * widening the page.
  */
-export const CONSOLE_GRID = 'grid grid-cols-1 items-start gap-5 @xl/pw:grid-cols-[minmax(240px,min(30%,320px))_minmax(0,1fr)]';
+export const CONSOLE_GRID = 'grid grid-cols-1 items-start gap-5 @4xl/pw:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]';
 /** The console with its lineup stepped aside (the Praise & Worship focus view): the work area takes the whole width. */
 export const CONSOLE_GRID_FOCUSED = 'grid grid-cols-1 items-start gap-5';
 export const WORK_AREA = '@container/work min-w-0';
-export const WORK_GRID = 'grid grid-cols-1 items-start gap-5 @min-[40rem]/work:grid-cols-[minmax(0,2fr)_minmax(272px,1fr)]';
+export const WORK_GRID = 'grid grid-cols-1 items-start gap-5 @4xl/work:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]';
 export const STAGE_COLUMN = 'flex min-w-0 flex-col gap-5';
 export const EDIT_COLUMN = 'flex min-w-0 flex-col gap-5';
-/** The card holding the monitors, the transport and the Response Quick-Pad. A container of its own, so its parts fit its width. */
-export const STAGE_CARD = `${CARD} @container/stage flex min-w-0 flex-col gap-4 p-4`;
+/** The card holding the monitors, the transport and the Response Quick-Pad. */
+export const STAGE_CARD = `${CARD} flex flex-col gap-4 p-4`;
 
 /** A 16:9 monitor: the slide fills it, and every size inside is a share of it. */
 export const MONITOR = 'relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-canvas [container-type:size]';

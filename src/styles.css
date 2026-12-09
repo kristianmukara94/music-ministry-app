@@ -112,6 +112,27 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /*
+   * One typeface for the whole interface, in every window and view (Go Live, Praise & Worship, Song Lyrics, Planner, modals and dialogs):
+   * the bundled Archivo (@fontsource, imported above), so a Windows laptop never swaps in Segoe UI or another system font. Form controls
+   * take it too, since a browser gives them its own font by default. Slide renderers set their chosen slide font on their own elements.
+   */
+  html {
+    font-family: var(--font-sans);
+  }
+  button,
+  input,
+  select,
+  textarea,
+  optgroup {
+    font-family: inherit;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+  }
   /* Lower-third window is a transparent overlay for stream capture. */
   body.transparent {
     background: transparent;
