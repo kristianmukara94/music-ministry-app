@@ -8,6 +8,7 @@ import { createMassOrderItem, deleteMassOrderItem, resetMassOrderText, saveMassO
 import type { PlannerT } from '../planner/strings';
 import { errorText } from '../whiteboard/errors';
 import { confirmDialog } from '../components/AppDialog';
+import { NO_DRAG } from '../components/appRegion';
 
 type Draft = { text: string; title: string };
 type Drafts = Record<MassOrderLang, Draft>;
@@ -157,7 +158,7 @@ export function HolyMassOrderEditor({ partId, lang, t, onClose, onNotice }: { pa
   const atStandard = !custom && draft.text.trim() === tabStandard.text.trim() && draft.title.trim() === tabStandard.title.trim();
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="mass-order-editor-title" className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl shadow-black/50">
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">

@@ -16,7 +16,7 @@
     "release": "tsc --noEmit && vite build && node tools/build-native.mjs && npm run build:electron && electron-builder --publish always",
     "start": "electron .",
     "bench:startup": "node scripts/startup-benchmark.mjs",
-    "test": "node --test \"electron/*.test.mjs\" \"shared/*.test.js\"",
+    "test": "node --test \"electron/*.test.mjs\" \"shared/*.test.js\" \"shared/*.test.mjs\" \"src/**/*.test.mjs\" \"server/test/*.test.mjs\" \"tools/church-admin-key-generator/*.test.mjs\"",
     "postinstall": "electron-builder install-app-deps && node tools/build-native.mjs --optional",
     "rebuild:native": "electron-builder install-app-deps && node tools/build-native.mjs",
     "pack": "tsc --noEmit && vite build && node tools/build-native.mjs && npm run build:electron && electron-builder --win --dir",

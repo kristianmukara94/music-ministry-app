@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eye, EyeOff, Info, LayoutTemplate, ListMusic, PenLine, Play, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eye, EyeOff, Info, LayoutTemplate, ListMusic, Pencil, PenLine, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import { calendarDayOf } from '../../shared/liturgical-calendar.js';
 import { clearSlot, moveToSlot, placeInSlot, additionalIn, slotById, type MassSlot as OrderSlot } from '../../shared/mass-slots.js';
 import { withAllReadings } from '../../shared/daily-readings.js';
@@ -16,7 +16,8 @@ import { formatIsoDay } from '../state/region';
 import { useRegion } from '../state/useRegion';
 import { MASS_ORDER, allMassParts, findMassPart, massPartName } from '../liturgy/massOrder';
 import { useMassOrderTexts } from '../liturgy/massOrderStore';
-import { withPartNames } from '../../shared/mass-order-text.js';
+import { HolyMassOrderEditor } from '../liturgy/HolyMassOrderEditor';
+import { isCustomId, isCustomized, withPartNames } from '../../shared/mass-order-text.js';
 import { noteCategoryLabel, noteSource, sectionOfCategory } from '../../shared/notes.js';
 import { useNotesById, useNotesChanged } from '../notes/useNotes';
 import type { Note } from '../notes/types';
@@ -404,6 +405,9 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   const setNotice = (text: string | null, lectionaryDate: string | null = null) => setNoticeState(text ? { text, lectionaryDate } : null);
   // The song slot whose card was asked for a hymn: it is highlighted, the library shows its category, and a song's Add fills it.
   const [targetSlot, setTargetSlot] = useState<string | null>(null);
+  // The Holy Mass Order part whose words are being edited (`id: null` is a new parish item), and the parish's own words (so the library marks edited parts).
+  const [editingPart, setEditingPart] = useState<{ id: string | null } | null>(null);
+  const massOrderTexts = useMassOrderTexts((s) => s.overrides);
   // Bumped when the parish's own Mass Order words change, so plan rows show each part under its title now.
   const massOrderRevision = useMassOrderTexts((s) => s.revision);
   /** Plan rows with each Holy Mass Order part under its title now; a deleted parish item is marked missing. */
@@ -1200,6 +1204,23 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
               </span>
             </p>
           )}
+          {tab === 'mass_order' && (
+            <div className="shrink-0 border-b border-line p-2">
+              <button
+                type="button"
+                onClick={() => setEditingPart({ id: null })}
+                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-accent/50 text-xs font-bold tracking-wide text-accent uppercase transition hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+              >
+                <Plus size={14} aria-hidden /> {t('moNew')}
+              </button>
+            </div>
+          )}
+          {editingPart &&
+            // Portalled, so no ancestor of the library panel can clip or contain the full-window dialog.
+            createPortal(
+              <HolyMassOrderEditor key={editingPart.id ?? 'new'} partId={editingPart.id} lang={lang} t={t} onClose={() => setEditingPart(null)} onNotice={(text) => setNotice(text)} />,
+              document.body,
+            )}
           <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             {library.length === 0 && <li className="p-4 text-sm text-muted">{t('nothingHere')}</li>}
             {library.map((item) => {
@@ -1229,7 +1250,12 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                 {/* The title takes the room the actions leave and never less than 8rem: on a narrow panel the actions wrap below it. */}
                 <div className="min-w-0 flex-[1_1_8rem]">
                   <div data-row-title className="line-clamp-2 break-words text-sm leading-snug font-semibold text-fg">{item.label}</div>
-                  <div className="line-clamp-2 break-words text-[11px] text-muted">{item.sub}</div>
+                  <div className="line-clamp-2 break-words text-[11px] text-muted">
+                    {item.sub}
+                    {item.module === 'mass_order' && !isCustomId(item.sourceId) && isCustomized(item.sourceId, lang, massOrderTexts) && (
+                      <span className="ml-1.5 rounded bg-accent/15 px-1 text-[10px] font-semibold text-accent">{t('moCustomized')}</span>
+                    )}
+                  </div>
                   {item.categories && item.categories.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {item.categories.map((c) => (
@@ -1246,6 +1272,21 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                   )}
                 </div>
                 <div data-row-actions className="ml-auto flex shrink-0 items-center gap-1">
+                {item.module === 'mass_order' && (
+                  <button
+                    type="button"
+                    aria-label={t('moEdit', { part: item.label })}
+                    title={t('moEdit', { part: item.label })}
+                    onClick={(e) => {
+                      // Editing never adds the part to the plan.
+                      e.stopPropagation();
+                      setEditingPart({ id: item.sourceId });
+                    }}
+                    className={`${LIB_ICON_BTN} border-fg/15 text-muted hover:border-accent hover:text-fg`}
+                  >
+                    <Pencil size={14} aria-hidden />
+                  </button>
+                )}
                 {hymnId != null && (
                   <>
                     <button
