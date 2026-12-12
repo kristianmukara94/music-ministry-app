@@ -597,7 +597,7 @@ export function LectionaryDeck() {
         </div>
       )}
 
-      <div className="grid shrink-0 grid-cols-1 items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid shrink-0 grid-cols-1 items-start gap-5 min-[1000px]:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* ── Left: calendar and slots ── */}
         <section className={`${CARD} flex flex-col gap-3 p-4`}>
           <div className="flex flex-col gap-1.5">
@@ -776,7 +776,7 @@ export function LectionaryDeck() {
                         ? t('intentionsPlaceholder')
                         : t('readingPlaceholder')
                 }
-                className={`${isPsalm ? 'min-h-[150px]' : 'min-h-[240px] flex-1'} resize-y rounded-lg border border-fg/15 bg-panel-2 p-3 font-mono text-sm leading-relaxed text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40`}
+                className={`${isPsalm ? 'min-h-[150px]' : 'min-h-[240px] flex-1'} resize-y rounded-lg border border-fg/15 bg-panel-2 p-3 font-sans text-[14px] leading-[1.55] text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40`}
               />
               <div className="flex flex-wrap items-center gap-2">
                 <button

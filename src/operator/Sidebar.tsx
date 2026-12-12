@@ -90,8 +90,8 @@ function QuickRow({ icon: Icon, label, collapsed, onClick, children }: {
   icon: LucideIcon; label: string; collapsed: boolean; onClick?: () => void; children?: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} title={label}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-1 text-left text-base font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm">
+    <button type="button" onClick={onClick} title={label} aria-label={label}
+      className={`flex w-full items-center rounded-lg py-1 text-left text-base font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'}`}>
       <Icon size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
       {!collapsed && <span className="flex-1">{label}</span>}
       {!collapsed && children}
@@ -111,7 +111,7 @@ function LangSwitch() {
     <div role="radiogroup" aria-label={t('side.language')} className="flex gap-1">
       {LANGS.map((l) => (
         <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} onClick={() => setUi({ lang: l.code })}
-          className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
+          className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition ${
             lang === l.code ? 'border-accent bg-accent/15 text-accent' : 'border-fg/15 bg-fg/[0.04] text-fg/75 hover:text-fg'
           }`}>
           {l.label}
@@ -125,7 +125,7 @@ function LangSwitch() {
 function QuickIcon({ icon: Icon, label, onClick, pressed }: { icon: LucideIcon; label: string; onClick: () => void; pressed?: boolean }) {
   return (
     <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={pressed}
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-fg/70 transition-colors hover:bg-fg/[0.06] hover:text-fg">
+      className="grid size-7 shrink-0 place-items-center rounded-lg text-fg/70 transition-colors hover:bg-fg/[0.06] hover:text-fg">
       <Icon size={18} strokeWidth={1.7} aria-hidden />
     </button>
   );
@@ -166,11 +166,12 @@ export function Sidebar() {
     // No outer scrolling: the header and footer are fixed, and only the navigation column scrolls on short screens.
     // A flat canvas, with no ambient glow, so the crest and the wordmark render crisply.
     <aside
-      className={`flex h-full min-h-0 shrink-0 flex-col justify-between overflow-hidden border-r border-fg/[0.08] bg-canvas px-2 pt-2 pb-2 transition-[width] select-none ${collapsed ? 'w-[76px]' : 'w-[288px]'}`}
+      className={`flex h-full min-h-0 shrink-0 flex-col justify-between overflow-hidden border-r border-fg/[0.08] bg-canvas px-2 pt-2 pb-2 transition-[width] select-none ${collapsed ? 'w-[56px]' : 'w-[220px]'}`}
     >
       {/* Icon row: the menu button collapses the sidebar, the folder opens the library, the gear opens Settings. */}
-      <div className={`flex shrink-0 gap-1 ${collapsed ? 'flex-col items-center' : 'items-center px-1'}`}>
-        <button type="button" onClick={() => setUi({ collapsed: !collapsed })} className={`${iconButton} ${iconIdle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+      <div className={`flex shrink-0 gap-1 ${collapsed ? 'flex-col items-center' : 'items-center px-0.5'}`}>
+        <button type="button" onClick={() => setUi({ collapsed: !collapsed })} className={`${iconButton} ${iconIdle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={`${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} (Ctrl+B)`} aria-keyshortcuts="Control+B" aria-expanded={!collapsed} data-testid="sidebar-toggle">
           <Menu size={20} strokeWidth={1.7} />
         </button>
         <button type="button" onClick={() => setLibraryOpen(true)} className={`${iconButton} ${iconIdle}`} aria-label="Library" title="Library">
@@ -186,10 +187,10 @@ export function Sidebar() {
       {/* It is a shortcut home, not the current-page marker: that is the Service Console item below. */}
       <button type="button" onClick={() => goToView('dashboard')} title={t('nav.dashboard')}
         className={`mt-2 mb-1 flex shrink-0 items-center rounded-xl px-1 py-1 text-left transition hover:bg-fg/[0.04] focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none focus-visible:ring-inset short:mt-1 short:mb-0 short:py-0.5 ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
-        <ChurchEmblem alt={churchName || 'APCCMMA'} className="h-14 w-14 short:h-11 short:w-11" />
+        <ChurchEmblem alt={churchName || 'APCCMMA'} className={collapsed ? 'size-9' : 'h-12 w-12 short:h-10 short:w-10'} />
         {!collapsed && (
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[34px] leading-none font-extrabold short:text-[30px] tracking-tight text-accent">APCCMMA</span>
+            <span className="truncate text-[26px] leading-none font-extrabold short:text-[24px] tracking-tight text-accent">APCCMMA</span>
             {/* The parish name from the profile, above the ministry line. Long names wrap to two lines rather than being cut off. */}
             {churchName && (
               <span title={churchName} className="mt-1 line-clamp-2 text-[10px] leading-tight font-bold tracking-wide text-fg/90 uppercase">
@@ -228,12 +229,12 @@ export function Sidebar() {
               const onAir = key === 'goLive' && (outputs.projector || outputs.preview);
               return (
                 <button key={key} type="button" onClick={() => goToView(key)}
-                  title={[name, hint && `(${hint})`, count > 0 && `· ${countLabel}`].filter(Boolean).join(' ')}
+                  title={[name, hint && `(${hint})`, count > 0 && `· ${countLabel}`].filter(Boolean).join(' ')} data-nav-key={key}
                   disabled={soon} aria-current={active ? 'page' : undefined} aria-keyshortcuts={hint ?? undefined}
                   className={`relative flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 text-base leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${
                     active ? 'focus-visible:ring-fg' : 'focus-visible:ring-accent/70'
                   } ${
-                    collapsed ? 'justify-center px-0' : 'px-3'
+                    collapsed ? 'justify-center px-0' : 'px-2.5'
                   } my-px ${
                     soon
                       ? 'cursor-not-allowed border-transparent font-medium text-faint opacity-50'
@@ -256,7 +257,7 @@ export function Sidebar() {
                     </span>
                   )}
                   {!collapsed && hint && (
-                    <kbd aria-hidden className={`${NAV_KBD} ${active ? 'border-on-accent/40 text-on-accent' : 'border-fg/15 bg-fg/[0.04] text-fg/75'}`}>{hint}</kbd>
+                    <kbd aria-hidden data-testid="nav-hint" className={`${NAV_KBD} ${active ? 'border-on-accent/40 text-on-accent' : 'border-fg/15 bg-fg/[0.04] text-fg/75'}`}>{hint}</kbd>
                   )}
                   {/* Coming-soon items are muted: plain small text, no pill, so they never compete with working tools. */}
                   {!collapsed && soon && <span className="text-[10px] font-medium tracking-wide text-faint uppercase">{t('nav.comingSoon')}</span>}
@@ -276,8 +277,7 @@ export function Sidebar() {
             <QuickIcon icon={Search} label={`${t('side.search')} (Ctrl+K)`} onClick={() => setUi({ paletteOpen: true })} />
             <QuickIcon icon={ArrowDownUp} label={t('side.exportImport')} pressed={ioOpen} onClick={() => setIoOpen((o) => !o)} />
             <QuickIcon icon={Maximize} label={`${t('side.fullscreen')} (Ctrl+Shift+F)`} onClick={toggleFullscreen} />
-            <span className="ml-auto flex items-center gap-1.5">
-              <Languages size={16} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
+            <span className="ml-auto flex items-center">
               <LangSwitch />
             </span>
           </div>
@@ -287,11 +287,14 @@ export function Sidebar() {
             <kbd className={KBD}>Ctrl+K</kbd>
           </QuickRow>
 
-          <div className="flex items-center gap-3 rounded-lg px-3 py-1 text-base font-medium text-fg/85 short:py-0.5 short:text-sm">
-            <Languages size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
-            {!collapsed && <span className="flex-1">{t('side.language')}</span>}
-            {!collapsed && <LangSwitch />}
-          </div>
+          {/* The language switch needs room for EN, TL and CEB, so the icon rail leaves it out. */}
+          {!collapsed && (
+            <div className="flex items-center gap-3 rounded-lg px-3 py-1 text-base font-medium text-fg/85 short:py-0.5 short:text-sm">
+              <Languages size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
+              <span className="flex-1">{t('side.language')}</span>
+              <LangSwitch />
+            </div>
+          )}
 
           <QuickRow icon={ArrowDownUp} label={t('side.exportImport')} collapsed={collapsed} onClick={() => setIoOpen((o) => !o)} />
           <QuickRow icon={Maximize} label={t('side.fullscreen')} collapsed={collapsed} onClick={toggleFullscreen}>
@@ -314,7 +317,7 @@ export function Sidebar() {
 
         <ul
           aria-label={t('side.outputs')}
-          className={`mt-1.5 flex gap-x-3 gap-y-1 short:mt-1 ${collapsed ? 'justify-center gap-x-0!' : 'flex-wrap items-center justify-center'}`}
+          className={`mt-1.5 flex gap-x-3 gap-y-1 short:mt-1 ${collapsed ? 'flex-col items-center gap-x-0!' : 'flex-wrap items-center justify-center'}`}
         >
           {pills.map((pill) => (
             <OutputChip key={pill.key} pill={pill} label={pillLabel[pill.key]} collapsed={collapsed} tip={pillTip(pill)}

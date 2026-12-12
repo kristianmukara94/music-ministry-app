@@ -968,7 +968,7 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
                     onEditNext={nextInItem ? () => openEditor(slideAt + 1) : null}
                     cueNote={liveNote}
                     program={<FramePreview frame={frame} />}
-                    counter={steps ? t('consoleSlideOf', { n: cuePad2(steps.index + 1), total: cuePad2(steps.count) }) : null}
+                    counter={steps ? `${cuePad2(steps.index + 1)} / ${cuePad2(steps.count)}` : null}
                     next={
                       nextInItem ? (
                         // The next slide is not the projector's yet, so its own look (if it has one) is handed over by its key.

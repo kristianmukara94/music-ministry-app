@@ -1,5 +1,7 @@
 import { CATHOLIC_CANON, NABRE_ID, NABRE_TRANSLATION } from '../shared/bible-translations.js';
 import { hasNabre } from './bible-pack.js';
+import { VERSES_REASONS, versesFailure, versesSuccess } from '../shared/bible-errors.js';
+import { NOT_IN_TRANSLATION_MESSAGE } from '../shared/api-bible.js';
 
 export const BIBLE_SCOPES = ['all', 'ot', 'nt'];
 const TRANSLATION_IDS = ['WEB', 'TGL', 'CEB', NABRE_ID];
@@ -93,13 +95,25 @@ export function createBibleService(db, { apiBible = null } = {}) {
       return rows;
     },
 
+    /** Every book, each with `available`: false when the translation does not contain it (so the reader can dim it). */
     getBooks(translationId) {
       const id = requireTranslation(translationId);
       const rows = q.books.all(id);
-      if (apiBible?.isApiTranslation(id)) return rows.map((b) => ({ ...b, chapters: apiBible.bookChapterCount(id, b.number) }));
+      if (apiBible?.isApiTranslation(id)) {
+        const missing = apiBible.missingBookNumbers(id);
+        return rows.map((b) => ({ ...b, chapters: apiBible.bookChapterCount(id, b.number), available: !missing.has(b.number) }));
+      }
       // The canon is the same for every translation, so NABRE without a pack still lists its 73 books (with no chapters).
-      if (rows.length === 0 && id === NABRE_ID) return CATHOLIC_CANON.map((b) => ({ ...b, chapters: null }));
-      return rows;
+      if (rows.length === 0 && id === NABRE_ID) return CATHOLIC_CANON.map((b) => ({ ...b, chapters: null, available: true }));
+      // A bundled or imported Bible has a book when it has verses for it. With no verses at all (an empty pack) nothing is dimmed.
+      const any = rows.some((b) => b.chapters !== null);
+      return rows.map((b) => ({ ...b, available: !any || b.chapters !== null }));
+    },
+
+    /** Asks API.Bible which books a Bible has, so getBooks can mark the missing ones. Never throws; a no-op for other translations. */
+    async refreshBooks(translationId) {
+      const id = requireTranslation(translationId);
+      if (apiBible?.isApiTranslation(id)) await apiBible.refreshBooks(id);
     },
 
     getChapters(translationId, bookNumber) {
@@ -115,6 +129,23 @@ export function createBibleService(db, { apiBible = null } = {}) {
       // An API.Bible chapter may have to be fetched, so it answers with a promise; the others are read straight from SQLite.
       if (apiBible?.isApiTranslation(id)) return apiBible.getVerses(id, book, ch);
       return q.verses.all(id, book, ch);
+    },
+
+    /**
+     * The same read as getVerses, but it never throws: a missing book or chapter, an uncached chapter and any other failure come back as
+     * `{ ok: false, reason, message }` with a plain message, so the renderer never sees Electron's IPC error wrapper.
+     */
+    async getVersesResult(translationId, bookNumber, chapter) {
+      try {
+        const verses = await this.getVerses(translationId, bookNumber, chapter);
+        if (verses.length === 0) {
+          const book = this.getBooks(translationId).find((b) => b.number === Number(bookNumber));
+          if (book && book.available === false) return { ok: false, reason: VERSES_REASONS.notInTranslation, message: NOT_IN_TRANSLATION_MESSAGE };
+        }
+        return versesSuccess(verses);
+      } catch (err) {
+        return versesFailure(err);
+      }
     },
 
     /**

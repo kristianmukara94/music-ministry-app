@@ -58,9 +58,9 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
     offAir: t('consoleStatusOffAir'),
   }[status];
   return (
-    <header aria-labelledby={titleId} className={`${CARD} flex flex-col gap-3 p-4`}>
+    <header aria-labelledby={titleId} className={`${CARD} flex flex-col gap-3 p-4 short:gap-2 short:p-3`}>
       {/* Row 1: where the run is, with its status and commands. Row 2: the timer and the run's switches, so the title keeps its room. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 short:gap-y-1.5">
         <div className="flex min-w-[16rem] flex-1 flex-col">
           <p className="text-xs font-semibold tracking-wide text-accent">
             {t('consoleKicker', { state: t(live ? 'consoleNowLive' : 'consoleStandingBy'), n: pad2(at + 1), total: pad2(total), role })}
@@ -73,7 +73,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
             value={value}
             disabled={disabled}
             onChange={(e) => onPick(e.target.value)}
-            className="mt-1 -ml-1.5 max-w-full min-w-0 cursor-pointer self-start truncate [field-sizing:content] rounded-md border border-transparent bg-transparent py-0.5 pr-7 pl-1.5 text-2xl leading-tight font-bold tracking-tight text-fg transition outline-none hover:border-line hover:bg-panel-2 focus-visible:border-accent focus-visible:bg-panel-2 disabled:cursor-not-allowed"
+            className="mt-1 -ml-1.5 max-w-full min-w-0 cursor-pointer self-start truncate [field-sizing:content] rounded-md border border-transparent bg-transparent py-0.5 pr-7 pl-1.5 text-2xl leading-tight font-bold tracking-tight text-fg transition short:mt-0 short:text-xl outline-none hover:border-line hover:bg-panel-2 focus-visible:border-accent focus-visible:bg-panel-2 disabled:cursor-not-allowed"
           >
             {/* Nothing picked yet (a Holy Mass not started): a blank first entry, so the title never claims an item that is not up. */}
             {!options.some((o) => o.value === value) && (
@@ -103,7 +103,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
         </div>
       </div>
       {alert}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 short:gap-y-1 short:pt-2">
         <TimerGroup titleId={titleId} timer={timer} />
         {tools}
       </div>
@@ -127,11 +127,12 @@ function TimerGroup({ titleId, timer }: { titleId: string; timer: Props['timer']
       role="group"
       aria-label={t('consoleTimer')}
       data-timer-tone={tone}
-      className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition-colors ${
+      className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition-colors short:py-1 ${
         tone === 'over' ? 'border-danger/70 bg-danger/10' : tone === 'warn' ? 'border-warn/70 bg-warn/10' : 'border-line bg-canvas/60'
       }`}
     >
-      <div className="flex flex-col">
+      {/* On a short screen the caption and the clock sit on one line, so the timer is a single slim row. */}
+      <div className="flex flex-col short:flex-row short:items-baseline short:gap-2">
         <span id={`${titleId}-timer`} className="text-[11px] text-muted">
           {t('consoleTimer')}
         </span>

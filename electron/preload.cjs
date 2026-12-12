@@ -152,7 +152,14 @@ contextBridge.exposeInMainWorld('apcc', {
     getTranslations: () => ipcRenderer.invoke('bible:getTranslations'),
     getBooks: (translationId) => ipcRenderer.invoke('bible:getBooks', translationId),
     getChapters: (translationId, bookNumber) => ipcRenderer.invoke('bible:getChapters', translationId, bookNumber),
-    getVerses: (translationId, bookNumber, chapter) => ipcRenderer.invoke('bible:getVerses', translationId, bookNumber, chapter),
+    /** The structured answer: `{ ok: true, verses }` or `{ ok: false, reason, message }`. */
+    getVersesResult: (translationId, bookNumber, chapter) => ipcRenderer.invoke('bible:getVerses', translationId, bookNumber, chapter),
+    /** The verses, or a rejection with a plain message (no Electron IPC wrapper). For callers that only want the text. */
+    getVerses: async (translationId, bookNumber, chapter) => {
+      const result = await ipcRenderer.invoke('bible:getVerses', translationId, bookNumber, chapter);
+      if (result && result.ok === false) throw Object.assign(new Error(result.message), { reason: result.reason });
+      return result.verses;
+    },
     search: (input) => ipcRenderer.invoke('bible:search', input),
     importPack: () => ipcRenderer.invoke('bible:importPack'),
     removePack: () => ipcRenderer.invoke('bible:removePack'),

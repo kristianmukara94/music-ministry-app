@@ -35,7 +35,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
   };
 
   return (
-    <div role="group" aria-label={t('quickPadHeading')} className="flex flex-col gap-2 border-t border-line pt-3" data-response-pad>
+    <div role="group" aria-label={t('quickPadHeading')} className="flex flex-col gap-2 border-t border-line pt-3 short:gap-1.5 short:pt-2" data-response-pad>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase" title={t('quickPadTip')}>
           <MessageSquareQuote size={13} aria-hidden className="text-accent" />
@@ -80,7 +80,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
               aria-pressed={on}
               onClick={() => project(r.id)}
               title={`${t('quickPadTip')}\n${r.text}`}
-              className={`relative flex min-h-9 min-w-0 items-center justify-center rounded-md border px-2 py-1 text-center text-xs leading-tight font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+              className={`relative flex min-h-9 short:min-h-8 min-w-0 items-center justify-center rounded-md border px-2 py-1 text-center text-xs leading-tight font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
                 on ? 'border-warn bg-warn/20 text-warn ring-1 ring-warn' : 'border-fg/15 bg-panel-2 text-fg/85 hover:border-accent/60 hover:text-accent'
               }`}
             >

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cbcpDayUrl, cbcpSyncDates, parseCbcpDay, readingsToSave } from '../shared/cbcp-readings.js';
+import { cbcpDayUrl, cbcpFallbackDayUrl, cbcpSyncDates, parseCbcpDay, readingsToSave } from '../shared/cbcp-readings.js';
 
 const FETCH_TIMEOUT_MS = 15000;
 const MAX_PAGE_BYTES = 4 * 1024 * 1024;
@@ -78,6 +78,8 @@ export function createCbcpReadings({ lectionary, cacheDir, fetchImpl = globalThi
       let fromCache = false;
       try {
         parsed = await fetchParsed(url, fetchImpl);
+        // cbcp.ph's /readings/ permalinks can 404 for posted days; the query form still serves them, and 404s only for days not posted.
+        if (!parsed) parsed = await fetchParsed(cbcpFallbackDayUrl(date), fetchImpl);
         if (!parsed) throw new Error('The CBCP has not posted readings for that date yet.');
         try {
           fs.mkdirSync(cacheDir, { recursive: true });

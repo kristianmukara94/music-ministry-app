@@ -12,7 +12,8 @@ import { DatabaseSync } from 'node:sqlite';
 const { BIBLE_MIGRATIONS, BIBLE_NABRE_MIGRATIONS } = await import('./bible-seed.js');
 const { createBibleService } = await import('./bible-service.js');
 const { createApiBibleService, createKeyStore, maskKey } = await import('./api-bible.js');
-const { NOT_CACHED_MESSAGE, NO_BIBLES_MESSAGE, chapterUrl } = await import('../shared/api-bible.js');
+const { NOT_CACHED_MESSAGE, NOT_IN_TRANSLATION_MESSAGE, NO_BIBLES_MESSAGE, chapterUrl } = await import('../shared/api-bible.js');
+const { cleanIpcMessage } = await import('../shared/bible-errors.js');
 const { translationFooter } = await import('../shared/bible-translations.js');
 
 const NLT = 'b907c8622b59a1f7-01';
@@ -52,12 +53,15 @@ const chapterBody = (copyright = NLT_COPYRIGHT) => ({
 });
 
 /** A fake API.Bible. `state.offline` makes every call fail like a dead connection; `calls` records each URL and key. */
-function fakeApi({ bibles = [], chapters = {}, lists = {} } = {}) {
+function fakeApi({ bibles = [], chapters = {}, lists = {}, bookLists = {}, notFound = [] } = {}) {
   const state = { offline: false, calls: [], status: null };
   const fetchImpl = async (url, init) => {
     state.calls.push({ url, key: init.headers['api-key'] });
     if (state.offline) throw new TypeError('fetch failed');
     if (state.status) return new Response('{}', { status: state.status });
+    if (notFound.some((part) => url.includes(part))) return new Response('{"statusCode":404}', { status: 404 });
+    const listed = /\/bibles\/([^/]+)\/books$/.exec(url);
+    if (listed) return new Response(JSON.stringify(bookLists[listed[1]] ?? { data: [] }), { status: 200 });
     const body = url.includes('/v1/bibles?')
       ? { data: bibles }
       : /\/books\/[^/]+\/chapters$/.test(url)
@@ -416,4 +420,66 @@ test('a refresh keeps a hand-picked open-access Bible while others stay off', as
   const ids = () => reader.getTranslations().filter((t) => t.source === 'api-bible').map((t) => t.id).sort();
   await service.syncVersions();
   assert.deepEqual(ids(), ['NLTCE', two].sort());
+});
+
+// -- A translation that lacks the open book (e.g. a New Testament only edition while the reader is on 2 Chronicles) ------------------
+
+const KP = 'kp25-api-id-01';
+const kpBible = { id: KP, abbreviation: 'KP25', name: 'Kolami Bible, 2025', language: { id: 'eng', name: 'English' }, copyright: 'Kolami', info: 'Imprimatur' };
+const NT_CODES = ['MAT', 'MRK', 'LUK', 'JHN'];
+const CHR2 = 14;
+const MATTHEW = 40;
+
+function ntOnly() {
+  return setup({
+    bibles: [kpBible],
+    bookLists: { [KP]: { data: NT_CODES.map((id) => ({ id })) } },
+    notFound: ['/chapters/2CH.', '/chapters/GEN.'],
+  });
+}
+
+test('bible:getVerses answers a missing book as a structured result, never a raw IPC error string', async () => {
+  const { service, reader } = ntOnly();
+  await service.syncVersions();
+  const result = await reader.getVersesResult('KP25', CHR2, 1);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'NOT_IN_TRANSLATION');
+  assert.equal(result.message, NOT_IN_TRANSLATION_MESSAGE);
+  assert.doesNotMatch(JSON.stringify(result), /Error invoking remote method|bible:getVerses/);
+  // A chapter that exists still answers ok.
+  const ok = await reader.getVersesResult('KP25', MATTHEW, 1);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.verses.length, 2);
+  // Failures that carry Electron's wrapper are cleaned, and an offline chapter is NOT_CACHED.
+  assert.equal(cleanIpcMessage(new Error("Error invoking remote method 'bible:getVerses': Error: Boom")), 'Boom');
+  const { service: s2, reader: r2, api } = ntOnly();
+  await s2.syncVersions();
+  api.state.offline = true;
+  assert.deepEqual({ ...(await r2.getVersesResult('KP25', MATTHEW, 3)) }, { ok: false, reason: 'NOT_CACHED', message: NOT_CACHED_MESSAGE });
+  const bad = await r2.getVersesResult('NOPE', 1, 1);
+  assert.equal(bad.ok, false);
+  assert.doesNotMatch(bad.message, /Error invoking/);
+});
+
+test('the book list marks the books a partial translation lacks, from its own book list and from a chapter 404', async () => {
+  const { service, reader, api } = ntOnly();
+  await service.syncVersions();
+  assert.equal(reader.getBooks('KP25').every((b) => b.available), true, 'nothing is known yet, so nothing is dimmed');
+  await reader.refreshBooks('KP25');
+  const books = reader.getBooks('KP25');
+  assert.deepEqual(books.filter((b) => b.available).map((b) => b.code), NT_CODES);
+  assert.equal(books[CHR2 - 1].available, false);
+  assert.equal(reader.getBooks('WEB').every((b) => b.available !== false), true);
+  assert.equal(api.state.calls.filter((c) => /\/books$/.test(c.url)).length, 1);
+  await reader.refreshBooks('KP25');
+  assert.equal(api.state.calls.filter((c) => /\/books$/.test(c.url)).length, 1, 'asked once per session');
+
+  // Without the book list, a chapter 404 on chapter 1 is enough to dim the book.
+  const fresh = setup({ bibles: [kpBible], notFound: ['/chapters/2CH.'] });
+  await fresh.service.syncVersions();
+  await fresh.reader.getVersesResult('KP25', CHR2, 1);
+  assert.equal(fresh.reader.getBooks('KP25')[CHR2 - 1].available, false);
+  // A later chapter missing does not dim the whole book.
+  await fresh.reader.getVersesResult('KP25', 15, 4);
+  assert.equal(fresh.reader.getBooks('KP25')[15 - 1].available, true);
 });

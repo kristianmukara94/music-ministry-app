@@ -3,7 +3,7 @@
 // Run with: node --test shared/cbcp-readings.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CBCP_DAILY_READINGS_URL, cbcpDayUrl, parseCbcpDay, readingsToSave } from './cbcp-readings.js';
+import { CBCP_DAILY_READINGS_URL, cbcpDayUrl, cbcpFallbackDayUrl, parseCbcpDay, readingsToSave } from './cbcp-readings.js';
 
 const PAGE = `<html><head><script>var x = '<h3>Gospel</h3>';</script></head><body>
 <div class="et_pb_text_inner"><p>March 7, 2027</p></div></div>
@@ -74,6 +74,15 @@ test('the psalm takes its response without the mark or the verse letter, and kee
   const accl = parseCbcpDay(PAGE).readings.find((r) => r.readingType === 'Gospel Acclamation');
   assert.equal(accl.congregationResponse, '', 'only the psalm stores a response');
   assert.match(accl.rawText, /^R\. Glory to you, O Christ\./);
+});
+
+test('the fallback URL is the WordPress query form, and a parenthetical citation before the refrain is stripped', () => {
+  assert.equal(cbcpFallbackDayUrl('2026-12-13'), 'https://cbcp.ph/?daily_reading=december-13-2026');
+  assert.equal(cbcpFallbackDayUrl('2027-02-29'), null);
+  const page = '<h3>Responsorial Psalm<br /><span>Isaiah 12</span></h3>\n<p><strong>R. (Is 61:10b) My soul rejoices in my God.</strong></p>\n<p>Stanza.</p>';
+  const psalm = parseCbcpDay(page).readings[0];
+  assert.equal(psalm.congregationResponse, 'My soul rejoices in my God.');
+  assert.match(psalm.rawText, /^R\. My soul rejoices in my God\./);
 });
 
 test('a page with no readings is an error, not an empty save', () => {

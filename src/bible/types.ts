@@ -94,7 +94,14 @@ export interface BibleBook {
   testament: Testament;
   /** Null only when the translation has no verses for the book. */
   chapters: number | null;
+  /** False when the selected translation does not contain the book (a New Testament only edition has no Genesis). Absent counts as true. */
+  available?: boolean;
 }
+
+/** What reading a chapter answers: the verses, or why there are none. */
+export type VersesResult =
+  | { ok: true; verses: Verse[] }
+  | { ok: false; reason: 'NOT_IN_TRANSLATION' | 'NOT_CACHED' | 'FAILED'; message: string };
 
 export interface ChapterInfo {
   chapter: number;
@@ -122,6 +129,8 @@ export interface BibleApi {
   getBooks(translationId: string): Promise<BibleBook[]>;
   getChapters(translationId: string, bookNumber: number): Promise<ChapterInfo[]>;
   getVerses(translationId: string, bookNumber: number, chapter: number): Promise<Verse[]>;
+  /** Like getVerses, but a missing book or chapter comes back as `{ ok: false, reason, message }` instead of a rejection. */
+  getVersesResult(translationId: string, bookNumber: number, chapter: number): Promise<VersesResult>;
   search(input: { query: string; translationId: string; scope: SearchScope }): Promise<SearchHit[]>;
   /** Opens a file picker for the operator's own nabre.json pack (JSON, Zefania or OSIS XML) and imports it. */
   importPack(): Promise<{ canceled: boolean; verses?: number; books?: number }>;

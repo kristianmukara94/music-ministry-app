@@ -445,7 +445,7 @@ export function LiveView() {
                     onEditNext={nextInSegment !== null && editable(nextInSegment) ? () => openEditor(nextInSegment) : null}
                     cueNote={liveNote}
                     program={<PwStageFace shown={shownAt(session, deck, at)} />}
-                    counter={tg('consoleSlideOf', { n: cuePad2(at.slide + 1), total: cuePad2(steps.length) })}
+                    counter={`${cuePad2(at.slide + 1)} / ${cuePad2(steps.length)}`}
                     next={nextAt ? <PwStageFace shown={shownAt(session, deck, nextAt)} /> : null}
                     upNext={upNext}
                     onPushNext={atEnd ? null : () => void stepLive(1)}

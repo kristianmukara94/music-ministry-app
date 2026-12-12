@@ -28,7 +28,7 @@ const DRAG = '[-webkit-app-region:drag]';
 const NO_DRAG = '[-webkit-app-region:no-drag]';
 
 const BASE =
-  'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+  'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 max-[1279px]:px-1.5 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
 /** `size`: the height class, when a control is not the bar's ordinary 32px. */
 type Tone = { idle: string; active: string; size?: string };
@@ -140,7 +140,8 @@ function ControlButton({
   toggle = true,
   disabled = false,
   compact,
-  name,
+  trim = false,
+  name: givenName,
   onClick,
   children,
 }: {
@@ -149,6 +150,8 @@ function ControlButton({
   tone: Tone;
   /** The label below 1800px (1280px to 1680px screens), so the bar stays one row. `null`: the icon alone. */
   compact?: string | null;
+  /** The label gives way to the icon below 1280px, so the bar still fits one row at 125% Windows scaling. */
+  trim?: boolean;
   /** The accessible name, when the visible label is a short form of it. */
   name?: string;
   /** The tooltip. On a disabled control it says why the control is unavailable. */
@@ -161,6 +164,8 @@ function ControlButton({
   /** Extra marks after the label, like a status dot. */
   children?: ReactNode;
 }) {
+  // A label that gives way to its icon below 1280px is still the button's name.
+  const name = givenName ?? (trim && compact === undefined ? label : undefined);
   return (
     <button
       type="button"
@@ -172,7 +177,10 @@ function ControlButton({
       className={`${BASE} ${tone.size ?? 'h-8'} ${NO_DRAG} ${active ? tone.active : tone.idle} ${disabled ? (tone.size ? SEGMENT_DISABLED : DISABLED) : ''}`}
     >
       <Icon className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
-      <Label full={label} compact={compact} />
+      {/* `contents` keeps the label laid out as before; `trim` hides the wrapper, and so the label, below 1280px. */}
+      <span className={trim ? 'contents max-[1279px]:hidden' : 'contents'}>
+        <Label full={label} compact={compact} />
+      </span>
       {children}
     </button>
   );
@@ -223,14 +231,14 @@ function WelcomeControl() {
   const tip = withKey(live ? t('top.tipWelcomeLive') : t('top.tipWelcome'), key);
   // The widest the control gets: live, with the stepper at its longest counter. Held from the start, so going live never shifts the bar.
   const ghosts = [
-    <ControlButton key="off" icon={WelcomeIcon} label={t('top.welcome')} compact={t('top.welcomeShort')} tone={OUTPUT} active={false} onClick={noop} />,
+    <ControlButton key="off" icon={WelcomeIcon} label={t('top.welcome')} compact={t('top.welcomeShort')} trim tone={OUTPUT} active={false} onClick={noop} />,
     <WelcomeCapsule key="live" ghost stepper={slideCount > 1} counter={slideCount > 1 ? `${slideCount}/${slideCount}` : ''} tip={tip} />,
   ];
 
   if (!live) {
     return (
       <StableSlot ghosts={ghosts}>
-        <ControlButton icon={WelcomeIcon} label={t('top.welcome')} compact={t('top.welcomeShort')} tone={OUTPUT} title={tip} active={false} onClick={liveCommands.welcome} />
+        <ControlButton icon={WelcomeIcon} label={t('top.welcome')} compact={t('top.welcomeShort')} trim tone={OUTPUT} title={tip} active={false} onClick={liveCommands.welcome} />
       </StableSlot>
     );
   }
@@ -260,11 +268,13 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
         title={tip}
         aria-label={t('top.welcome')}
         aria-pressed
-        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
       >
         <WelcomeIcon className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
         {/* With the stepper the capsule is the Welcome icon and the counter below 1800px; its group label and tooltip still name it. */}
-        <Label full={t('top.welcome')} compact={stepper ? null : t('top.welcomeShort')} />
+        <span className="contents max-[1279px]:hidden">
+          <Label full={t('top.welcome')} compact={stepper ? null : t('top.welcomeShort')} />
+        </span>
         {!stepper && (
           <span className="text-[11px] font-bold tracking-wider uppercase">
             <span aria-hidden>· </span>
@@ -281,7 +291,7 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
             title={t('top.tipWelcomeNext')}
             aria-label={`${t('top.welcomeNext')} (${counter})`}
             data-testid={ghost ? undefined : 'welcome-next'}
-            className="flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+            className="flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
           >
             {/* The counter and chevron alone, at every width: a word label here made the Welcome slot the widest on the bar. */}
             <span className="rounded bg-accent/20 px-1.5 py-px text-[11px] font-bold tabular-nums" aria-hidden>
@@ -387,7 +397,7 @@ function LowerThirdControl() {
 
   // Off, on, and on and paused, held at the widest.
   const ghosts = [
-    <ControlButton key="off" icon={Tag} label={t('top.lowerThird')} tone={OUTPUT} active={false} onClick={noop} />,
+    <ControlButton key="off" icon={Tag} label={t('top.lowerThird')} trim tone={OUTPUT} active={false} onClick={noop} />,
     <LowerThirdCapsule key="on" ghost paused={false} tip={tip} pauseKey={pauseKey} toggle={noop} />,
     <LowerThirdCapsule key="paused" ghost paused tip={tip} pauseKey={pauseKey} toggle={noop} />,
   ];
@@ -395,7 +405,7 @@ function LowerThirdControl() {
   if (!onAir) {
     return (
       <StableSlot ghosts={ghosts}>
-        <ControlButton icon={Tag} label={t('top.lowerThird')} tone={OUTPUT} title={tip} active={false} disabled={lowerLocked} onClick={toggle} />
+        <ControlButton icon={Tag} label={t('top.lowerThird')} trim tone={OUTPUT} title={tip} active={false} disabled={lowerLocked} onClick={toggle} />
       </StableSlot>
     );
   }
@@ -433,11 +443,12 @@ function LowerThirdCapsule({
         type="button"
         onClick={toggle}
         title={tip}
+        aria-label={t('top.lowerThird')}
         aria-pressed
-        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
       >
         <Tag className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
-        <span>{t('top.lowerThird')}</span>
+        <span className="max-[1279px]:hidden">{t('top.lowerThird')}</span>
         {/* Below 1366px the pause half's amber tint alone shows a paused band, so the dot steps aside to keep the bar on one row. */}
         <span className="flex max-[1365px]:hidden">
           <Dot tone={paused ? 'warn' : 'ok'} />
@@ -451,7 +462,7 @@ function LowerThirdCapsule({
         aria-label={paused ? t('top.lowerThirdPaused') : t('top.pauseLowerThird')}
         aria-pressed={paused}
         data-testid={ghost ? undefined : 'lower-third-pause'}
-        className={`flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 transition-colors focus-visible:outline-none ${
+        className={`flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors focus-visible:outline-none ${
           paused ? 'bg-warn/15 font-semibold text-warn hover:bg-warn/25' : 'hover:bg-accent/15 focus-visible:bg-accent/20'
         }`}
       >
@@ -589,11 +600,11 @@ export function TopBar() {
     // One 46px row from 1280px up: flex-nowrap, never a second row. Below 1800px the longer labels switch to their compact
     // forms (see Label), so the whole bar fits a 1280px or 1366px booth laptop. pr-[140px] keeps the right cluster and its closing rule clear of the
     // Windows caption buttons (about 46px each). The gaps between groups are the drag area.
-    <header className={`relative z-20 flex h-[46px] shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-[140px] pl-3 select-none max-[1365px]:gap-1.5 ${DRAG}`}>
+    <header className={`relative z-20 flex h-[46px] shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-[140px] pl-3 select-none max-[1365px]:gap-1.5 max-[1279px]:gap-1 max-[1279px]:pl-2 ${DRAG}`}>
       {/* Narrower than 1280px the controls scroll sideways inside the bar instead of wrapping onto a second row. */}
-      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden max-[1365px]:gap-1.5 [scrollbar-width:none]">
+      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden max-[1365px]:gap-1.5 max-[1279px]:gap-1 [scrollbar-width:none]">
         {/* Zone A: safety, then broadcast transport. */}
-        <div role="group" aria-label={t('top.groupState')} className="flex shrink-0 flex-nowrap items-center gap-3 max-[1365px]:gap-2">
+        <div role="group" aria-label={t('top.groupState')} className="flex shrink-0 flex-nowrap items-center gap-3 max-[1365px]:gap-2 max-[1279px]:gap-1.5">
           {promptChoice === 'skip' && (
             <>
               <span role="status" className="hidden h-8 shrink-0 items-center gap-2 rounded-full border border-fg/30 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider whitespace-nowrap text-fg/80 uppercase min-[1920px]:flex">
@@ -675,13 +686,14 @@ export function TopBar() {
           <WelcomeControl />
           <StableSlot
             ghosts={[
-              <ControlButton key="off" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} onClick={noop} />,
-              <ControlButton key="on" icon={Megaphone} label={t('top.announcements')} tone={OUTPUT} active onClick={noop} />,
+              <ControlButton key="off" icon={Megaphone} label={t('top.announcements')} trim tone={OUTPUT} onClick={noop} />,
+              <ControlButton key="on" icon={Megaphone} label={t('top.announcements')} trim tone={OUTPUT} active onClick={noop} />,
             ]}
           >
             <ControlButton
               icon={Megaphone}
               label={t('top.announcements')}
+              trim
               title={withKey(liveKind === 'announcements' ? t('top.tipAnnouncementsLive') : t('top.tipAnnouncements'), keys.announcements)}
               tone={OUTPUT}
               active={liveKind === 'announcements'}

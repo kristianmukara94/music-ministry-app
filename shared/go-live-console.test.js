@@ -50,7 +50,7 @@ test('both consoles share one grid: lineup | stage column (program over preview)
   // Stage column 2 : 1 with the editing column on its right from 56rem of work area.
   assert.match(styles, /WORK_GRID = 'grid grid-cols-1 items-start gap-5 @4xl\/work:grid-cols-\[minmax\(0,2fr\)_minmax\(0,1fr\)\]'/);
   assert.match(styles, /WORK_AREA = '@container\/work min-w-0'/);
-  assert.match(styles, /STAGE_CARD = `\$\{CARD\} flex flex-col gap-4 p-4`/);
+  assert.match(styles, /STAGE_CARD = `\$\{CARD\} flex flex-col gap-4 p-4( short:[\w.-]+)*`/);
   for (const view of VIEWS) {
     const src = read(view);
     for (const part of ['className={WORK_AREA}', 'className={WORK_GRID}', 'className={STAGE_COLUMN}', 'className={STAGE_CARD}', '<aside className={EDIT_COLUMN}>']) {

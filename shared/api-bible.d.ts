@@ -1,6 +1,7 @@
 export const API_BIBLE_BASE: string;
 export const NOT_CACHED_MESSAGE: string;
 export const NO_BIBLES_MESSAGE: string;
+export const NOT_IN_TRANSLATION_MESSAGE: string;
 export const STALE_AFTER_MS: number;
 export const CATHOLIC_EDITIONS: { apiId: string; id: string; name: string; language: 'en' | 'tl' | 'ceb'; openAccess: boolean }[];
 export const RESERVED_IDS: string[];
@@ -44,3 +45,5 @@ export function chapterCopyright(body: unknown, fallback?: string): string;
 export function needsRefresh(input: { fetchedAt?: string | null; openAccess?: boolean }, now?: Date): boolean;
 export function apiBibleFooter(copyright: string | null | undefined, translationName?: string): string;
 export function defaultChapterCount(bookNumber: number): number;
+export function booksUrl(apiBibleId: string): string;
+export function parseBookCodes(body: unknown): string[];

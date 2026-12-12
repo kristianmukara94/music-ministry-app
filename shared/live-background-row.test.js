@@ -45,7 +45,7 @@ test('the panel content is the same: Colour, Image, Video clip, the file picker,
 
 test('the transport bar wraps on a narrow console instead of scrolling, and its buttons keep their size', () => {
   const bar = BAR();
-  assert.match(bar, /className="flex flex-wrap items-center justify-between gap-2\.5 border-t border-line pt-3\.5"/);
+  assert.match(bar, /className="flex flex-wrap items-center justify-between gap-2\.5 border-t border-line pt-3\.5( short:[\w.-]+)*"/);
   assert.doesNotMatch(bar, /overflow-x-auto|overflow-x-scroll/, 'no horizontal scrollbar on the bar');
   const styles = read('src/golive/console/styles.ts');
   const btn = styles.slice(styles.indexOf('export const BTN ='), styles.indexOf('export const BTN_PRIMARY'));

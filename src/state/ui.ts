@@ -52,7 +52,9 @@ export type PendingFocus =
   | { kind: 'media'; id: number }
   /** Opens the Media Library with its Lower Third drawer open. */
   | { kind: 'lowerThird' }
-  | { kind: 'reading'; date: string; readingType: string };
+  | { kind: 'reading'; date: string; readingType: string }
+  /** Opens the Rosary at one of its sections: 'intro', 'decade-1' to 'decade-5', or 'closing'. */
+  | { kind: 'rosary'; section: string };
 
 interface UiState {
   lang: Lang;
@@ -60,6 +62,8 @@ interface UiState {
   region: RegionSettings;
   view: ViewKey;
   collapsed: boolean;
+  /** The docked live mini screen on the liturgy pages is folded into its small bar. Kept across page changes, not across launches. */
+  liveDockHidden: boolean;
   paletteOpen: boolean;
   /** The right-side Remote Control drawer is open. */
   remoteOpen: boolean;
@@ -152,6 +156,7 @@ export const useUi = create<UiState>()(
       region: DEFAULT_REGION_SETTINGS,
       view: 'dashboard',
       collapsed: false,
+      liveDockHidden: false,
       paletteOpen: false,
       remoteOpen: false,
       previewOpen: false,

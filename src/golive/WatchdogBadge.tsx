@@ -128,7 +128,7 @@ export function WatchdogBadge() {
         title={`${forceLabel} (${HOTKEY})`}
         aria-pressed={manual}
         aria-keyshortcuts="Control+Shift+B"
-        className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-extrabold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+        className={`inline-flex h-9 short:h-7 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-extrabold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
           manual ? 'border-danger bg-danger text-canvas hover:brightness-110' : 'border-danger/60 text-danger hover:bg-danger/15'
         }`}
       >
@@ -140,7 +140,7 @@ export function WatchdogBadge() {
         <div
           role="dialog"
           aria-label={label}
-          className="absolute top-12 right-0 z-40 w-80 rounded-[10px] border border-line bg-surface p-4 text-sm text-fg shadow-xl"
+          className="absolute top-12 short:top-9 right-0 z-40 w-80 rounded-[10px] border border-line bg-surface p-4 text-sm text-fg shadow-xl"
         >
           <p className="leading-snug text-fg/85">{hint}</p>
           {status && status.recoveries > 0 && <p className="mt-2 text-xs text-muted">{t('watchdogRecoveries', { n: status.recoveries })}</p>}

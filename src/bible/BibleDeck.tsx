@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Eraser, Minus, MonitorOff, Plus, Scissors, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eraser, Minus, MonitorOff, PanelLeftClose, PanelLeftOpen, Plus, Scissors, Search, X } from 'lucide-react';
 import { bridge } from '../live/bridge';
 import { dispatch, useLive } from '../live/store';
 import type { Frame, PassageMark, SlideLine } from '../../shared/live.js';
@@ -9,10 +9,10 @@ import { ColorField, StyleToolbar } from '../announcements/StyleControls';
 import { appendToPlan } from '../planner/plan-api';
 import { BLOCKS, type LiturgicalBlock, type PlanItem, type PlanSummary } from '../planner/types';
 import { usePlannerT } from '../planner/strings';
-import { defaultPlanId, listedBooks, parsePlace, plansByDate, QUICK_PASSAGES } from '../../shared/bible-screen.js';
+import { defaultPlanId, isBookAvailable, listedBooks, parsePlace, plansByDate, QUICK_PASSAGES, resolvePlace } from '../../shared/bible-screen.js';
 import { translationForLang } from '../../shared/bible-default.js';
 import { isInstalled, translationFooter } from '../../shared/bible-translations.js';
-import { NOT_CACHED_MESSAGE, sortByLabel, translationLabel } from '../../shared/api-bible.js';
+import { sortByLabel, translationLabel } from '../../shared/api-bible.js';
 import { ApiBibleBar } from './ApiBibleBar';
 import { scheduleLabel } from '../../shared/mass-schedule.js';
 import { useUi } from '../state/ui';
@@ -55,6 +55,7 @@ const STYLE_KEY = 'apccmma.bible.style';
 const PLACE_KEY = 'apccmma.bible.place';
 /** Set only when the operator picks a translation; without it the Bible follows the app language. */
 const TRANSLATION_KEY = 'apccmma.bible.translation';
+const NAV_KEY = 'apccmma.bible.nav';
 
 function readSaved(key: string): string | null {
   try {
@@ -150,7 +151,7 @@ const GO_LIVE =
 const FIELD = 'h-9 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs text-fg outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/40';
 const GLASS = 'flex min-h-0 min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-panel p-4';
 /** A translation list in the reader header: its label sits above it, and it narrows before the title does. */
-const PICKER = 'flex w-56 min-w-[11rem] shrink flex-col gap-1 text-[10px] font-bold tracking-[0.12em] text-muted uppercase';
+const PICKER = 'flex min-w-0 max-w-full flex-1 basis-44 flex-col gap-1 text-[10px] font-bold tracking-[0.12em] text-muted uppercase';
 /** Small section labels above each column, the same as the dashboard. */
 const LABEL = 'text-[11px] font-semibold tracking-wider text-fg/70 uppercase';
 /** The small control that marks a manual slide break, placed at the top-right of a selected verse. */
@@ -198,6 +199,12 @@ export function BibleDeck() {
   const [pickedCompare, setCompareId] = useState('');
   const compareId = pickedCompare === translationId ? '' : pickedCompare;
   const [books, setBooks] = useState<BibleBook[]>([]);
+  /** The translation `books` belong to: a book list is only judged against the translation it was read for. */
+  const [booksFor, setBooksFor] = useState('');
+  /** Bumped to read the book list again, once a chapter answer shows the translation lacks a book the list still offers. */
+  const [booksTick, setBooksTick] = useState(0);
+  const booksRef = useRef<BibleBook[]>([]);
+  booksRef.current = books;
   const [testament, setTestament] = useState<Testament>('OT');
   const [startPlace] = useState(() => parsePlace(readSaved(PLACE_KEY)));
   const [bookNumber, setBookNumber] = useState<number | null>(startPlace.bookNumber);
@@ -248,17 +255,17 @@ export function BibleDeck() {
   const flashRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  // Pressing / from anywhere outside a field jumps to the search box.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
-      e.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  /** The BOOKS and CHAPTERS columns can be folded away so a chosen chapter reads in the full width. */
+  const [navOpen, setNavOpen] = useState(() => readSaved(NAV_KEY) !== 'closed');
+  const toggleNav = () =>
+    setNavOpen((open) => {
+      try {
+        localStorage.setItem(NAV_KEY, open ? 'closed' : 'open');
+      } catch {
+        /* the choice just is not remembered */
+      }
+      return !open;
+    });
 
   useEffect(() => {
     api
@@ -276,13 +283,36 @@ export function BibleDeck() {
     api
       .getBooks(translationId)
       .then((list) => {
-        if (live) setBooks(list);
+        if (!live) return;
+        setBooks(list);
+        setBooksFor(translationId);
       })
       .catch((err) => live && setError(errorText(err)));
     return () => {
       live = false;
     };
-  }, [translationId, packTick]);
+  }, [translationId, packTick, booksTick]);
+
+  // A translation that lacks the open book (a New Testament only edition while on 2 Chronicles) moves the reader to its first book, with a calm note.
+  useEffect(() => {
+    if (booksFor !== translationId || bookNumber === null) return;
+    const place = resolvePlace(books, bookNumber, chapter);
+    if (!place?.moved) return;
+    setTestament(place.testament as Testament);
+    setBookNumber(place.bookNumber);
+    setChapter(place.chapter);
+    setVerses([]);
+    setLoadedKey('');
+    setChapterNotice(null);
+    setSelected([]);
+    setBreaks([]);
+    setFlash(null);
+    setPendingRange(null);
+    clearHits();
+    const name = translations?.find((tr) => tr.id === translationId)?.name ?? translationId;
+    setNotice(t('switchedToBook', { translation: name, book: place.bookName ?? '' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [books, booksFor, translationId, bookNumber, chapter]);
 
   useEffect(() => {
     if (bookNumber === null) {
@@ -309,23 +339,30 @@ export function BibleDeck() {
     }
     const key = `${translationId}:${bookNumber}:${chapter}`;
     let live = true;
+    // Never leave the last chapter's verses under the new heading while this one loads, or if it fails.
+    setVerses([]);
+    setLoadedKey('');
+    setChapterNotice(null);
     api
-      .getVerses(translationId, bookNumber, chapter)
-      .then((list) => {
+      .getVersesResult(translationId, bookNumber, chapter)
+      .then((result) => {
         if (!live) return;
-        setVerses(list);
-        setLoadedKey(key);
-        setChapterNotice(null);
-      })
-      .catch((err) => {
-        if (!live) return;
-        // An API.Bible chapter that is not cached and cannot be fetched is not a failure of the app: say so in the reader, not as an alert.
-        if (errorText(err).includes(NOT_CACHED_MESSAGE)) {
-          setVerses([]);
+        if (result.ok) {
+          setVerses(result.verses);
           setLoadedKey(key);
-          setChapterNotice(NOT_CACHED_MESSAGE);
-        } else setError(errorText(err));
-      });
+          return;
+        }
+        // A chapter the translation lacks, or an API.Bible one that is neither cached nor reachable, is not a failure of the app: say so in the reader, not as an alert.
+        if (result.reason === 'FAILED') {
+          setError(result.message);
+          return;
+        }
+        setLoadedKey(key);
+        setChapterNotice(result.reason === 'NOT_IN_TRANSLATION' ? t('notInTranslation') : result.message);
+        // The book list may not know yet that this book is missing: read it again so the book is dimmed and the reader moves on.
+        if (result.reason === 'NOT_IN_TRANSLATION' && isBookAvailable(booksRef.current.find((b) => b.number === bookNumber))) setBooksTick((n) => n + 1);
+      })
+      .catch((err) => live && setError(errorText(err)));
     return () => {
       live = false;
     };
@@ -337,10 +374,14 @@ export function BibleDeck() {
       return;
     }
     let live = true;
+    setCompareVerses([]);
     api
-      .getVerses(compareId, bookNumber, chapter)
-      .then((list) => {
-        if (live) setCompareVerses(list);
+      .getVersesResult(compareId, bookNumber, chapter)
+      .then((result) => {
+        if (!live) return;
+        if (result.ok) setCompareVerses(result.verses);
+        // The comparison Bible lacking this chapter just leaves its column empty.
+        else if (result.reason === 'FAILED') setError(result.message);
       })
       .catch((err) => live && setError(errorText(err)));
     return () => {
@@ -410,6 +451,8 @@ export function BibleDeck() {
 
   const changeTranslation = (id: string) => {
     setPickedBible(id);
+    setNotice(null);
+    setChapterNotice(null);
     writeSaved(TRANSLATION_KEY, id);
     if (id === compareId) setCompareId('');
   };
@@ -433,8 +476,8 @@ export function BibleDeck() {
   /** One chapter back or forward. At the end of a book it carries on into the next or previous book. */
   const bookIndex = books.findIndex((b) => b.number === bookNumber);
   const chapterCount = (bookIndex >= 0 ? books[bookIndex].chapters : null) ?? chapters.length;
-  const canStepBack = chapter !== null && bookIndex >= 0 && (chapter > 1 || bookIndex > 0);
-  const canStepForward = chapter !== null && bookIndex >= 0 && (chapter < chapterCount || bookIndex < books.length - 1);
+  const canStepBack = chapter !== null && bookIndex >= 0 && (chapter > 1 || books.slice(0, bookIndex).some(isBookAvailable));
+  const canStepForward = chapter !== null && bookIndex >= 0 && (chapter < chapterCount || books.slice(bookIndex + 1).some(isBookAvailable));
   const stepChapter = (delta: 1 | -1) => {
     if (chapter === null || bookIndex < 0) return;
     const next = chapter + delta;
@@ -442,7 +485,10 @@ export function BibleDeck() {
       chooseChapter(next);
       return;
     }
-    const neighbour = books[bookIndex + delta];
+    // A book the translation does not contain is stepped over.
+    let at = bookIndex + delta;
+    while (books[at] && !isBookAvailable(books[at])) at += delta;
+    const neighbour = books[at];
     if (!neighbour) return;
     setTestament(neighbour.testament);
     setBookNumber(neighbour.number);
@@ -452,6 +498,38 @@ export function BibleDeck() {
     setFlash(null);
     clearHits();
   };
+
+  // Pressing / from anywhere outside a field jumps to the search box; Ctrl+K and Ctrl+F do too. Also, while not typing and with no dialog open: / or Ctrl+K / Ctrl+F focus the search box,
+  // the left and right arrows step the chapter, and Escape clears the verse selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const typing = Boolean((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]'));
+      const focusSearch = (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'f'));
+      if (focusSearch) {
+        if (typing && e.key === '/') return;
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (hits !== null) return;
+        const forward = e.key === 'ArrowRight';
+        if (!(forward ? canStepForward : canStepBack)) return;
+        e.preventDefault();
+        stepChapter(forward ? 1 : -1);
+      } else if (e.key === 'Escape' && selected.length > 0) {
+        e.preventDefault();
+        setSelected([]);
+        setBreaks([]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const scopeValue = (): string => {
     if (scope !== 'book') return scope;
@@ -506,7 +584,7 @@ export function BibleDeck() {
   };
 
   const quickJump = (
-    <div role="group" aria-label={t('quickPassages')} className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={t('quickPassages')} className="flex min-w-0 flex-wrap items-center gap-1.5 short:gap-1">
       {QUICK_PASSAGES.map((passage) => {
         const book = books.find((b) => b.code === resolveBookCode(passage.book));
         const english = translations?.find((tr) => tr.id === translationId)?.language === 'en';
@@ -923,9 +1001,9 @@ export function BibleDeck() {
       ) : (
         <>
           {/* The three columns fill the window height, so the verse list needs little scrolling. */}
-          <div className="grid shrink-0 gap-4 max-xl:[&>*]:max-h-[28rem] xl:min-h-[16rem] xl:flex-1 xl:shrink-0 xl:basis-0 xl:grid-cols-[14rem_9rem_minmax(0,1fr)] 2xl:grid-cols-[17rem_11rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
+          <div className={`grid shrink-0 gap-4 short:gap-3 max-xl:[&>*]:max-h-[28rem] xl:min-h-[16rem] xl:flex-1 xl:shrink-0 xl:basis-0 xl:grid-rows-[minmax(0,1fr)] ${navOpen ? 'xl:grid-cols-[12.5rem_7.5rem_minmax(0,1fr)] 2xl:grid-cols-[17rem_11rem_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)]'}`}>
             {/* Column 1: books, with a segmented Old/New Testament control. */}
-            <div className={GLASS}>
+            <div className={`${GLASS} ${navOpen ? '' : 'hidden'}`}>
               <h2 className={LABEL}>{t('booksHeading')}</h2>
               <input
                 type="search"
@@ -940,12 +1018,14 @@ export function BibleDeck() {
                   <button
                     key={tab}
                     type="button"
+                    disabled={books.length > 0 && !books.some((b) => b.testament === tab && isBookAvailable(b))}
+                    title={books.length > 0 && !books.some((b) => b.testament === tab && isBookAvailable(b)) ? t('bookUnavailable') : undefined}
                     aria-pressed={!bookFilter.trim() && testament === tab}
                     onClick={() => {
                       setBookFilter('');
                       setTestament(tab);
                     }}
-                    className={`h-9 rounded-lg text-xs font-bold uppercase transition ${
+                    className={`h-9 rounded-lg text-xs font-bold uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${
                       !bookFilter.trim() && testament === tab
                         ? 'bg-accent/15 text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_30%,transparent)]'
                         : 'text-muted hover:text-fg'
@@ -959,16 +1039,19 @@ export function BibleDeck() {
                 {/* A filter looks through every book; without one the Testament tab chooses. */}
                 {listedBooks(books, bookFilter, testament).map((b) => {
                     const active = b.number === bookNumber;
+                    const there = isBookAvailable(b);
                     return (
                       <li key={b.number}>
                         <button
                           type="button"
+                          disabled={!there}
+                          title={there ? undefined : t('bookUnavailable')}
                           aria-current={active ? 'true' : undefined}
                           onClick={() => {
                             setTestament(b.testament);
                             chooseBook(b.number);
                           }}
-                          className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm transition ${
+                          className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${
                             active
                               ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 font-semibold text-accent'
                               : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -990,7 +1073,7 @@ export function BibleDeck() {
             </div>
 
             {/* Column 2: square chapter tiles. */}
-            <div className={GLASS}>
+            <div className={`${GLASS} ${navOpen ? '' : 'hidden'}`}>
               <h2 className={LABEL}>{t('chaptersHeading')}</h2>
               {bookNumber === null ? (
                 <p className="text-sm text-muted">{t('chooseChapter')}</p>
@@ -1021,9 +1104,19 @@ export function BibleDeck() {
             {/* Column 3: the reader, or search results in the same place. */}
             <div className={`${GLASS} min-w-0`}>
               {/* One row at every width: the title and size buttons keep their size, and the two translation lists give up theirs. */}
-              <div className="@container shrink-0 border-b border-line pb-3">
-                <div className="flex flex-nowrap items-end gap-2 whitespace-nowrap @3xl:gap-3">
-                  <div className="mr-auto flex shrink-0 items-center gap-1.5">
+              <div className="@container shrink-0 border-b border-line pb-3 short:pb-2">
+                <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-2 @3xl:gap-x-3">
+                  <div className="mr-auto flex min-w-0 shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleNav}
+                      aria-pressed={navOpen}
+                      aria-label={navOpen ? 'Hide books and chapters' : 'Show books and chapters'}
+                      title={navOpen ? 'Hide books and chapters' : 'Show books and chapters'}
+                      className={`${ICON} max-xl:hidden`}
+                    >
+                      {navOpen ? <PanelLeftClose size={16} aria-hidden /> : <PanelLeftOpen size={16} aria-hidden />}
+                    </button>
                     {hits === null && chapter !== null && (
                       <button type="button" onClick={() => stepChapter(-1)} disabled={!canStepBack} aria-label={t('prevChapter')} title={t('prevChapter')} className={ICON}>
                         <ChevronLeft size={16} aria-hidden />
@@ -1041,13 +1134,13 @@ export function BibleDeck() {
                   <OperatorListFontStepper value={operatorListFontSize} onChange={setOperatorListFontSize} />
                   <label className={PICKER}>
                     <span className="truncate">{t('translation')}</span>
-                    <select title={t('translation')} value={translationId} onChange={(e) => changeTranslation(e.target.value)} className={`${FIELD} w-full min-w-[11rem] pr-8`}>
+                    <select title={t('translation')} value={translationId} onChange={(e) => changeTranslation(e.target.value)} className={`${FIELD} w-full min-w-0 pr-8`}>
                       <TranslationOptions translations={translations ?? []} localLabel={t('groupLocal')} apiLabel={t('groupApiBible')} />
                     </select>
                   </label>
                   <label className={PICKER}>
                     <span className="truncate">{t('compare')}</span>
-                    <select title={t('compare')} value={compareId} onChange={(e) => setCompareId(e.target.value)} className={`${FIELD} w-full min-w-[11rem] pr-8`}>
+                    <select title={t('compare')} value={compareId} onChange={(e) => setCompareId(e.target.value)} className={`${FIELD} w-full min-w-0 pr-8`}>
                       <option value="">{t('compareNone')}</option>
                       <TranslationOptions translations={(translations ?? []).filter((tr) => tr.id !== translationId)} localLabel={t('groupLocal')} apiLabel={t('groupApiBible')} />
                     </select>
@@ -1055,7 +1148,7 @@ export function BibleDeck() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
               {quickJump}
 
               {/* Verse range: the books and chapters are in the columns, so this row only picks which verses. */}
@@ -1219,13 +1312,13 @@ export function BibleDeck() {
                 </>
               )}
 
-              <div className="mt-auto flex shrink-0 items-center gap-3 border-t border-line pt-2">
+              <div className="mt-auto flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-2 short:pt-1">
                 <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-bold text-accent tabular-nums">
                   {t('selectedCount', { count: selected.length })}
                   {slideCount > 0 && <span className="text-muted"> · {t('slidesCount', { n: slideCount })}</span>}
                 </span>
                 {currentTranslation && (
-                  <p className="min-w-0 text-[10px] text-faint">
+                  <p className="min-w-0 flex-1 truncate text-[10px] text-faint" title={translationFooter(currentTranslation, t('license'))}>
                     {translationFooter(currentTranslation, t('license'))}
                   </p>
                 )}
@@ -1263,7 +1356,7 @@ export function BibleDeck() {
 
       {/* The action dock: one row below the scrolling area, so it never covers a book, a verse or the licence line. */}
       {translations !== null && hits === null && (
-        <footer className="flex shrink-0 flex-nowrap items-center gap-2 rounded-[10px] border border-line bg-panel px-3 py-2 shadow-lg shadow-black/20">
+        <footer className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[10px] border border-line bg-panel px-3 py-2 shadow-lg shadow-black/20 short:py-1.5">
           {/* What is selected, and the controls that change the selection or the screen. */}
           <div role="group" aria-label={t('selectionGroup')} className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={handleClearSelection} disabled={!selected.length} aria-label={t('clearSelection')} title={t('clearSelection')} className={CLEAR}>
@@ -1281,16 +1374,16 @@ export function BibleDeck() {
           </div>
 
           {/* Where the selection goes: a plan, or a note on the screen. */}
-          <div role="group" aria-label={t('sendGroup')} className="flex min-w-0 flex-1 items-center gap-2">
+          <div role="group" aria-label={t('sendGroup')} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <label className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
               <span className="sr-only 2xl:not-sr-only">{t('blockLabel')}</span>
-              <select title={t('blockLabel')} value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className={`${FIELD} w-28 2xl:w-48`}>
+              <select title={t('blockLabel')} value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className={`${FIELD} w-28 min-w-0 max-w-full 2xl:w-48`}>
                 {BLOCKS.map((b) => (
                   <option key={b.id} value={b.id}>{pt(b.titleKey)}</option>
                 ))}
               </select>
             </label>
-            <label className="flex min-w-0 flex-1 items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+            <label className="flex min-w-0 flex-[1_1_9rem] items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
               <span className="sr-only 2xl:not-sr-only">{t('planLabel')}</span>
               <select
                 value={planId ?? ''}
@@ -1369,8 +1462,8 @@ function CompareVerseModal({ verse, bookNumber, bookName, chapter, translations,
     Promise.all(
       translations.map((translation) =>
         api
-          .getVerses(translation.id, bookNumber, chapter)
-          .then((list) => ({ translation, text: list.find((v) => v.verse === verse.verse)?.text ?? null }))
+          .getVersesResult(translation.id, bookNumber, chapter)
+          .then((result) => ({ translation, text: result.ok ? (result.verses.find((v) => v.verse === verse.verse)?.text ?? null) : null }))
           .catch(() => ({ translation, text: null })),
       ),
     ).then((result) => {

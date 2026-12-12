@@ -12,3 +12,10 @@ export function filterBooks<B extends { code: string; name: string }>(books: rea
 export function listedBooks<B extends { code: string; name: string; testament: string }>(books: readonly B[], query: string, testament: string): readonly B[];
 export function plansByDate<P extends ScheduleLike & { liturgicalDate: string }>(plans: readonly P[]): P[];
 export function defaultPlanId<P extends { id: number; liturgicalDate: string }>(sorted: readonly P[], today: string, activeId?: number | null): number | null;
+export function isBookAvailable(book: { available?: boolean } | null | undefined): boolean;
+export function firstAvailableBook<B extends { available?: boolean }>(books: readonly B[]): B | null;
+export function resolvePlace<B extends { number: number; name: string; testament: string; available?: boolean }>(
+  books: readonly B[],
+  bookNumber: number | null,
+  chapter: number | null,
+): { bookNumber: number; chapter: number | null; testament: string; moved: boolean; bookName?: string } | null;

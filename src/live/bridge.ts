@@ -1111,6 +1111,7 @@ const offlineBible: BibleApi = {
   getBooks: async () => [],
   getChapters: async () => [],
   getVerses: async () => [],
+  getVersesResult: async () => ({ ok: true, verses: [] }),
   search: async () => [],
   importPack: async () => offlineError(),
   removePack: async () => offlineError(),

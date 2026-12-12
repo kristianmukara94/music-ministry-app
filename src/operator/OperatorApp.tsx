@@ -6,7 +6,7 @@ import { dispatch, useLive } from '../live/store';
 import { useT } from '../i18n/strings';
 import { setUi, useUi } from '../state/ui';
 import { comboOf } from '../../shared/shortcuts.js';
-import { navHotkeyView } from '../../shared/sidebar-nav.js';
+import { isTextEntryTarget, navHotkeyView } from '../../shared/sidebar-nav.js';
 import { liveStepDelta } from '../../shared/live-step-keys.js';
 import { toggleFullscreen } from './actions';
 import { runShortcut } from './shortcuts';
@@ -29,6 +29,7 @@ import { QuickLivePreview } from '../golive/QuickLivePreview';
 import { SplitStanzaDialog } from '../praise-worship/SplitStanzaDialog';
 import { BoothLighting } from './BoothLighting';
 import { Dashboard } from './Dashboard';
+import { LiveDock } from './LiveDock';
 import { PreviewPanel } from './PreviewPanel';
 import { NAV, Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -47,7 +48,9 @@ function useGlobalHotkeys() {
       if (ui.capturingHotkey) return;
       const key = e.key.toLowerCase();
 
-      if ((e.ctrlKey || e.metaKey) && key === 'k') {
+      // Ctrl+K opens Quick Jump from anywhere outside a text field, and closes it again from its own search box.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === 'k') {
+        if (!ui.paletteOpen && isTextEntryTarget(e.target)) return;
         e.preventDefault();
         setUi({ paletteOpen: !ui.paletteOpen });
         return;
@@ -79,7 +82,14 @@ function useGlobalHotkeys() {
         runShortcut(shortcut);
         return;
       }
-      // Alt+1 to Alt+4 open the sidebar's main pages. After the saved shortcuts, so an operator's older binding on one of these keys still
+      // Ctrl+B folds the sidebar to its icon rail and back. After the saved shortcuts, so an operator's own Ctrl+B still wins. Plain Ctrl only:
+      // Ctrl+Shift+B is the sanctuary failover (electron/hotkeys.js).
+      if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key === 'b') {
+        e.preventDefault();
+        if (!e.repeat && !document.querySelector('[aria-modal="true"]')) setUi({ collapsed: !ui.collapsed });
+        return;
+      }
+      // Alt+1 to Alt+7 open the sidebar's main pages. After the saved shortcuts, so an operator's older binding on one of these keys still
       // wins. Never behind an open dialog.
       const page = navHotkeyView(e);
       if (page) {
@@ -250,6 +260,8 @@ export function OperatorApp() {
       <RemoteDrawer />
       {/* The floating preview sits above whatever module is open. The top bar's Preview button toggles it. */}
       {previewOpen && <PreviewPanel />}
+      {/* The live mini screen on the Rosary, Lectionary, Bible and Song Lyrics pages, while something is on air. */}
+      <LiveDock />
       <CommandPalette />
       {/* Ctrl+Shift+A from any window. Above the palette; the EULA gate still covers it. */}
       <SanctuaryAlertModal />

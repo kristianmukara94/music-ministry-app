@@ -7,14 +7,25 @@ export const CBCP_DAILY_READINGS_URL = 'https://cbcp.ph/daily-readings/';
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** The page for a date, `https://cbcp.ph/readings/december-31-2026/`, or null for anything that is not a real YYYY-MM-DD date. */
-export function cbcpDayUrl(date) {
+function daySlug(date) {
   const m = DATE.exec(String(date ?? ''));
   if (!m) return null;
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const real = new Date(Date.UTC(year, month - 1, day));
   if (real.getUTCFullYear() !== year || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) return null;
-  return `https://cbcp.ph/readings/${MONTHS[month - 1]}-${day}-${year}/`;
+  return `${MONTHS[month - 1]}-${day}-${year}`;
+}
+
+/** The page for a date, `https://cbcp.ph/readings/december-31-2026/`, or null for anything that is not a real YYYY-MM-DD date. */
+export function cbcpDayUrl(date) {
+  const slug = daySlug(date);
+  return slug && `https://cbcp.ph/readings/${slug}/`;
+}
+
+/** The same page by WordPress query, `https://cbcp.ph/?daily_reading=december-31-2026`: cbcp.ph's /readings/ permalinks can answer 404 for posted days. */
+export function cbcpFallbackDayUrl(date) {
+  const slug = daySlug(date);
+  return slug && `https://cbcp.ph/?daily_reading=${slug}`;
 }
 
 /** The Lectionary reading each CBCP heading is, matched on the heading's wording. Headings with no slot here (the saint, a sequence) are skipped. */
@@ -52,7 +63,7 @@ function refrainOf(paragraphHtml) {
   const strong = /^\s*<strong>([\s\S]*?)<\/strong>\s*$/i.exec(paragraphHtml);
   if (!strong) return null;
   const text = paragraphText(strong[1]);
-  const m = /^R\.\s*(?:\(\s*\d+\s*[a-z]?\s*\)\s*)?([\s\S]+)$/i.exec(text);
+  const m = /^R\.\s*(?:\([^)]*\)\s*)?([\s\S]+)$/i.exec(text);
   return m ? m[1].replace(/\s+/g, ' ').trim() : null;
 }
 

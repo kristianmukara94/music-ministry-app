@@ -47,6 +47,7 @@ import { queueFromPlanItems, readQueueState, writeQueueState } from './queue-sta
 import { openSessionStore } from './session-store.js';
 import { createSessionWriter, restoreSession } from '../shared/session-recovery.js';
 import { defaultDatabasePath, PREVIEW_MIN, readConfig, resolveDatabasePath, writeConfig } from './config.js';
+import { NOT_OPENED, openConfiguredOrLocal } from './database-open.js';
 import { resolveCloudAddress, saveCloudAddress } from './cloud-address.js';
 import { setupSettings } from './settings.js';
 import { setupChurchProfile } from './church-profile.js';
@@ -87,6 +88,10 @@ import { checkLaunchTarget, LAUNCH_REFUSED_DETAIL } from './launch-target.js';
 import { attachFocusKeeper, ensureSenderFocus, installDialogFocusRestore, restoreWindowFocus } from './focus-restore.js';
 import { createDisplaySleepGuard, wantsDisplayAwake } from './power-save.js';
 import os from 'node:os';
+import { applyNetworkServiceSwitches, describeChildProcessGone } from './network-service-switches.js';
+
+// Windows: the network service's sandbox and QUIC crash the utility process at start-up. Must run before the app is ready.
+applyNetworkServiceSwitches(app);
 
 startupMetrics.mark('main:core-requires');
 
@@ -127,7 +132,7 @@ let announcements = null;
 let media = null;
 let settings = null;
 // What the Settings page and the sidebar badge report about the database.
-let dbStatus = { connected: false, path: null, fallback: false, error: null };
+let dbStatus = { ...NOT_OPENED };
 const windows = { operator: null, projector: null, lowerThird: null, preview: null };
 
 // Every native dialog (file pickers, message boxes), from any module, gives the keyboard back to its window when it closes: on Windows the
@@ -1066,25 +1071,16 @@ function openConfiguredDatabase() {
     return setupAnnouncements({ loadRoute: load, preload: webPreferences.preload, dbPath, backupsDir });
   };
 
+  // Every failure is logged with its full error (see database-open.js), and the reason reaches the sidebar badge's tooltip.
   try {
-    const handles = attempt(configured);
-    dbStatus = { connected: true, path: configured, fallback: false, error: null };
+    const { handles, status } = openConfiguredOrLocal({ configured, local, attempt });
+    dbStatus = status;
     return handles;
   } catch (err) {
-    if (configured === local) {
-      dbStatus = { connected: false, path: local, fallback: false, error: err.message };
-      dialog.showErrorBox('APCCMMA cannot open its database', `${err.message}\n\n${local}`);
-      app.quit();
-      throw err;
-    }
-    const handles = attempt(local);
-    dbStatus = {
-      connected: true,
-      path: local,
-      fallback: true,
-      error: `Could not open ${configured}: ${err.message}. Using the local copy.`,
-    };
-    return handles;
+    dbStatus = err.dbStatus ?? { connected: false, path: local, fallback: false, error: err.message };
+    dialog.showErrorBox('APCCMMA cannot open its database', `${dbStatus.error}\n\n${local}`);
+    app.quit();
+    throw err;
   }
 }
 
@@ -1989,6 +1985,11 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_event, win) => attachFailoverHotkey(win, { onFailover: () => watchdog.force(!watchdog.status().manual) }));
   // A GPU process crash can leave the projector black or frozen: the watchdog covers it and restarts the projector page.
   app.on('child-process-gone', (_event, details) => watchdog.childProcessGone(details));
+  // Diagnostics only: Chromium restarts a utility/network process itself, so nothing here touches windows or focus.
+  app.on('child-process-gone', (_event, details) => {
+    const line = describeChildProcessGone(details);
+    if (line) console.warn(line);
+  });
   watchdog.setMode(readConfig(app.getPath('userData')).failover_mode);
   // The EDID lock reads the physical displays through the display-matrix addon. Without it (not built, not Windows) it reports itself
   // unavailable and the projector follows the display chosen in Settings, as before.
@@ -2016,6 +2017,7 @@ app.whenReady().then(() => {
   startupMetrics.mark('db:open');
   // Where the app opened its database, and what it holds: a restored file that shows zero songs here is not the one the app reads.
   console.log('[DB Path]:', dbStatus.path, dbStatus.fallback ? '(fallback: the configured database would not open)' : '');
+  if (dbStatus.error) console.error('[DB Status]:', dbStatus.error);
   console.log('[DB Counts]:', databaseCounts(announcements.db));
   // Work nobody is waiting for starts after the console is on screen, a little apart, so none of it competes with the first paint.
   const background = createStartupQueue();

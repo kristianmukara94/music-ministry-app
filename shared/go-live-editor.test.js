@@ -226,6 +226,17 @@ test('the mini screen docks once the monitors scroll past the top, and steps asi
   assert.match(mini, /t\('consoleMiniBar', \{ pos: counter \?\? '—' \}\)/, 'hidden: Program · 03 / 12 with Unhide');
 });
 
+test('the mini screen docks on the Go Live tab too, keeps the slide face, and is left alone by drag-to-scroll', () => {
+  const mini = read(`${DIR}/FloatingProgram.tsx`);
+  assert.doesNotMatch(mini, /onGoLive|useUi/, 'no view gate: it docks on Go Live and on Praise & Worship → Live');
+  assert.match(mini, /if \(!docked\) return null;/);
+  assert.match(mini, /className=\{`slide-face \$\{MONITOR\}`\}/, 'typography and wrapping match the projector');
+  assert.equal(mini.split('data-no-drag-scroll').length - 1, 2, 'the card and its hidden bar');
+  for (const view of VIEWS) assert.match(read(view), /<FloatingProgram\s+anchor=\{monitorsRef\}/, view);
+  assert.match(mini, /suspended \|\| quickLive \|\| document\.querySelector\('\[aria-modal="true"\]'\)/, 'only a dialog hides it, so typing in Quick Slide Edits keeps it up');
+  assert.equal(miniScreenShown({ monitorsBottom: 10 }), true, 'scrolled to Quick Slide Edits: it opens');
+});
+
 // ── No-drag ──────────────────────────────────────────────────────────────
 
 test('every new button and box is no-drag, so a click never becomes a window drag over the top bar', () => {

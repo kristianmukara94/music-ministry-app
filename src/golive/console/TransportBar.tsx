@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { dispatch, useLive } from '../../live/store';
 import { useGoLiveT } from '../strings';
+import { revealWhiteboard } from '../whiteboardReveal';
 import { BTN, BTN_ACTIVE, BTN_DANGER_ACTIVE, BTN_PRIMARY } from './styles';
 
 interface Props {
@@ -35,7 +36,7 @@ export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, count
   const bandOn = band.live !== null;
   const state = (on: boolean) => t(on ? 'consoleOn' : 'consoleOff');
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-3.5 short:gap-2 short:pt-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BTN} disabled={backDisabled} onClick={onBack}>
           {t('consoleBack')}
@@ -74,6 +75,9 @@ export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, count
         </button>
         <button type="button" aria-pressed={hidden} aria-keyshortcuts="H" title={t('consoleHideTextTip')} onClick={consoleOutputActions.hideText} className={hidden ? BTN_ACTIVE : BTN}>
           {t('consoleHideText', { state: state(hidden) })}
+        </button>
+        <button type="button" title={t('consoleWhiteboardTip')} onClick={revealWhiteboard} data-whiteboard-pill className={BTN}>
+          {t('consoleWhiteboard')}
         </button>
       </div>
     </div>

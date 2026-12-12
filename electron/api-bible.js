@@ -10,8 +10,10 @@ import path from 'node:path';
 import { CATHOLIC_CANON } from '../shared/bible-translations.js';
 import {
   NOT_CACHED_MESSAGE,
+  NOT_IN_TRANSLATION_MESSAGE,
   RESERVED_IDS,
   bookChaptersUrl,
+  booksUrl,
   biblesUrl,
   chapterCopyright,
   chapterId,
@@ -23,6 +25,7 @@ import {
   isPrunableLegacy,
   needsRefresh,
   parseBibles,
+  parseBookCodes,
   parseChapterContent,
   parseChapterList,
 } from '../shared/api-bible.js';
@@ -70,6 +73,11 @@ const SCHEMA = `
     translation_id TEXT NOT NULL,
     book_number    INTEGER NOT NULL,
     chapters       INTEGER NOT NULL,
+    PRIMARY KEY (translation_id, book_number)
+  );
+  CREATE TABLE IF NOT EXISTS api_bible_missing_books (
+    translation_id TEXT NOT NULL,
+    book_number    INTEGER NOT NULL,
     PRIMARY KEY (translation_id, book_number)
   );
 `;
@@ -176,6 +184,10 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
     setBookChapters: db.prepare(`
       INSERT INTO api_bible_books (translation_id, book_number, chapters) VALUES (?, ?, ?)
       ON CONFLICT (translation_id, book_number) DO UPDATE SET chapters = excluded.chapters`),
+    missingBooks: db.prepare('SELECT book_number AS book FROM api_bible_missing_books WHERE translation_id = ?'),
+    markMissing: db.prepare('INSERT OR IGNORE INTO api_bible_missing_books (translation_id, book_number) VALUES (?, ?)'),
+    clearMissing: db.prepare('DELETE FROM api_bible_missing_books WHERE translation_id = ?'),
+    clearMissingBook: db.prepare('DELETE FROM api_bible_missing_books WHERE translation_id = ? AND book_number = ?'),
     versesOfTranslation: db.prepare('SELECT id, text FROM bible_verses WHERE translation_id = ?'),
     chapterRowsFor: db.prepare('SELECT chapter, COUNT(*) AS verses FROM bible_verses WHERE translation_id = ? AND book_number = ? GROUP BY chapter'),
   };
@@ -193,7 +205,7 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
     } catch (err) {
       throw failure('Could not reach API.Bible. Check the internet connection.', 'offline', { cause: err });
     }
-    if (!res.ok) throw failure(describeHttpError(res.status), res.status === 401 || res.status === 403 ? 'key' : 'http', { status: res.status });
+    if (!res.ok) throw failure(describeHttpError(res.status), res.status === 401 || res.status === 403 ? 'key' : res.status === 404 ? 'not-found' : 'http', { status: res.status });
     const text = await res.text();
     if (text.length > MAX_BODY_CHARS) throw failure('API.Bible sent a larger reply than expected.', 'http');
     try {
@@ -330,9 +342,21 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
       const meta = q.meta.get(translationId);
       const id = chapterId(bookNumber, chapter);
       if (!meta || !id) throw failure('That chapter is not available in this translation.', 'http');
-      const body = await request(chapterUrl(meta.apiId, id));
+      let body;
+      try {
+        body = await request(chapterUrl(meta.apiId, id));
+      } catch (err) {
+        // A 404 on chapter 1 means the Bible does not contain the book at all (a New Testament only edition asked for Genesis): remember
+        // it, so the books list can dim it. A 404 on a later chapter just means that chapter is missing.
+        if (err.code === 'not-found') {
+          if (chapter === 1) q.markMissing.run(translationId, bookNumber);
+          throw failure(NOT_IN_TRANSLATION_MESSAGE, 'not-in-translation', { status: 404 });
+        }
+        throw err;
+      }
       const rows = parseChapterContent(body);
-      if (rows.length === 0) throw failure('API.Bible has no text for that chapter.', 'http');
+      if (rows.length === 0) throw failure('API.Bible has no text for that chapter.', 'not-in-translation');
+      q.clearMissingBook.run(translationId, bookNumber);
       saveChapter(translationId, bookNumber, chapter, rows, chapterCopyright(body, meta.copyright));
       return rows;
     })().finally(() => state.inflight.delete(key));
@@ -371,6 +395,32 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
     const stored = q.bookChapters.get(translationId, bookNumber)?.chapters;
     const count = Math.max(stored ?? defaultChapterCount(bookNumber), ...have.keys(), 0);
     return Array.from({ length: count }, (_, i) => ({ chapter: i + 1, verses: have.get(i + 1) ?? 0 }));
+  }
+
+  /** Book numbers this Bible is known not to contain: from its own book list when it could be read, or from a chapter 404. */
+  const missingBookNumbers = (translationId) => new Set(q.missingBooks.all(translationId).map((r) => r.book));
+
+  const booksChecked = new Set();
+
+  /**
+   * Asks API.Bible which books the Bible really has and remembers the ones it lacks (once per session per Bible; a failed ask is retried).
+   * Never throws: offline, the last answer (or the chapter 404s seen so far) stands. A book with cached chapters always counts as present.
+   */
+  async function refreshBooks(translationId) {
+    const meta = q.meta.get(translationId);
+    if (!meta || booksChecked.has(translationId)) return;
+    try {
+      const have = new Set(parseBookCodes(await request(booksUrl(meta.apiId))));
+      if (have.size === 0) return;
+      const cachedBooks = new Set(q.cachedChapters.all(translationId).map((r) => r.book));
+      db.transaction(() => {
+        q.clearMissing.run(translationId);
+        for (const book of CATHOLIC_CANON) if (!have.has(book.code) && !cachedBooks.has(book.number)) q.markMissing.run(translationId, book.number);
+      })();
+      booksChecked.add(translationId);
+    } catch {
+      /* offline or refused: keep what is known */
+    }
   }
 
   /** The chapter count shown beside each book. */
@@ -500,6 +550,7 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
       db.prepare('DELETE FROM bible_verses WHERE translation_id = ?').run(translationId);
       db.prepare('DELETE FROM api_bible_chapters WHERE translation_id = ?').run(translationId);
       db.prepare('DELETE FROM api_bible_books WHERE translation_id = ?').run(translationId);
+      q.clearMissing.run(translationId);
     })();
     state.downloads.delete(translationId);
     return { cleared: true };
@@ -534,6 +585,8 @@ export function createApiBibleService(db, { keyStore, fetchImpl = globalThis.fet
     },
     getVerses,
     getChapters,
+    missingBookNumbers,
+    refreshBooks,
     bookChapterCount,
     startDownload,
     pauseDownload,

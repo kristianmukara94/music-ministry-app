@@ -39,7 +39,7 @@ export const WORK_GRID = 'grid grid-cols-1 items-start gap-5 @4xl/work:grid-cols
 export const STAGE_COLUMN = 'flex min-w-0 flex-col gap-5';
 export const EDIT_COLUMN = 'flex min-w-0 flex-col gap-5';
 /** The card holding the monitors, the transport and the Response Quick-Pad. */
-export const STAGE_CARD = `${CARD} flex flex-col gap-4 p-4`;
+export const STAGE_CARD = `${CARD} flex flex-col gap-4 p-4 short:gap-2.5 short:p-3`;
 
 /** A 16:9 monitor: the slide fills it, and every size inside is a share of it. */
 export const MONITOR = 'relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-canvas [container-type:size]';

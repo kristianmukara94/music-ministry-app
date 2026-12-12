@@ -1,6 +1,6 @@
 import type { LiveAction, LiveState } from './live.js';
 
-export type NavHotkeyView = 'dashboard' | 'goLive' | 'lyrics' | 'planner';
+export type NavHotkeyView = 'dashboard' | 'goLive' | 'lyrics' | 'planner' | 'lectionary' | 'bible' | 'rosary';
 
 export type OutputPillKey = 'projector' | 'lowerThird' | 'preview';
 

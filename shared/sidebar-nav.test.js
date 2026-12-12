@@ -1,4 +1,4 @@
-// The left sidebar: one current navigation item per view, the Alt+1…Alt+4 page keys and their guards, the lineup count on Go Live, and the
+// The left sidebar: one current navigation item per view, the Alt+1…Alt+7 page keys and their guards, the lineup count on Go Live, and the
 // footer output pills. Synthetic data only. Run with: node --test shared/sidebar-nav.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,9 +61,9 @@ const field = { closest: (selector) => (selector.includes('textarea') ? {} : nul
 const plain = { closest: () => null };
 const press = (digit, extra = {}) => ({ key: String(digit), code: `Digit${digit}`, altKey: true, target: plain, ...extra });
 
-test('Alt+1 to Alt+4 open the Service Console, Go Live, Song Lyrics and the Planner', () => {
-  assert.deepEqual([1, 2, 3, 4].map((n) => navHotkeyView(press(n))), ['dashboard', 'goLive', 'lyrics', 'planner']);
-  assert.equal(navHotkeyView(press(5)), null);
+test('Alt+1 to Alt+8 open the Service Console, Go Live, Song Lyrics, the Planner, the Lectionary, the Bible, the Rosary and the Liturgical Content Hub', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => navHotkeyView(press(n))), ['dashboard', 'goLive', 'lyrics', 'planner', 'lectionary', 'bible', 'rosary', 'notes']);
+  assert.equal(navHotkeyView(press(9)), null);
   assert.equal(navHotkeyCombo('goLive'), 'Alt+2');
   assert.equal(navHotkeyCombo('media'), null);
   assert.equal(navHotkeyCombo('toString'), null);
@@ -73,7 +73,7 @@ test('the page keys are ignored while typing in a field', () => {
   assert.equal(isTextEntryTarget(field), true);
   assert.equal(isTextEntryTarget(plain), false);
   assert.equal(isTextEntryTarget(null), false);
-  for (const n of [1, 2, 3, 4]) assert.equal(navHotkeyView(press(n, { target: field })), null);
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) assert.equal(navHotkeyView(press(n, { target: field })), null);
 });
 
 test('AltGr, other modifiers, repeats, handled keys and the number pad are left alone', () => {
@@ -105,7 +105,7 @@ test('the operator window runs saved shortcuts first, then the page keys, never 
   assert.match(app.slice(page), /^const page = navHotkeyView\(e\);\n\s+if \(page\) \{\n\s+if \(document\.querySelector\('\[aria-modal="true"\]'\)\) return;/);
 });
 
-test('the four primary items show their key unless an older shortcut owns it', () => {
+test('the primary items show their key unless an older shortcut owns it', () => {
   assert.match(side(), /const hint = combo && !shortcuts\.some\(\(s\) => s\.key === combo\) \? combo : null;/);
   assert.match(side(), /aria-keyshortcuts=\{hint \?\? undefined\}/);
 });
@@ -178,4 +178,18 @@ test('the footer pills are labelled toggle buttons with tooltips and green or am
   assert.match(src, /dot: 'animate-pulse bg-ok /);
   assert.match(src, /outputPills\(\{ outputs, projector: \{ paused: projectorPaused \}, lowerThird \}, locked\)/);
   assert.match(src, /const locked = useProjectionLocked\(\);/);
+});
+
+test('Ctrl+B folds the sidebar: after the saved shortcuts, plain Ctrl only, never while typing, and Ctrl+K stays out of text fields', () => {
+  const app = read('src/operator/OperatorApp.tsx');
+  const typing = app.indexOf('if (typing || ui.paletteOpen) return;');
+  const saved = app.indexOf('runShortcut(shortcut);');
+  const fold = app.indexOf("key === 'b'");
+  const page = app.indexOf('const page = navHotkeyView(e);');
+  assert.ok(typing >= 0 && typing < saved && saved < fold && fold < page);
+  assert.match(app, /e\.ctrlKey && !e\.metaKey && !e\.altKey && !e\.shiftKey && key === 'b'/, 'Ctrl+Shift+B is the sanctuary failover');
+  assert.match(app, /setUi\(\{ collapsed: !ui\.collapsed \}\)/);
+  assert.match(app, /if \(!ui\.paletteOpen && isTextEntryTarget\(e\.target\)\) return;/);
+  assert.equal(isReserved('Ctrl+B'), true);
+  for (const n of [5, 6, 7, 8]) assert.equal(isReserved(`Alt+${n}`), true);
 });

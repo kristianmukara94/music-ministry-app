@@ -8,7 +8,7 @@ const api = bridge.bible.apiBible;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 const BUTTON =
-  'flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel-2 px-3 text-[11px] font-bold tracking-wider text-fg/90 uppercase transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider text-fg/90 uppercase transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
 
 /** The live line for a download: "Downloading 14 / 73 books…" while it runs. */
 export function progressLabel(p: ApiBibleProgress): string {
@@ -76,18 +76,18 @@ export function ApiBibleBar({ translation, onChanged }: { translation: Translati
   };
 
   return (
-    <div role="group" aria-label="API.Bible offline copy" className="flex flex-wrap items-center gap-2 rounded-xl border border-fg/10 bg-fg/[0.03] px-4 py-2 text-sm">
+    <div role="group" aria-label="API.Bible offline copy" className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-fg/10 bg-fg/[0.03] px-3 py-1 text-xs">
       <CloudDownload size={16} aria-hidden className="shrink-0 text-accent" />
-      <span className="min-w-0 text-muted">
+      <span className="min-w-0 truncate text-muted">
         {progress && (active || progress.message) ? progressLabel(progress) : `${cached} chapter${cached === 1 ? '' : 's'} saved for offline use`}
       </span>
       {active && (
         <progress className="h-1.5 w-32" max={progress.booksTotal} value={progress.booksDone} aria-label={progressLabel(progress)} />
       )}
-      <span className="ml-auto flex flex-wrap items-center gap-2">
+      <span className="ml-auto flex flex-wrap items-center gap-1.5">
         {!active && (
-          <button type="button" className={BUTTON} onClick={() => void run(async () => setProgress(await api.startDownload(id)))}>
-            <CloudDownload size={14} aria-hidden /> Download Full Bible Offline
+          <button type="button" title="Download Full Bible Offline" aria-label="Download Full Bible Offline" className={BUTTON} onClick={() => void run(async () => setProgress(await api.startDownload(id)))}>
+            <CloudDownload size={14} aria-hidden /> <span className="xl:hidden">Download offline</span><span className="max-xl:hidden">Download Full Bible Offline</span>
           </button>
         )}
         {progress?.state === 'running' && (
@@ -106,8 +106,8 @@ export function ApiBibleBar({ translation, onChanged }: { translation: Translati
           </button>
         )}
         {progress?.state === 'running' && <Loader2 size={14} aria-hidden className="animate-spin text-muted" />}
-        <button type="button" className={BUTTON} disabled={cached === 0 && !active} onClick={() => void clear()}>
-          <Trash2 size={14} aria-hidden /> Clear Cached Translation
+        <button type="button" title="Clear Cached Translation" aria-label="Clear Cached Translation" className={BUTTON} disabled={cached === 0 && !active} onClick={() => void clear()}>
+          <Trash2 size={14} aria-hidden /> <span className="xl:hidden">Clear cache</span><span className="max-xl:hidden">Clear Cached Translation</span>
         </button>
       </span>
       {problem && <p role="alert" className="w-full text-xs text-danger">{problem}</p>}

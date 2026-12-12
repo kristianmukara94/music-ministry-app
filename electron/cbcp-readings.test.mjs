@@ -88,6 +88,20 @@ test('a day the CBCP has not posted, a server error and a bad date are each repo
   assert.equal(fs.existsSync(dir), false);
 });
 
+test('a 404 on the /readings/ permalink falls back to the ?daily_reading= page; 404 on both is not posted', async () => {
+  const urls = [];
+  const viaQuery = async (url, init) => (urls.push(url), url.includes('?daily_reading=') ? ok(PAGE)(url, init) : { ok: false, status: 404 });
+  const out = await createCbcpReadings({ lectionary: lectionary(), cacheDir: cacheDir(), fetchImpl: viaQuery }).fetchDay('2027-03-07');
+  assert.deepEqual(urls, ['https://cbcp.ph/readings/march-7-2027/', 'https://cbcp.ph/?daily_reading=march-7-2027']);
+  assert.equal(out.seasonInfo, 'Third Sunday of Lent');
+  const dir = cacheDir();
+  const calls = [];
+  const none = createCbcpReadings({ lectionary: lectionary(), cacheDir: dir, fetchImpl: async (url) => (calls.push(url), { ok: false, status: 404 }) });
+  await assert.rejects(() => none.fetchDay('2027-03-07'), /has not posted readings/);
+  assert.equal(calls.length, 2);
+  assert.equal(fs.existsSync(dir), false);
+});
+
 test('readings already saved are kept; replacing them is the operator\'s choice', async () => {
   const svc = lectionary();
   svc.saveReading({ date: '2027-03-07', readingType: 'First Reading', citation: 'Mine', rawText: 'My own text' });

@@ -38,6 +38,20 @@ const slotTag = (note: Note) => {
 
 const api = bridge.notes;
 
+/** True on a laptop-height window (1366x768 at 100% or 125% Windows scaling): the Hub then locks to the viewport and scrolls inside its cards. */
+const LAPTOP_QUERY = '(max-height: 860px)';
+function useLaptopHeight() {
+  const [lap, setLap] = useState(() => typeof window !== 'undefined' && window.matchMedia(LAPTOP_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(LAPTOP_QUERY);
+    const on = () => setLap(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return lap;
+}
+
 /** The Hub's three content sections. A note's section follows from its category (shared/notes.js). */
 const SECTIONS: { id: NoteSection; label: string; hint: string; icon: LucideIcon; empty: string }[] = [
   { id: 'prayers', label: 'Prayers & Intentions', hint: 'Novenas, consecrations, intercessions, Holy Mass intentions', icon: BookOpenText, empty: 'No prayers or intentions yet.' },
@@ -76,14 +90,14 @@ const themeOf = (style: TextStyle | null) =>
 const CARD = 'rounded-[10px] border border-line bg-panel';
 const LABEL = 'text-[11px] font-semibold tracking-wider text-muted uppercase';
 const PILL =
-  'flex h-9 shrink-0 items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 const ICON =
   'grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 // The Hub's own gold, fixed so the add button reads the same on every theme.
 const ADD_BUTTON =
   'flex h-10 shrink-0 items-center gap-2 rounded-md border border-[#ecc98a] bg-[#ecc98a] px-4 text-xs font-extrabold tracking-wider text-[#1a1408] uppercase shadow-md shadow-black/20 transition hover:brightness-110';
 const LIVE_BUTTON =
-  'flex h-10 shrink-0 items-center gap-2 rounded-md border border-[#10b981] bg-[#10b981] px-5 text-xs font-extrabold tracking-wider text-[#04140d] uppercase shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-10 shrink-0 whitespace-nowrap items-center gap-2 rounded-md border border-[#10b981] bg-[#10b981] px-5 text-xs font-extrabold tracking-wider text-[#04140d] uppercase shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
 const FIELD =
   'h-10 w-full rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40';
 const KBD = 'rounded border border-current/30 px-1 py-px font-mono text-[9px] font-semibold tracking-normal normal-case opacity-75';
@@ -121,6 +135,7 @@ const inputOf = (note: Note): NoteInput => ({ id: note.id, title: note.title, ca
  * row in the notes table, so the Liturgical Plan's library and Go Live read the same entries (and hear notes:changed when one is saved).
  */
 export function NotesPrayersView() {
+  const lap = useLaptopHeight();
   const pt = usePlannerT();
   const tGoLive = useGoLiveT();
   const [notes, setNotes] = useState<Note[]>([]);
@@ -232,10 +247,23 @@ export function NotesPrayersView() {
   }, [page, shown]);
 
   // Ctrl+Shift+S stages and Ctrl+Enter takes the chosen entry live. Not while a dialog or the command palette is open, or while typing text.
-  const keys = useRef({ stage, takeLive, step: (_d: number) => {} });
-  keys.current = { stage, takeLive, step: (d) => goTo(Math.min(Math.max(shown + d, 0), Math.max(screen.length - 1, 0))) };
+  const keys = useRef({ stage, takeLive, step: (_d: number) => {}, row: (_d: number) => {} });
+  keys.current = { stage, takeLive, row: (d: number) => {
+      const at = visible.findIndex((n) => n.id === current?.id);
+      const next = visible[Math.min(Math.max((at < 0 ? 0 : at) + d, 0), visible.length - 1)];
+      if (next) setSelectedId(next.id);
+    }, step: (d) => goTo(Math.min(Math.max(shown + d, 0), Math.max(screen.length - 1, 0))) };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Up and Down step through the list; Left and Right step through the slides. Neither while typing, in a menu or under a dialog.
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        const ui = useUi.getState();
+        if (ui.capturingHotkey || ui.paletteOpen || document.querySelector('[aria-modal="true"]')) return;
+        if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, summary, [contenteditable="true"], [role="radio"]')) return;
+        e.preventDefault();
+        keys.current.row(e.key === 'ArrowUp' ? -1 : 1);
+        return;
+      }
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         const ui = useUi.getState();
         if (ui.capturingHotkey || ui.paletteOpen || document.querySelector('[aria-modal="true"]')) return;
@@ -332,53 +360,89 @@ export function NotesPrayersView() {
 
   const counts = Object.fromEntries(SECTIONS.map((s) => [s.id, notes.filter((n) => sectionOfCategory(n.category) === s.id).length])) as Record<NoteSection, number>;
   const sectionInfo = SECTIONS.find((s) => s.id === section)!;
+  const themeRow = current !== null && target === 'full' ? (
+    <>
+                      <div role="radiogroup" aria-label="Slide theme" className="flex flex-wrap gap-1.5">
+                        {THEMES.map((th) => {
+                          const on = themeOf(current.style) === th.id;
+                          return (
+                            <button
+                              key={th.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => changeStyle(current, { bgColor: th.bg, textColor: th.fg })}
+                              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                on ? 'border-accent bg-accent/15 text-fg' : 'border-fg/15 bg-panel-2 text-fg/75 hover:border-fg/30 hover:text-fg'
+                              }`}
+                            >
+                              <span aria-hidden className="grid size-4 place-items-center rounded-sm border border-fg/20 text-[9px] font-black" style={{ background: th.bg, color: th.fg }}>
+                                A
+                              </span>
+                              {th.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    
+    </>
+  ) : null;
+  const sectionTabs = (
+    <div role="tablist" aria-label="Content section" className={lap ? 'flex min-w-0 flex-1 gap-1 rounded-lg border border-line bg-panel p-1' : 'grid gap-2 md:grid-cols-3'}>
+          {SECTIONS.map(({ id, label, hint, icon: Icon }) => {
+            const on = section === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setSection(id)}
+                title={lap ? `${label}: ${hint}` : undefined}
+                className={`flex min-w-0 items-center text-left transition ${lap ? 'flex-1 justify-center gap-2 rounded-md border px-2 py-1.5' : 'gap-3 rounded-[10px] border px-4 py-3'} ${
+                  on ? (lap ? 'border-accent bg-accent/15' : 'border-accent bg-gradient-to-br from-accent/20 to-accent/5') : lap ? 'border-transparent hover:bg-fg/[0.06]' : 'border-line bg-panel hover:border-fg/25 hover:bg-fg/[0.04]'
+                }`}
+              >
+                <span className={`${lap ? 'hidden' : 'grid'} size-9 shrink-0 place-items-center rounded-lg border ${on ? 'border-accent/60 text-accent' : 'border-line text-muted'}`}>
+                  <Icon size={18} aria-hidden />
+                </span>
+                <span className={lap ? 'flex min-w-0 flex-col' : 'flex min-w-0 flex-1 flex-col'}>
+                  <span className={`truncate ${lap ? 'text-[11px]' : 'text-xs'} font-extrabold tracking-wider uppercase ${on ? 'text-accent' : 'text-fg/85'}`}>{label}</span>
+                  {!lap && <span className="truncate text-[11px] text-faint">{hint}</span>}
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${on ? 'bg-accent text-on-accent' : 'bg-fg/10 text-fg/70'}`}>{counts[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+  );
   const live = current !== null && isOnScreen(current);
+  // The chosen row stays in view as the arrow keys move it down the list.
+  useEffect(() => {
+    document.querySelector('[data-hub-row][aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [current?.id]);
 
   return (
-    <section aria-labelledby="hub-heading" className="flex min-h-full flex-col gap-5 p-5 pb-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-labelledby="hub-heading" className={lap ? 'flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden px-4 pb-2' : 'flex min-h-full w-full min-w-0 max-w-full flex-col gap-5 p-5 pb-6'}>
+      {/* On a laptop-height window the title, the three sections with their counts and Add new entry share one line. */}
+      <header className={lap ? 'flex min-w-0 shrink-0 items-center gap-3' : 'flex min-w-0 flex-wrap items-end justify-between gap-4'}>
         <div className="min-w-0">
-          <h1 id="hub-heading" className="font-display text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]">Liturgical Content Hub</h1>
-          <p className="mt-1 max-w-3xl text-sm text-fg/70">Central database for creating, managing, and projecting prayers, Holy Mass flow sequences, and parish announcements.</p>
+          <h1 id="hub-heading" className={lap ? 'font-display text-lg leading-tight font-extrabold tracking-tight whitespace-nowrap text-fg' : 'font-display text-4xl leading-tight font-extrabold tracking-tight text-fg xl:text-[44px]'}>Liturgical Content Hub</h1>
+          {!lap && <p className="mt-1 max-w-3xl text-sm text-fg/70">Central database for creating, managing, and projecting prayers, Holy Mass flow sequences, and parish announcements.</p>}
         </div>
-        <button type="button" onClick={() => setEditing('new')} className={ADD_BUTTON}>
-          <Plus size={15} aria-hidden /> Add new entry
+        {lap && sectionTabs}
+        <button type="button" onClick={() => setEditing('new')} className={`${ADD_BUTTON} shrink-0 ${lap ? 'ml-auto h-9 px-3' : ''}`}>
+          <Plus size={15} aria-hidden /> {lap ? 'Add new entry' : 'Add new entry'}
         </button>
       </header>
 
       {error && <div role="alert" className="rounded-lg border border-danger/50 bg-danger/10 px-4 py-2 text-sm text-danger">{error}</div>}
       {notice && !error && <div role="status" className="rounded-lg border border-ok/50 bg-ok/10 px-4 py-2 text-sm text-ok">{notice}</div>}
 
-      {/* The three content sections. */}
-      <div role="tablist" aria-label="Content section" className="grid gap-2 md:grid-cols-3">
-        {SECTIONS.map(({ id, label, hint, icon: Icon }) => {
-          const on = section === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setSection(id)}
-              className={`flex min-w-0 items-center gap-3 rounded-[10px] border px-4 py-3 text-left transition ${
-                on ? 'border-accent bg-gradient-to-br from-accent/20 to-accent/5' : 'border-line bg-panel hover:border-fg/25 hover:bg-fg/[0.04]'
-              }`}
-            >
-              <span className={`grid size-9 shrink-0 place-items-center rounded-lg border ${on ? 'border-accent/60 text-accent' : 'border-line text-muted'}`}>
-                <Icon size={18} aria-hidden />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className={`truncate text-xs font-extrabold tracking-wider uppercase ${on ? 'text-accent' : 'text-fg/85'}`}>{label}</span>
-                <span className="truncate text-[11px] text-faint">{hint}</span>
-              </span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${on ? 'bg-accent text-on-accent' : 'bg-fg/10 text-fg/70'}`}>{counts[id]}</span>
-            </button>
-          );
-        })}
-      </div>
+      {!lap && sectionTabs}
 
       {/* Filter bar: who sees it, then search and category. */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={`flex min-w-0 flex-wrap items-center ${lap ? 'shrink-0 gap-2' : 'gap-3'}`}>
         <div role="radiogroup" aria-label="Visibility" className="flex gap-1 rounded-lg border border-line bg-panel p-1">
           {VISIBILITY.map(({ id, label }) => (
             <button
@@ -397,7 +461,7 @@ export function NotesPrayersView() {
             </button>
           ))}
         </div>
-        <label className="relative min-w-[14rem] flex-1">
+        <label className={`relative flex-1 ${lap ? 'min-w-[10rem]' : 'min-w-[14rem]'}`}>
           <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, category or text" aria-label="Search entries" className={`${FIELD} pl-9`} />
         </label>
@@ -405,7 +469,7 @@ export function NotesPrayersView() {
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           aria-label="Filter by category"
-          className="h-10 min-w-44 rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm text-fg outline-none focus:border-accent focus:ring-1 focus:ring-accent/40"
+          className="h-10 min-w-0 max-w-full shrink basis-44 rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm text-fg outline-none focus:border-accent focus:ring-1 focus:ring-accent/40"
         >
           <option value="">All categories</option>
           {sectionCategories.map((c) => (
@@ -428,9 +492,9 @@ export function NotesPrayersView() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 items-start gap-5 xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className={lap ? 'grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(11rem,13rem)_minmax(0,1fr)_minmax(0,24rem)] gap-3' : 'grid min-h-0 min-w-0 flex-1 items-start gap-5 xl:grid-cols-[22rem_minmax(0,1fr)]'}>
         {/* The list. Each row shows what the entry is, where it goes, and whether it is on screen now. */}
-        <ul aria-label={sectionInfo.label} className={`${CARD} flex max-h-[calc(100vh-22rem)] min-h-48 flex-col gap-1 overflow-y-auto p-2`}>
+        <ul aria-label={sectionInfo.label} className={`${CARD} flex min-h-48 min-w-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-2 ${lap ? 'min-h-0 self-stretch' : 'max-h-[calc(100vh-22rem)]'}`}>
           {visible.length === 0 && (
             <li className="flex flex-col items-center gap-3 px-4 py-10 text-center">
               <span className="grid size-11 place-items-center rounded-[10px] border border-line text-faint">
@@ -447,17 +511,18 @@ export function NotesPrayersView() {
           {visible.map((n) => {
             const active = current?.id === n.id;
             return (
-              <li key={n.id}>
+              <li key={n.id} className="min-w-0">
                 <button
                   type="button"
+                  data-hub-row
                   onClick={() => setSelectedId(n.id)}
                   aria-current={active ? 'true' : undefined}
-                  className={`flex w-full flex-col gap-1 rounded-lg border-l-[3px] p-3 text-left transition ${
+                  className={`flex w-full min-w-0 flex-col gap-1 overflow-hidden rounded-lg border-l-[3px] text-left transition ${lap ? 'p-2' : 'p-3'} ${
                     active ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5' : 'border-transparent hover:bg-fg/[0.06]'
                   }`}
                 >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-sm font-semibold ${active ? 'text-accent' : 'text-fg'}`}>{stripLanguage(n.title)}{noteLanguage(n.title) && <span className="ml-1.5 rounded border border-fg/20 px-1 py-px align-middle font-mono text-[9px] text-muted">{noteLanguage(n.title)}</span>}</span>
+                  <span className="flex w-full min-w-0 items-center justify-between gap-2 overflow-hidden">
+                    <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${active ? 'text-accent' : 'text-fg'}`}>{stripLanguage(n.title)}{noteLanguage(n.title) && <span className="ml-1.5 rounded border border-fg/20 px-1 py-px align-middle font-mono text-[9px] text-muted">{noteLanguage(n.title)}</span>}</span>
                     {isOnScreen(n) ? (
                       <span className="flex shrink-0 items-center gap-1 rounded-full border border-ok/60 bg-ok/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-ok uppercase">
                         <span className="size-1.5 animate-pulse rounded-full bg-ok" aria-hidden />
@@ -474,11 +539,11 @@ export function NotesPrayersView() {
                       </span>
                     )}
                   </span>
-                  <span className="truncate text-[11px] font-semibold tracking-wider text-muted uppercase">
+                  <span className="block w-full min-w-0 truncate text-[11px] font-semibold tracking-wider text-muted uppercase">
                     {noteCategoryLabel(n.category)}
                     {slotTag(n) && <span className="text-accent/80"> · {slotTag(n)}</span>}
                   </span>
-                  {(n.body || n.sealed) && <span className="line-clamp-2 text-xs text-muted">{bodyText(n)}</span>}
+                  {(n.body || n.sealed) && <span className="line-clamp-2 w-full min-w-0 text-xs break-words text-muted [overflow-wrap:anywhere]">{bodyText(n)}</span>}
                 </button>
               </li>
             );
@@ -487,12 +552,12 @@ export function NotesPrayersView() {
 
         {/* The detail: the entry, its editing controls, and for projectable entries the projection engine. */}
         {current === null ? (
-          <div className="grid min-h-48 place-items-center rounded-[10px] border-2 border-dashed border-fg/20 p-8 text-center text-sm text-muted">
+          <div className={`grid min-h-48 place-items-center rounded-[10px] border-2 border-dashed border-fg/20 p-8 text-center text-sm text-muted ${lap ? 'col-span-2' : ''}`}>
             Choose an entry on the left, or add a new one.
           </div>
         ) : (
-          <article className={`${CARD} flex min-w-0 flex-col gap-5 p-5`}>
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+          <article className={`${CARD} flex min-w-0 flex-col ${lap ? 'col-span-2 min-h-0 gap-2 p-3' : 'gap-5 p-5'}`}>
+            <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line ${lap ? 'shrink-0 pb-2' : 'pb-4'}`}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-accent uppercase">{noteCategoryLabel(current.category)}</span>
@@ -506,7 +571,7 @@ export function NotesPrayersView() {
                     </span>
                   )}
                 </div>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight break-words text-fg">{current.title}</h2>
+                <h2 className={`font-bold tracking-tight break-words text-fg ${lap ? 'mt-1 text-lg leading-snug' : 'mt-2 text-2xl'}`}>{current.title}</h2>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <div role="radiogroup" aria-label="Language tag" className="flex h-9 items-center gap-1 rounded-md border border-fg/15 bg-panel-2 px-1.5">
@@ -547,11 +612,11 @@ export function NotesPrayersView() {
               </div>
             ) : (
               <>
-                <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                <div className={lap ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(15rem,1.25fr)] gap-3' : 'grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'}>
                   {/* The text and its controls. The text is edited in the dialog; the style and the breaks fold away. */}
-                  <div className="flex min-w-0 flex-col gap-3">
+                  <div className={`flex min-w-0 flex-col gap-3 ${lap ? 'min-h-0 gap-2 overflow-y-auto' : ''}`}>
                     <span className={LABEL}>Content</span>
-                    <ScrollFadeBox text={bodyText(current)} key={current.id} />
+                    <ScrollFadeBox text={bodyText(current)} key={current.id} fill={lap} />
 
                     <details className="group rounded-lg border border-line bg-fg/[0.03]">
                       <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -574,7 +639,7 @@ export function NotesPrayersView() {
                   </div>
 
                   {/* The live sanctuary projection engine: output target, theme, the 16:9 canvas and its slides. */}
-                  <div className="flex min-w-0 flex-col gap-3 2xl:sticky 2xl:top-5 2xl:max-h-[calc(100vh-9rem)] 2xl:overflow-y-auto">
+                  <div className={`flex min-w-0 flex-col gap-3 ${lap ? 'min-h-0 gap-2 overflow-y-auto' : '2xl:sticky 2xl:top-5 2xl:max-h-[calc(100vh-9rem)] 2xl:overflow-y-auto'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={LABEL}>Sanctuary projection</span>
                       <div role="radiogroup" aria-label="Output target" className="flex gap-1 rounded-lg border border-line bg-panel-2 p-0.5">
@@ -609,30 +674,7 @@ export function NotesPrayersView() {
                       </p>
                     )}
 
-                    {target === 'full' && (
-                      <div role="radiogroup" aria-label="Slide theme" className="flex flex-wrap gap-1.5">
-                        {THEMES.map((th) => {
-                          const on = themeOf(current.style) === th.id;
-                          return (
-                            <button
-                              key={th.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={on}
-                              onClick={() => changeStyle(current, { bgColor: th.bg, textColor: th.fg })}
-                              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                on ? 'border-accent bg-accent/15 text-fg' : 'border-fg/15 bg-panel-2 text-fg/75 hover:border-fg/30 hover:text-fg'
-                              }`}
-                            >
-                              <span aria-hidden className="grid size-4 place-items-center rounded-sm border border-fg/20 text-[9px] font-black" style={{ background: th.bg, color: th.fg }}>
-                                A
-                              </span>
-                              {th.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {!lap && themeRow}
 
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] text-faint">{target === 'full' ? 'Congregation projector · 16:9' : 'Live stream / confidence monitor · 16:9'}</span>
@@ -678,21 +720,22 @@ export function NotesPrayersView() {
                         <span className="ml-1 hidden font-mono text-[10px] text-faint 2xl:inline" aria-hidden>← / →</span>
                       </div>
                     )}
+                    {lap && themeRow}
                     {target === 'full' && tooLong && <p role="alert" className="text-sm text-danger">A slide is too long for the screen, even at the smallest size. Split it further.</p>}
                   </div>
                 </div>
 
                 {/* The sanctuary dock stays at the bottom of the window while the page scrolls, so Stage and Take live are never below the fold. */}
-                <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-1 flex flex-nowrap items-center gap-3 rounded-b-[10px] border-t border-line bg-panel px-5 py-3">
-                  <label className="flex shrink-0 items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+                <div className={lap ? 'z-10 flex shrink-0 flex-nowrap items-center gap-2 border-t border-line bg-panel pt-2' : 'sticky bottom-0 z-10 -mx-5 -mb-5 mt-1 flex flex-nowrap items-center gap-3 rounded-b-[10px] border-t border-line bg-panel px-5 py-3'}>
+                  <label className="flex min-w-0 shrink-[2] items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
                     {tGoLive('blockLabel')}
-                    <select value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className="h-9 min-w-[10.5rem] flex-1 truncate rounded-md border border-fg/15 bg-panel-2 px-2 text-sm text-fg normal-case outline-none focus:border-accent">
+                    <select value={block} onChange={(e) => setBlock(e.target.value as LiturgicalBlock)} className="h-9 min-w-[5rem] flex-1 truncate rounded-md border border-fg/15 bg-panel-2 px-2 text-sm text-fg normal-case outline-none focus:border-accent">
                       {BLOCKS.map((b) => (
                         <option key={b.id} value={b.id}>{pt(b.titleKey)}</option>
                       ))}
                     </select>
                   </label>
-                  <label className="flex min-w-[14rem] max-w-[28rem] flex-1 items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-muted uppercase">
+                  <label className={`flex flex-1 items-center gap-2 ${lap ? 'min-w-0' : 'min-w-[14rem] max-w-[28rem]'} text-[10px] font-bold tracking-[0.14em] text-muted uppercase`}>
                     Plan
                     <select
                       value={planId ?? ''}
@@ -722,10 +765,10 @@ export function NotesPrayersView() {
                       </button>
                     )}
                     <button type="button" onClick={stage} className={`${PILL} h-10 px-4`} title="Preloads the slide into the operator preview. Nothing shows on the screen yet. (Ctrl+Shift+S)">
-                      Stage <kbd className={`${KBD} hidden 2xl:inline`}>Ctrl+Shift+S</kbd>
+                      Stage <kbd className={`${KBD} hidden min-[1500px]:inline`}>Ctrl+Shift+S</kbd>
                     </button>
                     <button type="button" onClick={takeLive} className={LIVE_BUTTON} title="Shows it on the sanctuary screens now (Ctrl+Enter)">
-                      <Presentation size={14} aria-hidden /> Take live <kbd className={`${LIVE_KBD} hidden 2xl:inline`}>Ctrl+Enter</kbd>
+                      <Presentation size={14} aria-hidden /> Take live <kbd className={`${LIVE_KBD} hidden min-[1500px]:inline`}>Ctrl+Enter</kbd>
                     </button>
                   </div>
                 </div>
@@ -751,7 +794,7 @@ export function NotesPrayersView() {
 
 /** Where a full-screen entry is split into slides: automatically, by hand between lines, or not at all. It folds away until it is needed. */
 /** Read-only text box. The bottom fade lives on a non-scrolling wrapper so it stays pinned to the box edge, and it is hidden once scrolled to the end. */
-function ScrollFadeBox({ text }: { text: string }) {
+function ScrollFadeBox({ text, fill = false }: { text: string; fill?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const measure = () => {
@@ -760,8 +803,8 @@ function ScrollFadeBox({ text }: { text: string }) {
   };
   useEffect(measure, [text]);
   return (
-    <div className="relative">
-      <div ref={ref} onScroll={measure} tabIndex={0} aria-label="Content text" className="max-h-64 overflow-y-auto rounded-lg border border-line bg-panel-2 px-4 py-4 text-sm leading-relaxed whitespace-pre-line text-fg/90 normal-case [overflow-wrap:anywhere]">
+    <div className={`relative ${fill ? 'min-h-28 flex-1' : ''}`}>
+      <div ref={ref} onScroll={measure} tabIndex={0} aria-label="Content text" className={`${fill ? 'absolute inset-0' : 'max-h-64'} overflow-y-auto rounded-lg border border-line bg-panel-2 px-4 py-4 text-sm leading-relaxed whitespace-pre-line text-fg/90 normal-case [overflow-wrap:anywhere]`}>
         {text}
       </div>
       {more && <div aria-hidden className="pointer-events-none absolute inset-x-px bottom-px h-8 rounded-b-lg bg-gradient-to-t from-panel-2 to-transparent" />}

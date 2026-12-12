@@ -39,6 +39,25 @@ export function filterBooks(books, query) {
 export const listedBooks = (books, query, testament) =>
   squash(query) ? filterBooks(books, query) : books.filter((b) => b.testament === testament);
 
+/** A book the translation actually contains. Books from a translation that does not report availability count as there. */
+export const isBookAvailable = (book) => book?.available !== false;
+
+/** The first book of a list that the translation contains, or null. */
+export const firstAvailableBook = (books) => books.find(isBookAvailable) ?? null;
+
+/**
+ * Where the reader should be once `books` (of the chosen translation) are known: the same place when its book is there, else the first book
+ * the translation has, at chapter 1 (Matthew 1 for a New Testament only translation). `moved` says it changed, so the reader can tell the operator.
+ * Returns null while there are no books to judge by.
+ */
+export function resolvePlace(books, bookNumber, chapter) {
+  const first = firstAvailableBook(books);
+  if (!first) return null;
+  const here = books.find((b) => b.number === bookNumber);
+  if (here && isBookAvailable(here)) return { bookNumber, chapter, testament: here.testament, moved: false };
+  return { bookNumber: first.number, chapter: 1, testament: first.testament, moved: true, bookName: first.name };
+}
+
 /** The Plan list by date, earliest first, the day's Holy Masses in the order they are celebrated. */
 export const plansByDate = (plans) => sortMassSchedules(plans, 'asc');
 

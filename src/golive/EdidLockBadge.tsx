@@ -186,7 +186,7 @@ export function EdidLockBadge() {
         aria-expanded={open}
         aria-haspopup="dialog"
         title={hintFor(t, role)}
-        className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-bold tracking-wider uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${LOOK[role.state]}`}
+        className={`inline-flex h-9 short:h-7 items-center gap-2 rounded-full border px-3 text-xs font-bold tracking-wider uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${LOOK[role.state]}`}
       >
         <Icon size={15} aria-hidden />
         <span role="status" aria-live="polite">
@@ -194,7 +194,7 @@ export function EdidLockBadge() {
         </span>
       </button>
       {open && (
-        <div role="dialog" aria-label={t('edidLockHeading')} className="absolute top-12 right-0 z-40 w-96 rounded-[10px] border border-line bg-surface p-4 text-fg shadow-xl">
+        <div role="dialog" aria-label={t('edidLockHeading')} className="absolute top-12 short:top-9 right-0 z-40 w-96 rounded-[10px] border border-line bg-surface p-4 text-fg shadow-xl">
           <div className="mb-2 text-[11px] font-semibold tracking-wider text-muted uppercase">{t('edidLockHeading')}</div>
           <EdidLockPanel status={status} />
         </div>

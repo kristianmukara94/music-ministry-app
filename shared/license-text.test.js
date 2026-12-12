@@ -199,13 +199,12 @@ test('the Open-Source & Content Notices toggle sits below the EULA and opens the
 
 // ── Sidebar footer ─────────────────────────────────────────────────────────
 
-test('the sidebar footer is the short sponsored line, which fits the 288px sidebar without an ellipsis', () => {
+test('the sidebar footer is the short sponsored line, whole in its tooltip when the 220px sidebar cuts it short', () => {
   assert.equal(FOOTER_TEXT, 'APCCMMA · Sponsored Ministry License');
-  // The footer's line box is 288px less the sidebar's px-2 and its own px-3: 248px. At 10px with tracking-wide a glyph averages under 6.2px,
-  // so 40 characters is the most that fits at every width from 1366px to 1920px (the sidebar does not grow with the window).
   assert.ok(FOOTER_TEXT.length <= 40, `${FOOTER_TEXT.length} characters`);
   const side = read('src/operator/Sidebar.tsx');
-  assert.match(side, /'w-\[76px\]' : 'w-\[288px\]'/);
+  // 220px full, a 56px icon rail when folded (Ctrl+B).
+  assert.match(side, /'w-\[56px\]' : 'w-\[220px\]'/);
   assert.match(side, /title=\{FOOTER_TEXT\}/);
   assert.match(side, /className="mt-1 truncate border-t border-fg\/\[0\.08\] px-3 pt-2 pb-1 text-center text-\[10px\] tracking-wide/);
 });

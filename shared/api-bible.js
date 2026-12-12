@@ -9,6 +9,9 @@ export const API_BIBLE_BASE = 'https://rest.api.bible/v1';
 /** The reader's offline message for an uncached chapter. The service throws exactly this text, and the reader shows it inline. */
 export const NOT_CACHED_MESSAGE = 'Chapter not cached yet — connect to internet or switch to an offline translation';
 
+/** Shown calmly in the reader when the open book or chapter is not part of the chosen translation. */
+export const NOT_IN_TRANSLATION_MESSAGE = 'This book or chapter is not included in the selected translation.';
+
 /** What Settings shows when a key works but has no Bibles enabled. */
 export const NO_BIBLES_MESSAGE =
   'Connected! No Bibles are enabled on this key yet. Add translations under your App settings at api.bible, then click Refresh Versions.';
@@ -180,6 +183,15 @@ export function chapterUrl(apiBibleId, chapterIdText) {
 
 /** The request that lists a book's chapters, used by the full-Bible download to know each book's real length. */
 export const bookChaptersUrl = (apiBibleId, code) => `${API_BIBLE_BASE}/bibles/${ENC(apiBibleId)}/books/${ENC(code)}/chapters`;
+
+/** The request that lists the books a Bible really contains. A partial Bible (New Testament only, say) answers with fewer than 73. */
+export const booksUrl = (apiBibleId) => `${API_BIBLE_BASE}/bibles/${ENC(apiBibleId)}/books`;
+
+/** The USFM codes in a `bibles/{id}/books` reply. */
+export function parseBookCodes(body) {
+  const rows = Array.isArray(body?.data) ? body.data : [];
+  return rows.map((r) => String(r?.id ?? '').toUpperCase()).filter(Boolean);
+}
 
 /** The chapter numbers in a `books/{id}/chapters` reply, in order. The `intro` entry is dropped. */
 export function parseChapterList(body) {

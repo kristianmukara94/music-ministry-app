@@ -102,8 +102,16 @@ export function StageMonitors({
       <div className="grid grid-cols-1 gap-4 @2xl/monitors:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <figure className="flex min-w-0 flex-col gap-2">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className={`${EYEBROW} min-w-0 truncate text-accent`}>{t('consoleProgram')}</span>
-            <span className="flex shrink-0 flex-nowrap items-center gap-2">
+            {/* The title never truncates: the label is short, and the counter is a pill beside it. The buttons wrap under it first. */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={`${EYEBROW} shrink-0 whitespace-nowrap text-accent`}>{t('consoleCurrentSlide')}</span>
+              {counter && (
+                <span data-slide-counter className="rounded-full border border-line bg-panel-2 px-2 py-px font-mono text-[11px] text-muted tabular-nums">
+                  {counter}
+                </span>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
               <ShortcutsPopover />
               {onEditLive && (
                 <button type="button" onClick={onEditLive} title={t('consoleEditLiveTip')} aria-keyshortcuts="E" className={LINK}>
@@ -111,7 +119,6 @@ export function StageMonitors({
                   {t('consoleEditLive')}
                 </button>
               )}
-              {counter && <span className="font-mono text-[11px] text-muted tabular-nums">{counter}</span>}
             </span>
           </figcaption>
           <div className={MONITOR} data-program-monitor>
@@ -152,8 +159,8 @@ export function StageMonitors({
         </figure>
         <figure className="flex min-w-0 flex-col gap-2">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className={`${EYEBROW} min-w-0 truncate text-muted`}>{t('consolePreview')}</span>
-            <span className="flex shrink-0 flex-nowrap items-center gap-2">
+            <span className={`${EYEBROW} shrink-0 whitespace-nowrap text-muted`}>{t('consoleNextSlide')}</span>
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
               {onEditNext && (
                 <button type="button" onClick={onEditNext} title={t('consoleEditNextTip')} className={LINK}>
                   <Pencil size={11} aria-hidden />

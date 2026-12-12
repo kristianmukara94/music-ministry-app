@@ -18,9 +18,14 @@ export function setupBible(db, { packDir = null } = {}) {
   const handle = (channel, fn) => ipcMain.handle(`bible:${channel}`, (_event, ...args) => fn(...args));
 
   handle('getTranslations', () => service.getTranslations());
-  handle('getBooks', (translationId) => service.getBooks(translationId));
+  handle('getBooks', async (translationId) => {
+    // Ask which books an API.Bible edition really has, but never let a slow or dead connection hold the list up for long.
+    await Promise.race([service.refreshBooks(translationId).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+    return service.getBooks(translationId);
+  });
   handle('getChapters', (translationId, bookNumber) => service.getChapters(translationId, bookNumber));
-  handle('getVerses', (translationId, bookNumber, chapter) => service.getVerses(translationId, bookNumber, chapter));
+  // Answers `{ ok, verses }` or `{ ok: false, reason, message }`; it does not throw, so no raw IPC error text reaches the reader.
+  handle('getVerses', (translationId, bookNumber, chapter) => service.getVersesResult(translationId, bookNumber, chapter));
   handle('search', (input) => service.search(input));
 
   // The operator picks their own NABRE pack (nabre.json). Its text is never shipped with the app.

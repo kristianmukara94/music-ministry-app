@@ -202,7 +202,7 @@ export function GoLiveConsole() {
   const massOptions = useMemo(() => plans ?? [], [plans]);
 
   return (
-    <div className="@container/pw flex flex-col gap-5 p-5 pb-10">
+    <div className="@container/pw flex flex-col gap-5 p-5 pb-[calc(2.5rem+var(--floating-program-h,0px))] short:gap-3 short:p-3 short:pb-[calc(1.5rem+var(--floating-program-h,0px))]">
       {/* The console bar: what to run, what is picked, and Go live. The same bar as the Praise & Worship module. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label={t('consoleViews')} className="flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-1">
@@ -310,10 +310,10 @@ export function GoLiveConsole() {
       </div>
 
       {/* The booth's system strip: projector, display lock, watchdog and Force Failover, on their own row under the console bar. */}
-      <div className="-mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel/60 px-2 py-1.5">
+      <div className="-mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel/60 px-2 py-1.5 short:-mt-1 short:gap-1.5 short:py-0.5">
         {/* The projector at a glance. What is on screen is in its tooltip and its label for screen readers. */}
         <span
-          className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-bold tracking-wider uppercase ${PILL[projector]}`}
+          className={`inline-flex h-9 short:h-7 items-center gap-2 rounded-full border px-3 text-xs font-bold tracking-wider uppercase ${PILL[projector]}`}
           role="status"
           title={`${t('onScreen')}: ${onAir ?? t('nothingOnScreen')}`}
           aria-label={`${pillWord}. ${t('onScreen')}: ${onAir ?? t('nothingOnScreen')}`}

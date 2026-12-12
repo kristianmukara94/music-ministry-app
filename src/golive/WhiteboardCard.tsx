@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, FileUp, Folder, Inbox, Layers, ListPlus, Monitor, Pencil, Plus } from 'lucide-react';
 import { deckSlice, decksOf, type PictureDeck } from '../../shared/flow-insert.js';
 import { bridge } from '../live/bridge';
@@ -11,6 +11,7 @@ import { listWhiteboardFolders, listWhiteboardSlides, projectWhiteboardSlide } f
 import type { WhiteboardFolder, WhiteboardSlide } from '../whiteboard/types';
 import { TargetSlotSelectorModal } from '../whiteboard/TargetSlotSelectorModal';
 import { LiveSlideEditor } from './LiveSlideEditor';
+import { onRevealWhiteboard } from './whiteboardReveal';
 import type { GoLiveT } from './strings';
 
 const CARD = 'rounded-[10px] border border-line bg-panel';
@@ -44,6 +45,16 @@ export function WhiteboardCard({ t, defaultOpen = false }: { t: GoLiveT; default
   const [editingId, setEditingId] = useState<number | null>(null);
   // The drawer: folded by default on Go Live, so the lineup, the monitors, Jump to Cue and the slide editor stay in one screen.
   const [drawerOpen, setDrawerOpen] = useState(defaultOpen);
+  const sectionRef = useRef<HTMLElement>(null);
+  // The transport bar's Whiteboard pill: open the drawer, then bring the card to the top of the pane once it has its full height.
+  useEffect(
+    () =>
+      onRevealWhiteboard(() => {
+        setDrawerOpen(true);
+        window.setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }),
+    [],
+  );
   const liveFrame = useLive((s) => s.state.projector.live);
   const projectorOn = useLive((s) => s.state.outputs.projector);
 
@@ -225,7 +236,7 @@ export function WhiteboardCard({ t, defaultOpen = false }: { t: GoLiveT; default
   const anyLive = all.some(isLive);
 
   return (
-    <section aria-labelledby="whiteboard-card-heading" className={`${CARD} flex min-w-0 flex-col ${drawerOpen ? 'gap-4 p-4 md:p-5' : 'gap-0 px-4 py-2'}`}>
+    <section ref={sectionRef} data-whiteboard-card aria-labelledby="whiteboard-card-heading" className={`${CARD} flex min-w-0 flex-col ${drawerOpen ? 'gap-4 p-4 md:p-5' : 'gap-0 px-4 py-2'}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 id="whiteboard-card-heading" className="text-lg font-bold tracking-tight text-fg">

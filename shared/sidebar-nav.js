@@ -1,4 +1,4 @@
-// The left sidebar's pure logic: which navigation item is current, the Alt+1…Alt+4 page keys, the lineup count on Go Live, and what each
+// The left sidebar's pure logic: which navigation item is current, the Alt+1…Alt+8 page keys, the lineup count on Go Live, and what each
 // footer output pill shows and does. No imports, so it runs in Electron, the browser and Node alike.
 
 /**
@@ -12,8 +12,11 @@ export function activeNavKey(view) {
   return view;
 }
 
-/** The pages with a number key, in working order: Alt+1 Service Console, Alt+2 Go Live, Alt+3 Song Lyrics, Alt+4 Planner. */
-export const NAV_HOTKEYS = Object.freeze({ dashboard: 1, goLive: 2, lyrics: 3, planner: 4 });
+/**
+ * The pages with a number key, in working order: Alt+1 Service Console, Alt+2 Go Live, Alt+3 Song Lyrics, Alt+4 Planner, Alt+5 Lectionary,
+ * Alt+6 Bible, Alt+7 Rosary, Alt+8 Liturgical Content Hub.
+ */
+export const NAV_HOTKEYS = Object.freeze({ dashboard: 1, goLive: 2, lyrics: 3, planner: 4, lectionary: 5, bible: 6, rosary: 7, notes: 8 });
 
 /** A page's key as it is printed and stored ("Alt+2"), or null for a page without one. */
 export function navHotkeyCombo(view) {

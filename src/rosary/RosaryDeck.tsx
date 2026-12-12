@@ -39,8 +39,14 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 // The same surfaces as the dashboard: cards on the panel colour, hairline borders, dark ghost buttons, an accent focus ring.
 const CARD = 'rounded-[10px] border border-line bg-panel';
 /** A card of the left column: tight enough that all four fit a 900p screen without scrolling. */
-const SIDE_CARD = `${CARD} px-3 py-2.5 short:py-2`;
+const SIDE_CARD_BASE = `${CARD} px-3 py-2.5 short:px-2.5 short:py-1.5`;
+const SIDE_CARD = `${SIDE_CARD_BASE} shrink-0`;
 const LABEL = 'text-[11px] font-semibold tracking-wider text-muted uppercase';
+/** How long a key press keeps its on-screen button lit. */
+const FLASH_MS = 220;
+type FlashKey = 'prev' | 'next' | 'take';
+/** The lit look of a button the operator just pressed from the keyboard. */
+const FLASHED = '!border-accent !bg-accent !text-on-accent scale-[0.96] shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_45%,transparent)]';
 const button =
   'flex h-10 items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-xs font-semibold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -76,6 +82,16 @@ export function RosaryDeck() {
   const [style, setStyle] = useState<TextStyle>(loadDeckStyle);
   // The slide of a long prayer that is showing (0-based), and how prayers are split. The split settings live in Settings.
   const [chunk, setChunk] = useState(lastPlace?.chunk ?? 0);
+  // The Style popover, and the button a key press has just lit (so the operator sees the keyboard land).
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [flash, setFlash] = useState<FlashKey | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  const pulse = (key: FlashKey) => {
+    window.clearTimeout(flashTimer.current);
+    setFlash(key);
+    flashTimer.current = window.setTimeout(() => setFlash(null), FLASH_MS);
+  };
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   const [options, setOptions] = useState<ChunkOptions>(loadChunkOptions);
   // The optional prayers, the bead tracker and the default background, all set in Settings.
   const [presentation, setPresentation] = useState<RosaryPresentation>(loadPresentation);
@@ -264,14 +280,19 @@ export function RosaryDeck() {
     const onKey = (e: KeyboardEvent) => {
       if (useUi.getState().paletteOpen) return;
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+      // Buttons and sliders inside the Style popover keep Space and the arrows for themselves.
+      if ((e.target as HTMLElement).closest('[data-rosary-style]')) return;
       if (e.key === ' ' || e.key === 'ArrowRight') {
         e.preventDefault();
+        pulse('next');
         stepSlide(1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        pulse('prev');
         stepSlide(-1);
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        pulse('take');
         take();
       } else {
         return;
@@ -282,6 +303,38 @@ export function RosaryDeck() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // Quick Jump (Ctrl+K) can open the deck at a section: the introduction, a decade, or the closing prayers. Taken once the text has loaded.
+  const pendingJump = useUi((s) => s.pendingFocus);
+  useEffect(() => {
+    if (pendingJump?.kind !== 'rosary' || !mysteries) return;
+    setUi({ pendingFocus: null });
+    const decade = /^decade-([1-5])$/.exec(pendingJump.section)?.[1];
+    const closing = closingPrayers(sequence)[0];
+    const start =
+      pendingJump.section === 'intro' ? positionOfIntro()
+      : decade ? positionOfDecade(Number(decade), sequence)
+      : pendingJump.section === 'closing' && closing ? positionOfClosing(closing, sequence)
+      : null;
+    if (start !== null) goTo(start);
+  }, [pendingJump, mysteries]);
+
+  // The Style popover closes on Escape and on a click anywhere outside it.
+  useEffect(() => {
+    if (!styleOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-rosary-style], [data-rosary-style-toggle]')) setStyleOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStyleOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [styleOpen]);
 
   /** The sections a phone can pick: the introduction, each decade, then the closing prayers, with the step each starts at. */
   const remoteSections = () => {
@@ -403,8 +456,10 @@ export function RosaryDeck() {
         </div>
       </header>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-2.5 short:gap-2">
+      <div className="grid items-start gap-5 min-[1000px]:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)] short:gap-3">
+        {/* From 1000px the controls are a column the height of the window: Mysteries, Prayers and Background keep their size and only the
+            Sections list scrolls inside its card, so all four stay in view on a 768px laptop (614px at 125% scaling). */}
+        <aside className="flex flex-col gap-2.5 short:gap-1.5 min-[1000px]:sticky min-[1000px]:top-2 min-[1000px]:max-h-[calc(100vh-11rem)]">
           <div className={SIDE_CARD}>
             <h2 className={`${LABEL} mb-1`}>{t('setHeading')}</h2>
             <div role="tablist" className="flex flex-col gap-0.5">
@@ -415,7 +470,7 @@ export function RosaryDeck() {
                   role="tab"
                   aria-selected={type === m}
                   onClick={() => changeType(m)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm font-semibold transition ${
+                  className={`flex items-center justify-between gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm font-semibold transition short:py-0.5 ${
                     type === m
                       ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 text-accent'
                       : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -462,9 +517,9 @@ export function RosaryDeck() {
             </div>
           </div>
 
-          <div className={SIDE_CARD}>
-            <h2 className={`${LABEL} mb-1`}>{t('sectionsHeading')}</h2>
-            <ol className="flex flex-col gap-0.5">
+          <div className={`${SIDE_CARD_BASE} flex min-h-[7.5rem] min-w-0 shrink flex-col`}>
+            <h2 className={`${LABEL} mb-1 shrink-0`}>{t('sectionsHeading')}</h2>
+            <ol className="flex min-h-0 flex-col gap-0.5 min-[1000px]:overflow-y-auto" data-testid="rosary-sections">
               {sections.map((s, index) => {
                 // A section is finished once the next one has begun.
                 const done = !s.active && position >= (sections[index + 1]?.start ?? Number.POSITIVE_INFINITY);
@@ -474,7 +529,7 @@ export function RosaryDeck() {
                       type="button"
                       aria-current={s.active ? 'step' : undefined}
                       onClick={() => goTo(s.start)}
-                      className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm transition ${
+                      className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm transition short:py-0.5 ${
                         s.active
                           ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 font-semibold text-accent'
                           : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -509,7 +564,7 @@ export function RosaryDeck() {
           </div>
         </aside>
 
-        <section className={`${CARD} @container flex min-w-0 flex-col gap-5 p-6`}>
+        <section className={`${CARD} @container flex min-w-0 flex-col gap-5 p-6 short:gap-3 short:p-4`}>
           {/* Where the prayer is: the section, how far through the whole rosary, and whether it is on the screen. */}
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -545,10 +600,10 @@ export function RosaryDeck() {
             {/* The card carries the slide's background colour, face, colour and alignment. */}
             {/* The operator text is a fixed size and scrolls inside its card. The chosen font size applies only to the projector and mirror. */}
             <div
-              className="flex min-h-[260px] max-h-[52vh] flex-col justify-center overflow-y-auto rounded-[10px] border border-fg/15 bg-panel-2 px-8 py-10"
+              className="flex min-h-[260px] max-h-[52vh] flex-col justify-center overflow-y-auto rounded-[10px] border border-fg/15 bg-panel-2 px-8 py-10 short:min-h-[150px] short:max-h-[34vh] short:px-6 short:py-5"
               style={{ backgroundColor: previewStyle?.bgColor }}
             >
-              <p className="mb-3 text-[11px] font-semibold tracking-wider text-accent uppercase">{frame.prayer}</p>
+              <p className="mb-3 text-[11px] font-semibold tracking-wider text-accent uppercase short:mb-1.5">{frame.prayer}</p>
               <p
                 className="slide-face text-3xl leading-relaxed whitespace-pre-line text-fg"
                 style={{
@@ -560,7 +615,7 @@ export function RosaryDeck() {
                 {frame.text || t('noText')}
               </p>
               {fallback && <p className="mt-3 text-xs text-muted">{t('fallbackNote')}</p>}
-              {upNext && <p className="mt-6 truncate text-xs text-muted">Up next: {upNext}</p>}
+              {upNext && <p className="mt-6 truncate text-xs text-muted short:mt-2">Up next: {upNext}</p>}
             </div>
           </div>
 
@@ -607,25 +662,28 @@ export function RosaryDeck() {
           )}
 
           {/* Moving through the rosary. Next is the key used most. Once live, Take Live becomes the status and Clear sits beside it. */}
-          <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-            <button type="button" onClick={() => stepSlide(-1)} disabled={!neighbour(-1)} className={`${button} h-11`}>
+          <div
+            data-testid="rosary-actions"
+            className="sticky bottom-0 z-10 -mx-6 -mb-6 mt-auto flex flex-wrap items-center gap-3 rounded-b-[10px] border-t border-line bg-panel px-6 py-3 short:-mx-4 short:-mb-4 short:gap-2 short:px-4 short:py-2"
+          >
+            <button type="button" onClick={() => stepSlide(-1)} disabled={!neighbour(-1)} aria-keyshortcuts="ArrowLeft" className={`${button} h-11 short:h-10 ${flash === 'prev' ? FLASHED : ''}`}>
               <ChevronLeft size={15} aria-hidden /> {t('previous')}
             </button>
-            <button type="button" onClick={() => stepSlide(1)} disabled={!neighbour(1)} className={`${button} h-11 px-6`}>
+            <button type="button" onClick={() => stepSlide(1)} disabled={!neighbour(1)} aria-keyshortcuts="Space ArrowRight" className={`${button} h-11 px-6 short:h-10 ${flash === 'next' ? FLASHED : ''}`}>
               {t('next')} <ChevronRight size={15} aria-hidden />
             </button>
             {isLive ? (
               <>
                 <span
                   role="status"
-                  className={`flex h-11 items-center gap-2 rounded-md border px-5 text-xs font-extrabold tracking-wider uppercase ${
+                  className={`flex h-11 items-center gap-2 rounded-md border px-5 text-xs font-extrabold tracking-wider uppercase transition short:h-10 ${
                     paused ? 'border-warn/60 bg-warn/15 text-warn' : 'border-ok/60 bg-ok/15 text-ok'
-                  }`}
+                  } ${flash === 'take' ? 'scale-[0.96] ring-2 ring-accent' : ''}`}
                 >
                   <span className={`size-2 rounded-full ${paused ? 'bg-warn' : 'animate-pulse bg-ok'}`} aria-hidden />
                   {paused ? t('paused') : t('following')}
                 </span>
-                <button type="button" onClick={() => dispatch({ type: 'projector/clear' })} className={`${button} h-11`}>
+                <button type="button" onClick={() => dispatch({ type: 'projector/clear' })} className={`${button} h-11 short:h-10`}>
                   <MonitorX size={15} aria-hidden /> {t('clearScreen')}
                 </button>
               </>
@@ -633,38 +691,54 @@ export function RosaryDeck() {
               <button
                 type="button"
                 onClick={take}
-                className="flex h-11 items-center gap-2 rounded-md border border-accent bg-accent px-5 text-xs font-extrabold tracking-wider text-on-accent uppercase shadow-md transition hover:brightness-110"
+                aria-keyshortcuts="Enter"
+                className={`flex h-11 items-center gap-2 rounded-md border border-accent bg-accent px-5 text-xs font-extrabold tracking-wider text-on-accent uppercase shadow-md transition hover:brightness-110 short:h-10 ${flash === 'take' ? 'scale-[0.96] ring-2 ring-fg brightness-125' : ''}`}
               >
                 <Presentation size={15} aria-hidden /> {t('takeLive')}
               </button>
             )}
             {/* Back to the first introductory prayer, ready for the next rosary. A live projector follows, as with any step. */}
-            <button type="button" onClick={() => goTo(positionOfIntro())} disabled={position === 0 && chunk === 0} className={`${button} h-11`}>
+            <button type="button" onClick={() => goTo(positionOfIntro())} disabled={position === 0 && chunk === 0} className={`${button} h-11 short:h-10`}>
               <RotateCcw size={15} aria-hidden /> {t('reset')}
             </button>
+            {/* The slide style is set once and kept, so it opens as a popover over the stage instead of pushing the buttons down. */}
+            <div className="relative">
+              <button
+                type="button"
+                data-rosary-style-toggle
+                aria-expanded={styleOpen}
+                aria-controls="rosary-style-popover"
+                onClick={() => setStyleOpen((o) => !o)}
+                className={`${button} h-11 short:h-10 ${styleOpen ? '!border-accent !text-accent' : ''}`}
+              >
+                {t('styleHeading')} <ChevronDown size={15} className={`transition ${styleOpen ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {styleOpen && (
+                <div
+                  id="rosary-style-popover"
+                  role="group"
+                  aria-label={t('styleHeading')}
+                  data-rosary-style
+                  data-no-drag-scroll
+                  className="absolute bottom-full left-0 z-30 mb-2 flex max-h-[min(60vh,26rem)] w-[min(28rem,calc(100vw-3rem))] flex-col gap-3 overflow-y-auto rounded-[10px] border border-line-strong bg-surface p-3 shadow-2xl"
+                >
+                  <StyleToolbar style={style} onChange={changeStyle} />
+                  <ColorField
+                    label={t('backgroundColor')}
+                    prefix={t('backgroundColor')}
+                    value={style.bgColor}
+                    presets={BACKGROUND_COLORS}
+                    onChange={(hex) => changeStyle({ bgColor: hex })}
+                    clearLabel={t('noColor')}
+                    hint={bgSelected ? 'Background image active' : undefined}
+                  />
+                </div>
+              )}
+            </div>
             {/* A system face, so the two arrows stay clearly arrows at this size. */}
-            <p className="ml-auto text-xs text-faint" style={{ fontFamily: 'var(--font-sans), "Segoe UI Symbol"' }}>{t('hotkeys')}</p>
+            <p className="ml-auto text-xs text-faint max-[1279px]:hidden" style={{ fontFamily: 'var(--font-sans), "Segoe UI Symbol"' }}>{t('hotkeys')}</p>
           </div>
 
-          {/* The slide style is set once and kept, so it stays folded away until it is needed. */}
-          <details className="group border-t border-line pt-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-md [&::-webkit-details-marker]:hidden">
-              <span className={LABEL}>{t('styleHeading')}</span>
-              <ChevronDown size={16} className="text-muted transition group-open:rotate-180" aria-hidden />
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              <StyleToolbar style={style} onChange={changeStyle} />
-              <ColorField
-                label={t('backgroundColor')}
-                prefix={t('backgroundColor')}
-                value={style.bgColor}
-                presets={BACKGROUND_COLORS}
-                onChange={(hex) => changeStyle({ bgColor: hex })}
-                clearLabel={t('noColor')}
-                hint={bgSelected ? 'Background image active' : undefined}
-              />
-            </div>
-          </details>
         </section>
       </div>
     </section>
