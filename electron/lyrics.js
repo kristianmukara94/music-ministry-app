@@ -181,7 +181,8 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
   const songCategories = createSongCategoryService(db);
   const q = {
     list: db.prepare(`
-      SELECT h.id, h.title, h.composer, h.category, h.language, h.musical_key AS musicalKey, h.song_category AS songCategory, h.primary_category AS primaryCategory,
+      SELECT h.id, h.title, h.composer, h.category, h.language, h.musical_key AS musicalKey, h.hymnal_code AS hymnalCode,
+             h.song_category AS songCategory, h.primary_category AS primaryCategory,
              h.categories_json AS categoriesJson, COALESCE(h.font_scale_wide, h.font_scale) AS fontScale,
              (SELECT COUNT(*) FROM hymn_stanzas s WHERE s.hymn_id = h.id) AS stanzaCount
       FROM hymns h

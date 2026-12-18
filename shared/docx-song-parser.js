@@ -3,6 +3,7 @@
 // capitals as long paragraphs (often padded with spaces instead of line breaks), and the flow is written as cues such as "(REPEAT CHORUS 2x)".
 // Pure apart from the optional JSZip read, so the renderer, the review modal and the tests share the same rules.
 import { MAX_STANZAS, toTaggedLyrics } from './lyrics-parser.js';
+import { splitSongbookNumber, tidyTitle, titleProblem } from './song-title.js';
 
 /** The fewest and most lines a projector slide gets when a long stanza is broken up. */
 export const SLIDE_MIN_LINES = 2;
@@ -543,10 +544,14 @@ const lineKey = (s) => normalizeTitle(String(s ?? '').replace(MULTIPLIER, ''));
 
 /** The title a paragraph would give, or null when it cannot be a title (a section marker, a cue, a lyric too long, a repeat mark…). */
 function titleCandidate(text) {
-  const lines = normalizeSpacing(text).split('\n').filter(Boolean);
+  let lines = normalizeSpacing(text).split('\n').filter(Boolean);
+  // "ALELUYA<tab>37": normalizeSpacing splits a tab into two lines, so a name followed by a bare number is one title with its songbook number
+  // after it (splitSongbookNumber takes the number off later).
+  if (lines.length === 2 && /^\d{1,3}$/.test(lines[1]) && !/^\d+$/.test(lines[0])) lines = [`${lines[0]}   ${lines[1]}`];
   if (lines.length !== 1) return null;
   const t = lines[0].replace(/\s*[:;,]\s*$/, '').trim();
   if (!t || classifyLine(t).kind !== 'lyric') return null;
+  if (titleProblem(splitSongbookNumber(t).title)) return null; // a chord line, a bare number or a Ref:/Intro: cue is never a name
   if (REPEAT_OPEN.test(t) || REPEAT_CLOSE.test(t)) return null;
   if (MULTIPLIER.exec(t)?.index > 0) return null;
   if (!/^[\p{L}\p{N}“"'‘(]/u.test(t)) return null;
@@ -556,7 +561,7 @@ function titleCandidate(text) {
 
 /** A title with quotes around the whole of it taken off (“LIFE , HOPE” → LIFE, HOPE). A quoted part, as in AGNUS DEI “LAMB OF GOD”, stays. */
 const cleanTitle = (t) => {
-  let s = String(t ?? '').trim();
+  let s = tidyTitle(splitSongbookNumber(t).title);
   if (/^[“"‘']/.test(s) && /[”"’']$/.test(s)) s = s.replace(/^[“"‘']+|[”"’']+$/g, '');
   return s.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_CHARS);
 };
@@ -812,10 +817,15 @@ export function parseLineup(paragraphs, { normalizeCase = 'preserve', existing =
     if (!sections.length) continue;
     const allText = sections.flatMap((s) => s.lines).join(' ');
     const lang = detectLanguage(allText);
-    const rawTitle = cleanTitle(piece.title) || cleanTitle(sections[0].lines[0] ?? '');
+    // The title is the bold / stand-alone line; with none, the song's first line, but never a chord line, a bare number or a cue ("Am D G C",
+    // "106", "Ref: ..."): a song with no real name is left untitled so the review step stops it (code noTitle) and the user types one.
+    const firstLine = sections[0].lines.map((l) => cleanTitle(l)).find((l) => l && !titleProblem(l)) ?? '';
+    const rawTitle = cleanTitle(piece.title) || firstLine;
+    const hymnalCode = splitSongbookNumber(piece.title).code;
     songs.push({
       key: newKey('d'),
       title: applyTitleCase(rawTitle, normalizeCase),
+      hymnalCode,
       language: lang.language,
       languages: lang.mixed,
       sections: sections.map((s) => ({ ...s, lines: s.lines.map((l) => applyCase(l, normalizeCase)) })),

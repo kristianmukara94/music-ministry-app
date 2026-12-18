@@ -1889,6 +1889,44 @@ dialog.hub-modal {
   cursor: pointer;
 }
 
+/* A song whose title is a chord line or a number reads "Untitled song" with a small flag, so a bad import is plain to see. */
+.song-row-open.is-untitled {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.song-title-warning {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--gold-edge);
+  border-radius: 999px;
+  background: var(--gold-wash);
+  color: var(--eyebrow);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* The parish's songbook number beside a title ("#195"), so two songs with the same title can be told apart. Left out when empty. */
+.song-code {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 /* The whole row opens the drawer. The Add to plan button sits above this, so a button never holds a button. */
 .song-row-open::after {
   content: '';

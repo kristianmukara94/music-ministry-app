@@ -9,6 +9,7 @@
 import { esc } from './shell.js';
 import { LANGUAGE_CODE } from './sample-data.js';
 import { ALL_CATEGORIES, SERVICE_TYPES, filterPickerSongs, pickerCategoryLabel, pickerPillsFor, serviceTypeOf } from './lineup-templates.js';
+import { hymnalBadge } from './song-list.js';
 
 const NO_SONGS = 'No songs yet. Songs are added from the church laptop.';
 
@@ -65,9 +66,12 @@ function listHtml(ctx, view) {
   return `<ul class="picker-songs">${shown.map((song) => {
     const added = chosen.has(song.id);
     const details = [song.category, LANGUAGE_CODE[song.language] ?? song.language, song.key ? `Key ${song.key}` : ''].filter(Boolean).join(' · ');
+    // The songbook number tells two songs with the same title apart, on screen and for a screen reader.
+    const badge = hymnalBadge(song.code);
+    const name = badge ? `${song.title} ${badge}` : song.title;
     return `<li class="picker-song">
-        <span class="picker-song-text"><strong>${esc(song.title)}</strong><span class="muted">${esc(details)}</span></span>
-        <button type="button" data-picker-song="${esc(song.id)}" aria-pressed="${added}" aria-label="${added ? 'Remove' : 'Add'} ${esc(song.title)}" class="${added ? 'btn-chosen' : 'btn-quiet'}" ${lock}>${added ? 'Added' : 'Add'}</button>
+        <span class="picker-song-text"><strong>${esc(song.title)}${badge ? `<span class="song-code" title="Hymnal number ${esc(song.code.trim())}">${esc(badge)}</span>` : ''}</strong><span class="muted">${esc(details)}</span></span>
+        <button type="button" data-picker-song="${esc(song.id)}" aria-pressed="${added}" aria-label="${added ? 'Remove' : 'Add'} ${esc(name)}" class="${added ? 'btn-chosen' : 'btn-quiet'}" ${lock}>${added ? 'Added' : 'Add'}</button>
       </li>`;
   }).join('')}</ul>`;
 }

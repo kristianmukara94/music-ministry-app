@@ -50,11 +50,22 @@ test('a song with no readable scope is sent as General', () => {
   assert.deepEqual(songs.map((x) => x.scope), ['GENERAL', 'GENERAL', 'PRAISE_AND_WORSHIP']);
 });
 
-test('the list holds only the fields the server takes: id, title, category, scope, language and key', () => {
+test('the list holds only the fields the server takes: id, title, category, scope, language, key and code', () => {
   const { songs, skipped } = buildSongList([row({ primary_category: 'MASS', lyrics: LYRIC_WORDS, composer: 'A Composer', style: 'Slow', media_path: 'x.mp4' })]);
   assert.equal(skipped, 0);
-  assert.deepEqual(songs, [{ id: '6f1c2b3a-0000-4000-8000-000000000001', title: 'Praise to the Lord', category: 'Entrance Procession', scope: 'MASS', language: 'English', key: 'D' }]);
+  assert.deepEqual(songs, [{ id: '6f1c2b3a-0000-4000-8000-000000000001', title: 'Praise to the Lord', category: 'Entrance Procession', scope: 'MASS', language: 'English', key: 'D', code: '' }]);
   assert.equal(JSON.stringify(songs).includes(LYRIC_WORDS), false, 'lyrics are never sent');
+});
+
+test('the songbook number is sent as `code`, trimmed and within 40 characters, and empty when the song has none', () => {
+  const { songs } = buildSongList([
+    row({ hymnal_code: ' 195 ' }),
+    row({ uuid: 'b', hymnal_code: 'x'.repeat(50) }),
+    row({ uuid: 'c', hymnal_code: null }),
+  ]);
+  assert.deepEqual(songs.map((s) => s.code), ['195', 'x'.repeat(40), '']);
+  assert.equal(songs.some((s) => Object.keys(s).some((k) => /hymn/i.test(k))), false, 'no field name the server refuses as lyrics');
+  assert.match(SONG_ROWS_SQL, /hymnal_code/);
 });
 
 test('the laptop\'s language codes are sent as the names the server stores', () => {

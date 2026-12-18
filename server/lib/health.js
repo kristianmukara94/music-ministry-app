@@ -29,12 +29,10 @@ export function createHealthApi({ env = process.env, readVersion = packageVersio
     const override = typeof env.DESKTOP_LATEST_VERSION === 'string' ? env.DESKTOP_LATEST_VERSION.trim().replace(/^v/i, '') : '';
     const pinned = VERSION.test(override) ? override : null;
     const version = pinned ?? readVersion();
-    // publishedVersion is set only when the environment pins it, because only then is it known to be the published GitHub release that
-    // the page's "Download" link (releases/latest) delivers. package.json can be ahead of it while a release waits as a draft.
     return {
       statusCode: 200,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-      body: JSON.stringify({ ok: true, desktopVersion: version ?? null, publishedVersion: pinned }),
+      body: JSON.stringify({ ok: true, desktopVersion: version ?? null }),
     };
   };
   return { health };

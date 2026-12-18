@@ -22,6 +22,8 @@ export interface HymnSummary {
   composer: string;
   /** The musical key as written, such as C, Bb or F#m. Empty when not set. */
   musicalKey: string;
+  /** The parish's songbook number ("195"), shown as a badge beside the title. Empty or missing when not set. */
+  hymnalCode?: string;
   /** The song category for the Mass, from the operator's list. Empty when none is set. */
   songCategory: string;
   /** Where the song is used: General (everywhere), Mass, or Praise & Worship. */

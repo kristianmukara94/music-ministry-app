@@ -1,4 +1,4 @@
-// Sends the church's song list to the cloud: title, category, scope, language, key and the laptop's own song id. Never the lyrics, the
+// Sends the church's song list to the cloud: title, category, scope, language, key, songbook number and the laptop's own song id. Never the lyrics, the
 // composer, the style, media or Bible text. The list is the full list each time, so a song the laptop no longer has is marked
 // removed on the server. A hymn saved here asks for a send a moment later (notify), and the timer keeps retrying a send that failed,
 // with backoff, so a save made while offline is sent when the connection returns.
@@ -19,7 +19,7 @@ const BACKOFF_MS = [30 * 1000, 60 * 1000, 2 * 60 * 1000, 5 * 60 * 1000, 10 * 60 
  * A song with no uuid is left out until the laptop gives it one; the database trigger does that on insert.
  */
 export const SONG_ROWS_SQL = `
-  SELECT uuid, title, song_category, primary_category, language, musical_key
+  SELECT uuid, title, song_category, primary_category, language, musical_key, hymnal_code
   FROM hymns WHERE uuid IS NOT NULL AND deleted_at IS NULL ORDER BY id`;
 
 /** A text field the way the server stores it: no NUL characters (Postgres cannot hold them), trimmed, and within the column's limit. */
@@ -47,6 +47,9 @@ export function buildSongList(rows) {
       scope: SCOPES.includes(row.primary_category) ? row.primary_category : 'GENERAL',
       language,
       key: fieldText(row.musical_key, 10),
+      // The parish's songbook number, so two songs with the same title can be told apart on the web. Named `code` on the wire: the
+      // server refuses any field with "hymn" in its name. Always sent, empty when none, so clearing it on the laptop clears it there.
+      code: fieldText(row.hymnal_code, 40),
     });
   }
   return { songs, skipped };

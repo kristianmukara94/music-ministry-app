@@ -209,6 +209,7 @@ test('the hymnal number is saved, searchable, and kept when only the words chang
   const { id } = service.createHymn(input({ categories: ['Category A'], hymnalCode: '  Hymnal #42 ' }));
   assert.equal(service.getHymn(id).hymnalCode, 'Hymnal #42');
   assert.equal(service.listHymns({ search: '#42' }).length, 1);
+  assert.equal(service.listHymns({})[0].hymnalCode, 'Hymnal #42', 'the library list carries it, for the badge beside the title');
   service.editLyrics(id, '[Verse 1]\nSample line 9');
   assert.equal(service.getHymn(id).hymnalCode, 'Hymnal #42');
   service.editHymn(id, input({ categories: ['Category A'], hymnalCode: '' }));

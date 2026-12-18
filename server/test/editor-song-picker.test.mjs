@@ -170,7 +170,7 @@ test('songs-list with no filter is the whole list, as before, and a service type
   assert.equal(all.body.songs.length, 7);
   assert.equal((await listed(cookie, {})).body.songs.length, 7);
   assert.ok(all.body.lastUpdatedAt);
-  assert.deepEqual(Object.keys(all.body.songs[0]).sort(), ['category', 'id', 'key', 'language', 'scope', 'title']);
+  assert.deepEqual(Object.keys(all.body.songs[0]).sort(), ['category', 'code', 'id', 'key', 'language', 'scope', 'title']);
   const bad = await listed(cookie, { serviceType: 'vespers' });
   assert.equal(bad.status, 400);
   assert.equal(bad.body.error, 'Choose Holy Mass or Praise & Worship.');

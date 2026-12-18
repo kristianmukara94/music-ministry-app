@@ -9,6 +9,9 @@ import {
   LANGUAGES,
   SCOPES,
   activePlans,
+  displayTitle,
+  hasTitleProblem,
+  hymnalBadge,
   categoriesInScope,
   categoriesOf,
   countsFor,
@@ -46,6 +49,26 @@ test('the search finds a title by any case, and by a phrase', () => {
   assert.deepEqual(filterSongs(SONGS, { q: 'test' }).map((s) => s.title), ['Test song']);
   assert.deepEqual(filterSongs(SONGS, { q: '  praise TO the' }).map((s) => s.title), ['Praise to the Lord']);
   assert.deepEqual(filterSongs(SONGS, { q: 'nothing like this' }), []);
+});
+
+test('the songbook-number badge reads #195 for a number, the code as written otherwise, and is left out when empty or missing', () => {
+  assert.equal(hymnalBadge('195'), '#195');
+  assert.equal(hymnalBadge(' 9 '), '#9');
+  assert.equal(hymnalBadge('Hymnal 42'), 'Hymnal 42');
+  assert.equal(hymnalBadge('#42'), '#42');
+  for (const none of ['', '   ', undefined, null, 195]) assert.equal(hymnalBadge(none), null);
+});
+
+test('a search for a songbook number finds that song exactly, with or without #, and a song from an older server (no code) still lists', () => {
+  const pair = [
+    { id: 'a', title: 'Aleluya, Lamdag Ka', category: '', language: 'Cebuano', key: '', code: '195' },
+    { id: 'b', title: 'Aleluya, Lamdag Ka', category: '', language: 'Cebuano', key: '', code: '9' },
+    ...SONGS,
+  ];
+  assert.deepEqual(filterSongs(pair, { q: '195' }).map((s) => s.id), ['a']);
+  assert.deepEqual(filterSongs(pair, { q: '#9' }).map((s) => s.id), ['b'], '#9 does not also find #195');
+  assert.equal(filterSongs(pair, { q: 'lamdag' }).length, 2);
+  assert.equal(filterSongs(SONGS, {}).length, SONGS.length);
 });
 
 test('the language and category filters work together with the search', () => {
@@ -212,4 +235,18 @@ test('the page keeps its promises: the search id, the hotkey, the row button and
   for (const field of ['song.title', 'song.category', 'song.key', 'song.ccli', 'plan.name', 'state.failed']) {
     assert.equal(new RegExp(`\\$\\{${field.replace('.', '\\.')}\\}`).test(markup), false, `${field} never goes into markup unescaped`);
   }
+});
+
+test('titles sort with numbers in order and leading quotes ignored; chord-only and number-only titles sink to the end', () => {
+  const song = (id, title) => ({ id, title });
+  const order = sortSongs([song('1', '106'), song('2', 'Zion'), song('3', 'Am D G C'), song('4', '"This I Believe"'), song('5', 'Abba'), song('6', '33'), song('7', 'Psalm 10'), song('8', 'Psalm 2')]).map((s) => s.title);
+  assert.deepEqual(order, ['Abba', 'Psalm 2', 'Psalm 10', '"This I Believe"', 'Zion', '33', '106', 'Am D G C']);
+});
+
+test('a title that is a chord line or a number reads "Untitled song" with a flag', () => {
+  for (const t of ['A', 'Am D G C', '106', '']) { assert.equal(displayTitle(t), 'Untitled song', t); assert.equal(hasTitleProblem(t), true, t); }
+  assert.equal(displayTitle('  Amen '), 'Amen');
+  assert.equal(hasTitleProblem('Amen'), false);
+  const js = fs.readFileSync(new URL('../../web/js/songs.js', import.meta.url), 'utf8');
+  assert.match(js, /song-title-warning/);
 });

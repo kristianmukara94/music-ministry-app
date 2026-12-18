@@ -69,11 +69,11 @@ export function createPlanEditingApi({ sql, transaction, secret, now = () => new
     const plan = planOut(rows[0]);
     const referenced = new Set(plan.items.map((item) => item.songId).filter(Boolean));
     const songRows = referenced.size
-      ? await sql`SELECT id, title, category, language, musical_key, removed_at FROM songs WHERE church_id = ${gate.who.churchId}`
+      ? await sql`SELECT id, title, category, language, musical_key, hymnal_code, removed_at FROM songs WHERE church_id = ${gate.who.churchId}`
       : [];
     const songs = songRows
       .filter((s) => referenced.has(s.id))
-      .map((s) => ({ id: s.id, title: s.title, category: s.category, language: s.language, key: s.musical_key, removed: s.removed_at !== null }));
+      .map((s) => ({ id: s.id, title: s.title, category: s.category, language: s.language, key: s.musical_key, code: s.hymnal_code ?? '', removed: s.removed_at !== null }));
     return json(200, { plan, songs, canEdit: EDITING_ROLES.includes(gate.who.role) });
   });
 
@@ -92,14 +92,14 @@ export function createPlanEditingApi({ sql, transaction, secret, now = () => new
     if (!filter) throw new ApiError(400, 'Choose Holy Mass or Praise & Worship.');
     // Only this church's songs, and only those not removed. The last update counts removals too, since a removal is a change to the list.
     const rows = await sql`
-      SELECT id, title, category, scope, language, musical_key FROM songs
+      SELECT id, title, category, scope, language, musical_key, hymnal_code FROM songs
       WHERE church_id = ${gate.who.churchId} AND removed_at IS NULL
         AND (${filter.scopes}::text[] IS NULL OR scope = ANY(${filter.scopes}::text[]))
         AND (${filter.names}::text[] IS NULL OR lower(btrim(category)) = ANY(${filter.names}::text[]))
       ORDER BY lower(title), id`;
     const [last] = await sql`SELECT MAX(updated_at) AS last FROM songs WHERE church_id = ${gate.who.churchId}`;
     return json(200, {
-      songs: rows.map((r) => ({ id: r.id, title: r.title, category: r.category, scope: r.scope, language: r.language, key: r.musical_key })),
+      songs: rows.map((r) => ({ id: r.id, title: r.title, category: r.category, scope: r.scope, language: r.language, key: r.musical_key, code: r.hymnal_code ?? '' })),
       lastUpdatedAt: last?.last ? new Date(last.last).toISOString() : null,
     });
   });

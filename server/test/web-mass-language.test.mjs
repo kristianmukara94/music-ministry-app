@@ -94,7 +94,7 @@ test('the sign-in page has the forgot-password dialog and the sync badge, and it
   assert.match(html, /Available on the Church Laptop App/);
   assert.match(html, /id="code-field" class="login-field" hidden/, 'the church code is folded until needed');
   assert.match(html, /name="remember"/, 'Keep me signed in');
-  assert.match(html, /href="https:\/\/github\.com\/kristianmukara94\/music-ministry-app\/releases\/latest"/);
+  assert.doesNotMatch(html, /Download the desktop app|download-link|releases\/latest/, "the sign-in page offers no desktop download link");
   assert.doesNotMatch(html, /class="flow-step is-current"/, 'step 3 is not drawn as the current step');
   for (const name of ['username', 'password']) {
     const input = html.match(new RegExp(`<input [^>]*name="${name}"[^>]*>`))[0];

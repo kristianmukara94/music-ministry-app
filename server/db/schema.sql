@@ -53,6 +53,9 @@ CREATE TABLE songs (
   scope         TEXT NOT NULL DEFAULT 'GENERAL' CHECK (scope IN ('GENERAL', 'MASS', 'PRAISE_AND_WORSHIP')),
   language      TEXT NOT NULL CHECK (language IN ('English', 'Tagalog', 'Cebuano')),
   musical_key   TEXT NOT NULL DEFAULT '' CHECK (char_length(musical_key) <= 10),
+  -- The parish's songbook number ("195"). A database created before it needs migrations/2026-12-18-songs-hymnal-code.sql, run before
+  -- the server that reads it is deployed.
+  hymnal_code   TEXT NOT NULL DEFAULT '' CHECK (char_length(hymnal_code) <= 40),
   removed_at    TIMESTAMPTZ,
   updated_at    TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (church_id, id)

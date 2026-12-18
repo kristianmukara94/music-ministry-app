@@ -27,6 +27,8 @@ export interface DocxSection {
 export interface DocxSong {
   key: string;
   title: string;
+  /** The song book number typed after the title ("ALELUYA   37" gives "37"), or ''. It is not part of the title. */
+  hymnalCode?: string;
   language: DocxLanguage;
   /** Every language with a real share of the words, when the song mixes them; empty when it is in one language. */
   languages: DocxLanguage[];

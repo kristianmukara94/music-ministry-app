@@ -146,6 +146,65 @@ test('a scope that is not General, Mass or Praise & Worship is refused as a whol
   assert.match(JSON.parse(res.body).error, /scope/);
 });
 
+// ---- Songbook number (code) ----
+
+const codeOf = async (id) => (await pg.query('SELECT hymnal_code FROM songs WHERE church_id = $1 AND id = $2', [CHURCH_A, id])).rows[0]?.hymnal_code;
+
+test('a song\'s songbook number is saved and listed, so two songs with the same title can be told apart', async () => {
+  const res = await push(laptopA, { songs: [
+    laptopSong(HYMN_1, 'Aleluya, Lamdag Ka', { code: '195' }),
+    laptopSong(HYMN_2, 'Aleluya, Lamdag Ka', { code: ' 9 ' }),
+  ] });
+  assert.equal(res.statusCode, 200);
+  assert.equal(await codeOf(HYMN_2), '9', 'trimmed');
+  const listed = await pageList(await cookieFor('planner', 'K7QM-4XD2'));
+  assert.deepEqual(listed.songs.map((s) => s.code).sort(), ['195', '9']);
+  assert.deepEqual(filterSongs(listed.songs, { q: '#195' }).map((s) => s.id), [HYMN_1], 'a search for the number finds that song');
+});
+
+test('changing the number is an update, the same number is unchanged, and an empty number clears it', async () => {
+  await push(laptopA, { songs: [laptopSong(HYMN_1, 'Praise', { code: '12' })] });
+  assert.deepEqual(JSON.parse((await push(laptopA, { songs: [laptopSong(HYMN_1, 'Praise', { code: '12' })] })).body).unchanged, 1);
+  assert.deepEqual(JSON.parse((await push(laptopA, { songs: [laptopSong(HYMN_1, 'Praise', { code: '13' })] })).body).updated, 1);
+  assert.equal(await codeOf(HYMN_1), '13');
+  await push(laptopA, { songs: [laptopSong(HYMN_1, 'Praise', { code: '' })] });
+  assert.equal(await codeOf(HYMN_1), '');
+});
+
+test('a laptop from before songbook numbers sends none: it syncs with no error, and a song keeps the number it has', async () => {
+  await push(laptopA, { songs: [laptopSong(HYMN_1, 'Numbered', { code: '195' })] });
+  const old = await push(laptopA, { songs: [laptopSong(HYMN_1, 'Numbered'), laptopSong(HYMN_2, 'New from an old laptop')] });
+  assert.equal(old.statusCode, 200);
+  assert.deepEqual(JSON.parse(old.body), { created: 1, updated: 0, unchanged: 1, removed: 0 });
+  assert.equal(await codeOf(HYMN_1), '195', 'a push without a code does not clear it');
+  assert.equal(await codeOf(HYMN_2), '', 'a new song from an old laptop has no number');
+});
+
+test('a number that is not text, or is longer than 40 characters, is refused as a whole', async () => {
+  for (const code of [195, 'x'.repeat(41), ['1']]) {
+    const res = await push(laptopA, { songs: [laptopSong(HYMN_1, 'Praise', { code })] });
+    assert.equal(res.statusCode, 400, `${JSON.stringify(code)} is refused`);
+    assert.match(JSON.parse(res.body).error, /song number/);
+  }
+  assert.equal((await pg.query('SELECT COUNT(*)::int AS n FROM songs WHERE church_id = $1', [CHURCH_A])).rows[0].n, 0);
+});
+
+test('without the hymnal_code column a push fails at its read; the migration fixes it and can run twice', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const migration = fs.readFileSync(path.join(here, '..', 'db', 'migrations', '2026-12-18-songs-hymnal-code.sql'), 'utf8');
+  const list = { songs: [laptopSong(HYMN_1, 'Praise to the Lord', { code: '42' })] };
+  await pg.exec('ALTER TABLE songs DROP COLUMN hymnal_code');
+  try {
+    assert.equal((await push(laptopA, list)).statusCode, 500);
+    assert.equal(logged.mock.calls[0].arguments[0], '[songs] step=read name=error code=42703 column=hymnal_code');
+  } finally {
+    await pg.exec(migration);
+  }
+  await pg.exec(migration);
+  assert.equal((await push(laptopA, list)).statusCode, 200);
+  assert.equal(await codeOf(HYMN_1), '42');
+});
+
 // ---- Removing ----
 
 test('a song the laptop no longer has is marked removed, drops out of the picker, and keeps its row', async () => {

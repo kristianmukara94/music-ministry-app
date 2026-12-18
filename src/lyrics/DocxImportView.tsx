@@ -328,6 +328,7 @@ export function DocxImportView({
             composer: '',
             language: s.language as HymnLanguage,
             musicalKey: '',
+            hymnalCode: s.hymnalCode ?? '',
             songCategory: filing.categories[0] ?? '',
             categories: filing.categories,
             primaryCategory: filing.primaryCategory,

@@ -14,7 +14,10 @@ import {
   activePlans,
   categoriesInScope,
   countsFor,
+  displayTitle,
   filterSongs,
+  hasTitleProblem,
+  hymnalBadge,
   languageBadge,
   plansBySong,
   scopeCounts,
@@ -85,11 +88,17 @@ function languagePill(language) {
 
 const keyPill = (key) => (key ? `<span class="badge-pill badge-key">Key of ${esc(key)}</span>` : '');
 
+/** The songbook number beside the title ("#195"), or nothing when the song has none. */
+function codePill(code) {
+  const badge = hymnalBadge(code);
+  return badge ? `<span class="song-code" title="Hymnal number ${esc(code.trim())}">${esc(badge)}</span>` : '';
+}
+
 function songRow(song) {
   const used = plansOf(song.id).length;
   return `
         <div class="song-row" data-song-row="${esc(song.id)}">
-          <span class="song-cell-title"><button type="button" class="song-row-open" aria-haspopup="dialog">${esc(song.title)}</button></span>
+          <span class="song-cell-title"><button type="button" class="song-row-open${hasTitleProblem(song.title) ? ' is-untitled' : ''}" aria-haspopup="dialog" title="${esc(song.title)}">${esc(displayTitle(song.title))}</button>${codePill(song.code)}${hasTitleProblem(song.title) ? '<span class="song-title-warning" title="This song\'s title is a chord line or a number. Rename it on the church laptop.">Needs a title</span>' : ''}</span>
           <span class="song-cell-category"><span class="song-category">${esc(song.category)}</span></span>
           <span>${languagePill(song.language)}</span>
           <span>${keyPill(song.key)}</span>
@@ -151,11 +160,12 @@ function drawerHtml(song) {
         <div class="hub-head">
           <div>
             <span class="eyebrow">Song details</span>
-            <h2 id="song-drawer-title" class="section-title song-drawer-title">${esc(song.title)}</h2>
+            <h2 id="song-drawer-title" class="section-title song-drawer-title">${esc(displayTitle(song.title))}</h2>
           </div>
           <button type="button" class="hub-close" data-drawer-close aria-label="Close song details">×</button>
         </div>
         <div class="plan-badges">
+          ${codePill(song.code)}
           ${keyPill(song.key)}
           <span class="plan-badge is-kind">${esc(scopeLabel(song.scope))}</span>
           ${languagePill(song.language)}

@@ -290,11 +290,10 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-// ---- The sync badge and the download link: /api/health says the planner answers and which desktop release it is built for. ----
+// ---- The sync badge: /api/health says the planner answers and which desktop release it is built for. ----
 // Until it answers, and if it never does, the page names no version at all.
 const badge = document.getElementById('sync-badge');
 const badgeText = document.getElementById('sync-text');
-const downloadVersion = document.getElementById('download-version');
 function setBadge(state, text, title) {
   badge.dataset.state = state;
   badgeText.textContent = text;
@@ -307,9 +306,6 @@ function setBadge(state, text, title) {
     if (!reply?.ok) throw new Error('unhealthy');
     const valid = (v) => (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) ? v : null);
     const version = valid(reply.desktopVersion);
-    // The download link names a version only when the server knows it is the published release the link delivers.
-    const published = valid(reply.publishedVersion);
-    if (published) downloadVersion.textContent = `(v${published})`;
     if (version) {
       setBadge('ok', `v${version} Sync Ready`, `The planner is online. Built for the v${version} desktop app.`);
     } else {

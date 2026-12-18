@@ -3,6 +3,7 @@
 // returns only the signed-in church's songs that are not removed.
 import { parseKey } from './song-keys.js';
 import { planTiming } from './plan-model.js';
+import { titleProblem, titleSortKey } from './song-title.js';
 
 export const LANGUAGES = ['English', 'Tagalog', 'Cebuano'];
 
@@ -30,14 +31,34 @@ export function categoriesOf(songs) {
   return [...new Set(songs.map((s) => s.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
-/** The songs that match the search (title only), the scope, the language and the category. A search with spaces matches the whole phrase. */
+/**
+ * The songbook-number badge's text: "#195" for a bare number, the code as written otherwise ("Hymnal 42"). Null when there is none, so the
+ * badge is left out. The laptop's Song Lyrics list uses the same rule (src/lyrics/SongRow.tsx hymnalBadge). A server from before songbook
+ * numbers sends no code, which reads as none.
+ */
+export function hymnalBadge(code) {
+  const text = typeof code === 'string' ? code.trim() : '';
+  if (!text) return null;
+  return /^\d/.test(text) ? `#${text}` : text;
+}
+
+/** A search for "195" or "#195" also finds the song with that songbook number. */
+const codeMatches = (song, needle) => {
+  const code = typeof song.code === 'string' ? song.code.trim().toLowerCase() : '';
+  return code !== '' && (code === needle || `#${code}` === needle);
+};
+
+/**
+ * The songs that match the search (the title, or the exact songbook number), the scope, the language and the category. A search with spaces
+ * matches the whole phrase.
+ */
 export function filterSongs(songs, { q = '', scope = 'All', language = 'All', category = 'All' } = {}) {
   const needle = q.trim().toLowerCase();
   return songs.filter((s) =>
     (scope === 'All' || s.scope === scope)
     && (language === 'All' || s.language === language)
     && (category === 'All' || s.category === category)
-    && (!needle || s.title.toLowerCase().includes(needle)));
+    && (!needle || s.title.toLowerCase().includes(needle) || codeMatches(s, needle)));
 }
 
 /** The category chips a scope offers: only the categories its own songs use. */
@@ -69,7 +90,17 @@ export function keyRank(key) {
   return LETTERS.indexOf(text[0].toUpperCase()) * 6 + accidental * 2 + (parsed.minor ? 1 : 0);
 }
 
-const byTitle = (a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }) || String(a.id).localeCompare(String(b.id));
+// Leading quotes and punctuation do not decide where a title files, and numbers sort as numbers (33 before 106). A title that is only a chord line
+// or a number is not a name: those songs sort after every real title, so a bad import sinks to the bottom of the list and not the top.
+const byTitle = (a, b) =>
+  Number(Boolean(titleProblem(a.title))) - Number(Boolean(titleProblem(b.title))) ||
+  titleSortKey(a.title).localeCompare(titleSortKey(b.title), 'en', { sensitivity: 'base', numeric: true }) ||
+  String(a.id).localeCompare(String(b.id));
+
+/** What a song's title should read as on the page: the title, or "Untitled song" when it is empty, a bare number or a chord line. */
+export const displayTitle = (title) => (titleProblem(title) ? 'Untitled song' : String(title).trim());
+/** True when the title is not a real name, so the row can show a warning beside it. */
+export const hasTitleProblem = (title) => titleProblem(title) !== null;
 export const DEFAULT_SONG_SORT = 'title-asc';
 
 /** A sorted copy of the songs. `usedIn(song)` is how many plans use a song. An order this does not know is A to Z. */

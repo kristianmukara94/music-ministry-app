@@ -24,6 +24,16 @@ export interface SongRowNotice {
   tone: 'warn' | 'danger';
 }
 
+/**
+ * The songbook-number badge's text: "#195" for a bare number, the code as written otherwise ("Hymnal 42"). Null when there is none, so the
+ * badge is left out. The web Songs page uses the same rule (web/js/song-list.js hymnalBadge).
+ */
+export function hymnalBadge(code: string | null | undefined): string | null {
+  const text = typeof code === 'string' ? code.trim() : '';
+  if (!text) return null;
+  return /^\d/.test(text) ? `#${text}` : text;
+}
+
 /** A click on the row itself, not on one of its buttons or its checkbox. */
 const onRowItself = (e: MouseEvent) => !(e.target as HTMLElement).closest('button, input');
 
@@ -59,6 +69,7 @@ export const SongRow = memo(function SongRow({
   actions: SongRowActions;
 }) {
   const t = useLyT();
+  const badge = hymnalBadge(h.hymnalCode);
   return (
     <li
       draggable
@@ -84,6 +95,15 @@ export const SongRow = memo(function SongRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-sm font-bold text-fg">{h.title}</span>
+          {badge && (
+            <span
+              title={t('hymnalCodeBadge', { code: h.hymnalCode?.trim() ?? '' })}
+              aria-label={t('hymnalCodeBadge', { code: h.hymnalCode?.trim() ?? '' })}
+              className="shrink-0 rounded border border-fg/20 px-1 py-px font-mono text-[10px] font-bold text-fg/80 tabular-nums"
+            >
+              {badge}
+            </span>
+          )}
           {inSetlist && <Check size={13} className="shrink-0 text-ok" aria-label={t('inSetlist')} />}
           {live && <span aria-label={t('live')} title={t('live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" />}
         </div>

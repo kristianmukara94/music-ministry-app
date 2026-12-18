@@ -33,7 +33,7 @@
   box-sizing: border-box;
 }
 
-/* ---- Sign-in column: brand, intro, the form and the download link ---- */
+/* ---- Sign-in column: brand, intro, the form ---- */
 .login-main {
   min-width: 0;
   display: flex;
@@ -586,31 +586,6 @@
   color: var(--muted);
 }
 
-/* Download the desktop app: a quiet link under the card. */
-.download-link {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 8px;
-  width: auto;
-  min-height: 44px;
-  padding: 0 4px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.login .download-link:hover {
-  color: var(--text);
-  text-decoration: underline;
-}
-
-.download-version {
-  font-weight: 500;
-}
-
 /* The "i" badge beside Church code, whose tooltip shows on hover and on keyboard focus. */
 .info-tip {
   position: relative;
@@ -695,7 +670,6 @@
 .code-reveal:focus-visible,
 .password-toggle:focus-visible,
 .login-submit:focus-visible,
-.download-link:focus-visible,
 .aside-toggle:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -1096,10 +1070,6 @@
   }
   .login-card {
     padding: 24px 28px;
-  }
-  .download-link {
-    align-self: center;
-    width: auto;
   }
   .aside-toggle {
     display: none;
