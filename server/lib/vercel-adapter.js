@@ -12,6 +12,7 @@ const LOADERS = {
   'device-unlink': () => import('../functions/device-unlink.js'),
   'device-users-create': () => import('../functions/device-users-create.js'),
   'devices-list': () => import('../functions/devices-list.js'),
+  health: () => import('../functions/health.js'),
   'link-code-create': () => import('../functions/link-code-create.js'),
   'link-redeem': () => import('../functions/link-redeem.js'),
   login: () => import('../functions/login.js'),

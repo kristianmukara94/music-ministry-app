@@ -6,7 +6,6 @@
 <script src="js/theme-init.js"></script>
 <script src="js/pwa-init.js"></script>
 <meta name="theme-color" content="#0c0d10">
-<meta name="theme-color" content="#0c0d10">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APCCMMA Planner">
@@ -27,155 +26,185 @@
 <body class="login">
 <div class="login-shell">
 
-  <main class="pad login-main">
+  <main class="login-main">
     <header class="login-brand">
       <img src="img/logo.png" alt="" width="44" height="44" class="brand-mark">
       <div class="login-brand-name">
         <span class="login-brand-title">APCCMMA</span>
         <span class="login-brand-sub">Web Planner</span>
       </div>
-      <span class="sync-badge" title="Built for the v1.0.59 desktop app. Church laptops on v1.0.42 or newer still sync.">
+      <span id="sync-badge" class="sync-badge" data-state="checking" role="status" title="Checking the planner connection">
         <span class="sync-dot" aria-hidden="true"></span>
-        v1.0.59 Sync Ready
+        <span id="sync-text" class="sync-text">Checking sync</span>
       </span>
     </header>
 
     <div class="login-intro">
       <span class="login-eyebrow" data-parish-line>Music Ministry</span>
       <h1>Plan the Holy Mass from anywhere</h1>
-      <p id="intro-text" data-planner="Sign in to build Holy Mass plans and Praise &amp; Worship nights. They appear in the app on the church laptop the next time it syncs." data-booth="Sign in to check that the booth laptop is linked and syncing, and to see when it last pulled your plans.">Sign in to build Holy Mass plans and Praise &amp; Worship nights. They appear in the app on the church laptop the next time it syncs.</p>
+      <p id="intro-text" data-planner="Build Holy Mass plans and Praise &amp; Worship nights. They appear in the app on the church laptop the next time it syncs." data-booth="Check that the booth laptop is linked and syncing, and see when it last pulled your plans.">Build Holy Mass plans and Praise &amp; Worship nights. They appear in the app on the church laptop the next time it syncs.</p>
     </div>
 
-    <form id="sign-in" class="login-card">
-      <fieldset class="role-tabs">
-        <legend class="sr-only">Where to go after you sign in</legend>
-        <label class="role-tab">
-          <input type="radio" name="destination" value="planner" checked>
-          <span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-            Ministry Planner
-          </span>
-        </label>
-        <label class="role-tab">
-          <input type="radio" name="destination" value="booth">
-          <span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-            Booth Operator Sync
-          </span>
-        </label>
-      </fieldset>
-      <p id="role-note" class="role-note" data-planner="Opens your Holy Mass and Praise &amp; Worship plans." data-booth="Opens Devices &amp; sync. Linking or unlinking a laptop needs an admin account.">Opens your Holy Mass and Praise &amp; Worship plans.</p>
-
-      <label class="login-field">
-        <span class="login-label">Username</span>
-        <input type="text" name="username" required autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Your username" class="login-input">
-      </label>
-
-      <div class="login-field">
-        <span class="login-label-row login-label-split">
-          <label for="password" class="login-label">Password</label>
-          <button type="button" id="forgot-open" class="link-button" aria-haspopup="dialog">Forgot password?</button>
-        </span>
-        <div class="password-wrap">
-          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Your password" class="login-input">
-          <button type="button" id="password-toggle" class="password-toggle" aria-controls="password" aria-pressed="false" aria-label="Show password">
-            <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg class="eye-closed" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.7 3.9"/><path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>
-          </button>
-        </div>
+    <form id="sign-in" class="login-card" novalidate>
+      <input type="hidden" name="destination" value="planner">
+      <div class="role-tabs" role="tablist" aria-label="Where to go after you sign in">
+        <button type="button" role="tab" id="tab-planner" class="role-tab" data-view="planner" aria-selected="true" aria-controls="sign-in-panel" tabindex="0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="tab-long">Ministry Planner</span><span class="tab-short">Planner</span>
+        </button>
+        <button type="button" role="tab" id="tab-booth" class="role-tab" data-view="booth" aria-selected="false" aria-controls="sign-in-panel" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span class="tab-long">Booth Operator Sync</span><span class="tab-short">Booth Sync</span>
+        </button>
       </div>
 
-      <div class="login-field">
-        <span class="login-label-row">
-          <label for="church-code" class="login-label">Church code</label>
-          <span class="info-tip">
-            <button type="button" class="info-badge" aria-label="Where the church code comes from" aria-describedby="church-code-tip">i</button>
-            <span id="church-code-tip" role="tooltip" class="info-tip-text">Set by your Parish Admin in Desktop App Settings</span>
-          </span>
-          <span class="login-hint">(asked once, then remembered on this laptop)</span>
-        </span>
-        <div class="code-wrap">
-          <input type="text" id="church-code" name="churchCode" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" maxlength="9" placeholder="e.g. PTGS-X2D9" class="login-input code-input" aria-describedby="code-status">
-          <span id="code-status" class="code-status" data-state="empty" aria-live="polite">Leave blank if your username is only used at one parish</span>
-        </div>
-      </div>
+      <div id="sign-in-panel" class="login-panel" role="tabpanel" aria-labelledby="tab-planner">
+        <p id="role-note" class="role-note" data-planner="Opens your Holy Mass and Praise &amp; Worship plans." data-booth="Opens Devices &amp; sync. Linking or unlinking a laptop needs an admin account.">Opens your Holy Mass and Praise &amp; Worship plans.</p>
 
-      <p id="sign-in-error" class="sign-in-error" role="alert" aria-live="assertive"></p>
-      <button type="submit" class="login-submit" data-planner="Sign in to plan" data-booth="Sign in to booth sync">Sign in to plan</button>
-      <p class="login-fineprint">Only parish ministry members can sign in. Ask the music ministry lead for an invite.</p>
+        <div class="login-field">
+          <label for="username" class="login-label">Username</label>
+          <input type="text" id="username" name="username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Your username" class="login-input" aria-describedby="sign-in-error">
+        </div>
+
+        <div class="login-field">
+          <span class="login-label-row login-label-split">
+            <label for="password" class="login-label">Password</label>
+            <button type="button" id="forgot-open" class="link-button" aria-haspopup="dialog">Forgot password?</button>
+          </span>
+          <div class="password-wrap">
+            <input type="password" id="password" name="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Your password" class="login-input" aria-describedby="caps-warning sign-in-error">
+            <span id="caps-warning" class="caps-warning" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 13h4v6h8v-6h4z"/></svg>
+              Caps Lock is on
+            </span>
+            <button type="button" id="password-toggle" class="password-toggle" aria-controls="password" aria-pressed="false" aria-label="Show password">
+              <svg class="eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-closed" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.7 3.9"/><path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="code-reveal" class="code-reveal" aria-expanded="false" aria-controls="code-field">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Have a church code?
+        </button>
+
+        <div id="code-field" class="login-field" hidden>
+          <span class="login-label-row">
+            <label for="church-code" class="login-label">Church code</label>
+            <span class="info-tip">
+              <button type="button" class="info-badge" aria-label="Where the church code comes from" aria-describedby="church-code-tip">i</button>
+              <span id="church-code-tip" role="tooltip" class="info-tip-text">Set by your Parish Admin in Desktop App Settings</span>
+            </span>
+            <span class="login-hint">(asked once, then remembered on this device)</span>
+          </span>
+          <div class="code-wrap">
+            <input type="text" id="church-code" name="churchCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="go" maxlength="9" placeholder="e.g. PTGS-X2D9" class="login-input code-input" aria-describedby="code-status sign-in-error">
+            <span id="code-status" class="code-status" data-state="empty" aria-live="polite">Leave blank if your username is only used at one parish</span>
+          </div>
+        </div>
+
+        <label class="keep-signed-in">
+          <input type="checkbox" name="remember" value="yes">
+          <span class="keep-box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg></span>
+          <span class="keep-text">Keep me signed in <span class="keep-hint">for 30 days on this device</span></span>
+        </label>
+
+        <p id="sign-in-error" class="sign-in-error" role="alert" aria-live="assertive"></p>
+        <button type="submit" class="login-submit" data-planner="Sign in to plan" data-booth="Sign in to sync">Sign in to plan</button>
+        <p class="login-fineprint">Only parish ministry members can sign in. Ask the music ministry lead for an invite.</p>
+      </div>
     </form>
+
+    <a class="download-link" href="https://github.com/kristianmukara94/music-ministry-app/releases/latest" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+      <span>Download the desktop app <span id="download-version" class="download-version"></span></span>
+    </a>
   </main>
 
-  <aside class="pad login-aside">
-    <div class="aside-head">
-      <span class="login-eyebrow">HOW IT WORKS</span>
-      <h2>Plan on the web, present from the app</h2>
-    </div>
+  <aside class="login-aside" aria-labelledby="aside-title">
+    <button type="button" id="aside-toggle" class="aside-toggle" aria-expanded="false" aria-controls="aside-body">
+      <span>How it works &amp; what syncs</span>
+      <svg class="aside-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
 
-    <ol class="flow-steps">
-      <li class="flow-step">
-        <span class="flow-step-num">1 · WEB PLANNER</span>
-        <span class="flow-step-text">Build the Holy Mass flow and the song steps</span>
-      </li>
-      <li class="flow-step">
-        <span class="flow-step-num">2 · SYNC</span>
-        <span class="flow-step-text">Saved securely, with a version check</span>
-      </li>
-      <li class="flow-step is-current">
-        <span class="flow-step-num">3 · CHURCH LAPTOP</span>
-        <span class="flow-step-text">The app pulls the plan and runs the service</span>
-      </li>
-    </ol>
-
-    <section class="feature-panel" aria-labelledby="features-title">
-      <h3 id="features-title" class="feature-panel-title">Waiting on the church laptop in v1.0.59</h3>
-      <ul class="feature-list">
-        <li class="feature">
-          <span class="feature-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v6M9 9h6"/></svg>
-          </span>
-          <span class="feature-body">
-            <span class="feature-name">Liturgical Content Hub</span>
-            <span class="feature-desc">Prayers, Holy Mass Flow notes and announcements in one library. The operator adds them to any slot of your synced plan.</span>
-          </span>
-        </li>
-        <li class="feature">
-          <span class="feature-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          </span>
-          <span class="feature-body">
-            <span class="feature-name">Transposed lead sheets</span>
-            <span class="feature-desc">Move a song up or down by semitones for one setlist. The key saved in the song library stays as it is.</span>
-          </span>
-        </li>
-        <li class="feature">
-          <span class="feature-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-          </span>
-          <span class="feature-body">
-            <span class="feature-name">Sanctuary Alert presets</span>
-            <span class="feature-desc">One-tap banners for a car blocking the driveway, a nursery tag or an urgent booth notice, shown over the slides.</span>
-          </span>
-        </li>
-      </ul>
-    </section>
-
-    <div class="sync-split">
-      <div class="sync-col">
-        <span class="sync-col-title is-web">Syncs to the web</span>
-        <ul>
-          <li>Holy Mass plans</li>
-          <li>Praise &amp; Worship sessions</li>
-          <li>Song titles and categories</li>
-        </ul>
+    <div id="aside-body" class="aside-body">
+      <div class="aside-head">
+        <span class="login-eyebrow">HOW IT WORKS</span>
+        <h2 id="aside-title">Plan on the web, present from the app</h2>
       </div>
-      <div class="sync-col">
-        <span class="sync-col-title is-laptop">Stays on the laptop</span>
-        <ul>
-          <li>Lyrics and Bible text</li>
-          <li>Content Hub entries and song keys</li>
-          <li>Announcements, alerts and media</li>
+
+      <ol class="flow-steps">
+        <li class="flow-step is-start">
+          <span class="flow-step-num">1 · WEB PLANNER <span class="flow-step-here">You are here</span></span>
+          <span class="flow-step-text">Build the Holy Mass flow and the song steps</span>
+        </li>
+        <li class="flow-step">
+          <span class="flow-step-num">2 · SYNC</span>
+          <span class="flow-step-text">Saved securely, with a version check</span>
+        </li>
+        <li class="flow-step">
+          <span class="flow-step-num">3 · CHURCH LAPTOP</span>
+          <span class="flow-step-text">The app pulls the plan and runs the service</span>
+        </li>
+      </ol>
+
+      <section class="feature-panel" aria-labelledby="features-title">
+        <h3 id="features-title" class="feature-panel-title">Available on the Church Laptop App</h3>
+        <ul class="feature-list">
+          <li class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v6M9 9h6"/></svg>
+            </span>
+            <span class="feature-body">
+              <span class="feature-name">Liturgical Content Hub <span class="laptop-tag">Laptop app</span></span>
+              <span class="feature-desc">Prayers, Holy Mass Flow notes and announcements in one library. The operator adds them to any slot of your synced plan.</span>
+            </span>
+          </li>
+          <li class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </span>
+            <span class="feature-body">
+              <span class="feature-name">Transposed lead sheets <span class="laptop-tag">Laptop app</span></span>
+              <span class="feature-desc">Move a song up or down by semitones for one setlist. The key saved in the song library stays as it is.</span>
+            </span>
+          </li>
+          <li class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+            </span>
+            <span class="feature-body">
+              <span class="feature-name">Sanctuary Alert presets <span class="laptop-tag">Laptop app</span></span>
+              <span class="feature-desc">One-tap banners for a car blocking the driveway, a nursery tag or an urgent booth notice, shown over the slides.</span>
+            </span>
+          </li>
         </ul>
+      </section>
+
+      <div class="sync-split">
+        <div class="sync-col">
+          <span class="sync-col-title is-web">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>
+            Syncs to the web
+          </span>
+          <ul>
+            <li>Holy Mass plans</li>
+            <li>Praise &amp; Worship sessions</li>
+            <li>Song titles and categories</li>
+          </ul>
+        </div>
+        <div class="sync-col">
+          <span class="sync-col-title is-laptop">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+            Stays on the laptop
+          </span>
+          <ul>
+            <li>Lyrics and Bible text</li>
+            <li>Content Hub entries and song keys</li>
+            <li>Announcements, alerts and media</li>
+          </ul>
+        </div>
       </div>
     </div>
   </aside>

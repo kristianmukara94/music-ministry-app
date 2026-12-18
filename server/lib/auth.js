@@ -6,6 +6,8 @@ import { generateChurchCode, generateSetupKey } from '../../shared/church-key-ge
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 };
 export const COOKIE_NAME = 'apccmma_session';
 export const SESSION_HOURS = 12;
+/** "Keep me signed in" on the sign-in page: the session and its cookie last this long instead of SESSION_HOURS. */
+export const REMEMBER_DAYS = 30;
 
 const derive = (password, salt, { N, r, p, keylen }) =>
   new Promise((resolve, reject) => {
@@ -51,8 +53,8 @@ export function readCookie(header, name = COOKIE_NAME) {
 }
 
 /** The session cookie. HttpOnly keeps scripts from reading it, Secure keeps it to HTTPS, and Strict stops cross-site use. */
-export function sessionCookie(token) {
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_HOURS * 3600}`;
+export function sessionCookie(token, seconds = SESSION_HOURS * 3600) {
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${seconds}`;
 }
 
 export const clearedCookie = () => `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;

@@ -1,7 +1,11 @@
 // Sign in. The username, password and church code go to the sign-in function. This page keeps three things in localStorage, none of
 // them secret: the church code, the name of the church it belongs to, and which tab was last chosen. They save typing on every visit.
-// The session lives in an HttpOnly cookie. On success the browser goes to Plans (Ministry Planner) or to Devices & sync (Booth Operator
-// Sync); either page shows the change-password screen first if the password is temporary.
+// The session lives in an HttpOnly cookie; "Keep me signed in" asks the server for a 30-day one instead of 12 hours. On success the
+// browser goes to Plans (Ministry Planner) or to Devices & sync (Booth Operator Sync); either page shows the change-password screen
+// first if the password is temporary.
+//
+// An invite link can carry ?church=K7QM-4XD2 (filled in and remembered, but never the church's name: only a sign-in proves that) and
+// ?mode=planner or ?mode=booth (picks the tab). Both are taken out of the address bar once read.
 const CODE_KEY = 'apccmma.churchCode';
 const CHURCH_KEY = 'apccmma.church'; // {"code": "K7QM-4XD2", "name": "Assumption Parish"}
 const VIEW_KEY = 'apccmma.signInView';
@@ -61,22 +65,48 @@ function remember(code, name) {
 }
 
 // ---- Tabs: Ministry Planner or Booth Operator Sync. They change only where the browser goes after signing in, and the wording. ----
+// A tablist whose panel is the rest of the form: arrow keys, Home and End move between the tabs, and the choice is kept in a hidden field.
 const intro = document.getElementById('intro-text');
 const roleNote = document.getElementById('role-note');
-const tabs = form.elements.destination;
+const panel = document.getElementById('sign-in-panel');
+const tabButtons = [...form.querySelectorAll('[role=tab]')];
+const params = new URLSearchParams(window.location.search);
 
-function showView(view) {
+function showView(view, { focus = false } = {}) {
+  if (!Object.hasOwn(DESTINATIONS, view)) view = 'planner';
+  form.elements.destination.value = view;
+  for (const tab of tabButtons) {
+    const selected = tab.dataset.view === view;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected) {
+      panel.setAttribute('aria-labelledby', tab.id);
+      if (focus) tab.focus();
+    }
+  }
   for (const element of [intro, roleNote, button]) element.textContent = element.dataset[view];
 }
 
-const savedView = load(VIEW_KEY);
-if (Object.hasOwn(DESTINATIONS, savedView)) tabs.value = savedView;
-showView(tabs.value);
-form.addEventListener('change', (event) => {
-  if (event.target.name !== 'destination') return;
-  showView(event.target.value);
-  save(VIEW_KEY, event.target.value);
-});
+const urlView = params.get('mode');
+const startView = Object.hasOwn(DESTINATIONS, urlView) ? urlView : load(VIEW_KEY);
+if (Object.hasOwn(DESTINATIONS, urlView)) save(VIEW_KEY, urlView);
+showView(startView);
+
+for (const tab of tabButtons) {
+  tab.addEventListener('click', () => {
+    showView(tab.dataset.view);
+    save(VIEW_KEY, tab.dataset.view);
+  });
+  tab.addEventListener('keydown', (event) => {
+    const at = tabButtons.indexOf(tab);
+    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: tabButtons.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = tabButtons[(next + tabButtons.length) % tabButtons.length];
+    showView(target.dataset.view, { focus: true });
+    save(VIEW_KEY, target.dataset.view);
+  });
+}
 
 // ---- Church code: shaped as XXXX-XXXX while typing, with a status line under it. ----
 const code = form.elements.churchCode;
@@ -120,8 +150,36 @@ code.addEventListener('input', () => {
   checkCode();
 });
 
+// A church code in an invite link fills the field and is remembered; a malformed one is ignored. The church's name is not: the
+// "✓ parish" badge only ever comes from a real sign-in (remember()), so a link cannot make a fake code look known.
+const urlCode = formatCode(params.get('church') ?? '');
+if (CODE_PATTERN.test(urlCode)) save(CODE_KEY, urlCode);
 code.value = formatCode(load(CODE_KEY));
 checkCode();
+
+if (params.has('church') || params.has('mode')) {
+  params.delete('church');
+  params.delete('mode');
+  const query = params.toString();
+  try {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  } catch {
+    // Some embedded browsers refuse; the address simply keeps the invite's query.
+  }
+}
+
+// The church code field stays folded behind "Have a church code?" unless this device already has a code, or the link brought one.
+const codeField = document.getElementById('code-field');
+const codeReveal = document.getElementById('code-reveal');
+function showCodeField({ focus = false } = {}) {
+  codeField.hidden = false;
+  codeReveal.hidden = true;
+  codeReveal.setAttribute('aria-expanded', 'true');
+  form.elements.password.enterKeyHint = 'next';
+  if (focus) code.focus();
+}
+if (code.value) showCodeField();
+codeReveal.addEventListener('click', () => showCodeField({ focus: true }));
 
 // ---- The eye button inside the password field shows or hides what was typed. The caret stays where it was. ----
 const password = form.elements.password;
@@ -142,6 +200,22 @@ eye.addEventListener('click', () => {
   }
 });
 
+// Caps Lock: a small warning inside the password field while it is on. Read from key events, the only place browsers report it.
+const capsWarning = document.getElementById('caps-warning');
+const passwordWrap = password.parentElement;
+function checkCaps(event) {
+  if (typeof event.getModifierState !== 'function') return;
+  const on = event.getModifierState('CapsLock');
+  capsWarning.hidden = !on;
+  passwordWrap.classList.toggle('has-caps', on);
+}
+password.addEventListener('keydown', checkCaps);
+password.addEventListener('keyup', checkCaps);
+password.addEventListener('blur', () => {
+  capsWarning.hidden = true;
+  passwordWrap.classList.remove('has-caps');
+});
+
 // "Forgot password?": a dialog with who to contact. Passwords are reset by the church's admin, never by email. Escape and the backdrop
 // close it too, and focus goes back to the button that opened it.
 const forgot = document.getElementById('forgot-dialog');
@@ -156,20 +230,40 @@ forgot.addEventListener('click', (event) => {
 });
 forgot.addEventListener('close', () => forgotOpen.focus());
 
+// ---- Errors: one message under the form, announced, with the fields it is about marked invalid until they are typed in again. ----
+function showError(message, fields = []) {
+  error.textContent = message;
+  for (const field of [form.elements.username, password, code]) {
+    if (fields.includes(field)) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+  }
+  fields[0]?.focus();
+}
+for (const field of [form.elements.username, password, code]) {
+  field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  error.textContent = '';
+  showError('');
   const data = Object.fromEntries(new FormData(form));
-  const churchCode = formatCode(data.churchCode);
-  if (churchCode && !CODE_PATTERN.test(churchCode)) {
-    error.textContent = 'Check the church code. It looks like K7QM-4XD2, or leave it blank.';
-    code.focus();
+  const username = (data.username ?? '').trim();
+  if (!username || !data.password) {
+    const missing = [!username && form.elements.username, !data.password && password].filter(Boolean);
+    showError(username ? 'Enter your password.' : data.password ? 'Enter your username.' : 'Enter your username and password.', missing);
     return;
   }
-  const body = { username: data.username.trim(), password: data.password };
+  const churchCode = formatCode(data.churchCode ?? '');
+  if (churchCode && !CODE_PATTERN.test(churchCode)) {
+    showError('Check the church code. It looks like K7QM-4XD2, or leave it blank.', [code]);
+    return;
+  }
+  const body = { username, password: data.password };
   if (churchCode) body.churchCode = churchCode;
+  if (data.remember) body.remember = true;
 
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
@@ -183,12 +277,54 @@ form.addEventListener('submit', async (event) => {
       window.location.href = DESTINATIONS[data.destination] ?? DESTINATIONS.planner;
       return;
     }
-    error.textContent = reply.error || 'Could not sign in. Try again.';
+    const message = reply.error || 'Could not sign in. Try again.';
+    if (res.status === 401) showError(churchCode ? `${message} Check the church code too.` : message, [password]);
+    else showError(message);
   } catch {
-    error.textContent = 'Cannot reach the planner. Check your connection and try again.';
+    showError('Cannot reach the planner. Check your connection and try again.');
   } finally {
     button.disabled = false;
-    form.elements.password.value = '';
+    button.removeAttribute('aria-busy');
+    password.value = '';
     showPassword(false);
   }
+});
+
+// ---- The sync badge and the download link: /api/health says the planner answers and which desktop release it is built for. ----
+// Until it answers, and if it never does, the page names no version at all.
+const badge = document.getElementById('sync-badge');
+const badgeText = document.getElementById('sync-text');
+const downloadVersion = document.getElementById('download-version');
+function setBadge(state, text, title) {
+  badge.dataset.state = state;
+  badgeText.textContent = text;
+  badge.title = title;
+}
+(async () => {
+  try {
+    const res = await fetch('/api/health', { credentials: 'same-origin', cache: 'no-store' });
+    const reply = res.ok ? await res.json() : null;
+    if (!reply?.ok) throw new Error('unhealthy');
+    const valid = (v) => (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) ? v : null);
+    const version = valid(reply.desktopVersion);
+    // The download link names a version only when the server knows it is the published release the link delivers.
+    const published = valid(reply.publishedVersion);
+    if (published) downloadVersion.textContent = `(v${published})`;
+    if (version) {
+      setBadge('ok', `v${version} Sync Ready`, `The planner is online. Built for the v${version} desktop app.`);
+    } else {
+      setBadge('ok', 'Sync Ready', 'The planner is online.');
+    }
+  } catch {
+    setBadge('offline', 'Offline', 'The planner cannot be reached right now. Check your connection.');
+  }
+})();
+
+// ---- Below 1024 px the "How it works" side folds into one button under the sign-in card. Wider screens always show it. ----
+const asideToggle = document.getElementById('aside-toggle');
+const asideBody = document.getElementById('aside-body');
+asideToggle.addEventListener('click', () => {
+  const open = asideToggle.getAttribute('aria-expanded') !== 'true';
+  asideToggle.setAttribute('aria-expanded', String(open));
+  asideBody.classList.toggle('is-open', open);
 });

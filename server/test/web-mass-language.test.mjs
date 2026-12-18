@@ -82,13 +82,35 @@ test('the sign-in page has the forgot-password dialog and the sync badge, and it
   const html = readWeb('login.html');
   assert.match(html, /<button type="button" id="forgot-open"[^>]*aria-haspopup="dialog"/);
   assert.match(html, /<dialog id="forgot-dialog"[^>]*aria-labelledby="forgot-title"/);
-  assert.match(html, /v1\.0\.59 Sync Ready/);
-  assert.match(html, /name="destination" value="planner" checked/, 'Ministry Planner is the default tab');
-  assert.match(html, /name="destination" value="booth"/);
+  assert.doesNotMatch(html, /v\d+\.\d+\.\d+/, 'no desktop version is typed into the page: it comes from /api/health');
+  assert.match(html, /id="sync-badge"[^>]*data-state="checking"/);
+  assert.match(html, /<input type="hidden" name="destination" value="planner">/, 'Ministry Planner is the default destination');
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /role="tab" id="tab-planner"[^>]*aria-selected="true"/);
+  assert.match(html, /role="tab" id="tab-booth"[^>]*aria-selected="false"/);
+  assert.match(html, /data-booth="Sign in to sync"/);
+  assert.match(html, /remembered on this device/);
+  assert.doesNotMatch(html, /remembered on this laptop/);
+  assert.match(html, /Available on the Church Laptop App/);
+  assert.match(html, /id="code-field" class="login-field" hidden/, 'the church code is folded until needed');
+  assert.match(html, /name="remember"/, 'Keep me signed in');
+  assert.match(html, /href="https:\/\/github\.com\/kristianmukara94\/music-ministry-app\/releases\/latest"/);
+  assert.doesNotMatch(html, /class="flow-step is-current"/, 'step 3 is not drawn as the current step');
+  for (const name of ['username', 'password']) {
+    const input = html.match(new RegExp(`<input [^>]*name="${name}"[^>]*>`))[0];
+    assert.match(input, /autocapitalize="none"/);
+    assert.match(input, /autocorrect="off"/);
+    assert.match(input, /spellcheck="false"/);
+    assert.match(input, /enterkeyhint="(next|go)"/);
+  }
   assert.match(html, /id="code-status"[^>]*aria-live="polite"/, 'the church code status is announced');
   const js = readWeb('js/login.js');
   assert.match(js, /booth: 'devices\.html'/, 'Booth Operator Sync lands on Devices & sync');
   assert.match(js, /remember\(reply\.churchCode, reply\.churchName\)/, 'the parish name is remembered only from a successful sign-in');
+  assert.match(js, /fetch\('\/api\/health'/, 'the version comes from the health check');
+  assert.match(js, /if \(CODE_PATTERN\.test\(urlCode\)\) save\(CODE_KEY, urlCode\)/, 'an invite link remembers only a well-formed code');
+  assert.doesNotMatch(js, /save\(CHURCH_KEY[^)]*urlCode/, 'an invite link never supplies the parish name');
+  assert.match(js, /getModifierState\('CapsLock'\)/);
   assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'the CSP allows no inline script');
   assert.doesNotMatch(html, /@[a-z0-9-]+\.[a-z]{2,}/i, 'no made-up email address');
   assert.match(readWeb('js/login.js'), /forgot\.showModal\(\)/);

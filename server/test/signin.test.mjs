@@ -225,6 +225,23 @@ test('a successful sign-in resets the failure count', async () => {
 
 // ---- Sessions ----
 
+test('"Keep me signed in" makes the session and its cookie last 30 days; anything but true keeps 12 hours', async () => {
+  const kept = await build().login(event({ body: { username: 'planner', password: GOOD, remember: true } }));
+  assert.equal(kept.statusCode, 200);
+  assert.match(kept.headers['Set-Cookie'], /Max-Age=2592000/);
+  const cookie = cookieFrom(kept);
+  clock = new Date(clock.getTime() + 29 * 24 * 3600 * 1000);
+  assert.equal((await build().me(event({ method: 'GET', cookie }))).statusCode, 200, 'still signed in after 29 days');
+  clock = new Date(clock.getTime() + 2 * 24 * 3600 * 1000);
+  assert.equal((await build().me(event({ method: 'GET', cookie }))).statusCode, 401, 'signed out after 31 days');
+
+  for (const remember of ['yes', 1, false]) {
+    const res = await build().login(event({ body: { username: 'viewer', password: GOOD, remember }, ip: `198.51.100.${String(remember).length}` }));
+    assert.equal(res.statusCode, 200);
+    assert.match(res.headers['Set-Cookie'], /Max-Age=43200/, `remember: ${JSON.stringify(remember)} is the usual 12 hours`);
+  }
+});
+
 test('a session lasts 12 hours, then me returns 401', async () => {
   const cookie = await signIn('planner');
   assert.equal((await build().me(event({ method: 'GET', cookie }))).statusCode, 200);

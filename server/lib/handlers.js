@@ -1,7 +1,7 @@
 // The sign-in API: login, logout, me, change-password, and one planner-only route. Each handler takes a handler event
 // and returns { statusCode, headers, body }. `sql` is a tagged-template query function (Neon in production, PGlite in tests),
 // so every query here is parameterised. Nothing here logs a password, a token or a database string.
-import { hashPassword, verifyPassword, newToken, hashToken, readCookie, sessionCookie, clearedCookie, SESSION_HOURS, lowerHeaders } from './auth.js';
+import { hashPassword, verifyPassword, newToken, hashToken, readCookie, sessionCookie, clearedCookie, SESSION_HOURS, REMEMBER_DAYS, lowerHeaders } from './auth.js';
 import { sessionFrom as loadSession } from './session.js';
 import { clientAddress } from './client-address.js';
 import { dateText } from './plan-editing.js';
@@ -21,6 +21,7 @@ import {
 
 const GENERIC_LOGIN_ERROR = 'Username or password is incorrect.';
 const SESSION_MS = SESSION_HOURS * 60 * 60 * 1000;
+const REMEMBER_MS = REMEMBER_DAYS * 24 * 60 * 60 * 1000;
 
 /** The slot numbers a Holy Mass plan has an item in, from the list query: whole numbers 1 to 28, once each, in order. */
 export function filledSlotsOf(value) {
@@ -81,6 +82,8 @@ export function createApi({ sql, secret, now = () => new Date() }) {
     const username = typeof body?.username === 'string' ? body.username.trim() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
     const churchCode = typeof body?.churchCode === 'string' && body.churchCode.trim() ? body.churchCode.trim().toUpperCase() : null;
+    // "Keep me signed in": only a literal true lengthens the session. Anything else, or no field at all, is the usual 12 hours.
+    const remember = body?.remember === true;
     if (!username || !password) return json(400, { error: 'Enter your username and password.' });
 
     const rows = await sql`
@@ -137,7 +140,8 @@ export function createApi({ sql, secret, now = () => new Date() }) {
 
     // Success: the failure count resets, and a session starts.
     const token = newToken();
-    const expires = new Date(at.getTime() + SESSION_MS);
+    const lifetime = remember ? REMEMBER_MS : SESSION_MS;
+    const expires = new Date(at.getTime() + lifetime);
     await sql`UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = ${at.toISOString()} WHERE id = ${user.id}`;
     await sql`
       INSERT INTO sessions (token_hash, user_id, church_id, expires_at, created_at)
@@ -152,7 +156,7 @@ export function createApi({ sql, secret, now = () => new Date() }) {
         churchCode: user.display_code,
         churchName: user.church_name,
       },
-      { 'Set-Cookie': sessionCookie(token) },
+      { 'Set-Cookie': sessionCookie(token, lifetime / 1000) },
     );
   });
 
