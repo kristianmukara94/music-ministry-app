@@ -28,14 +28,14 @@ const API_URL = apiOrigin(process.env.EXPO_PUBLIC_API_URL, isDevBuild);
 const LINK_HOST = (process.env.EXPO_PUBLIC_LINK_HOST ?? '').trim() || new URL(API_URL).host;
 const BUNDLE_ID = (process.env.APP_BUNDLE_ID ?? '').trim() || 'com.apccmma.planner';
 const VERSION = '1.0.0';
-/** The Expo project that builds and updates the app (`eas init` prints it). Not a secret. Empty: no over-the-air updates. */
-const EAS_PROJECT_ID = (process.env.EAS_PROJECT_ID ?? '').trim();
+/** The Expo project that builds and updates the app (`eas init` prints it). Not a secret. */
+const EAS_PROJECT_ID = (process.env.EAS_PROJECT_ID ?? '').trim() || 'ba5d56d0-d00f-4512-876e-71be96673388';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: isDevBuild ? 'APCCMMA (Dev)' : 'APCCMMA',
   slug: 'apccmma-mobile',
-  owner: process.env.EXPO_OWNER || undefined,
+  owner: (process.env.EXPO_OWNER ?? '').trim() || 'kristianmukara94s-team',
   version: VERSION,
   // Over-the-air updates (src/lib/updates.ts). The runtime version is a fingerprint of the native side, so an app only ever gets JavaScript it
   // can run. Which channel a build listens to is set in eas.json.
