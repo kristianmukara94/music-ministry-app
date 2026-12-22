@@ -1,7 +1,7 @@
 // The sign-in API: login, logout, me, change-password, and one planner-only route. Each handler takes a handler event
 // and returns { statusCode, headers, body }. `sql` is a tagged-template query function (Neon in production, PGlite in tests),
 // so every query here is parameterised. Nothing here logs a password, a token or a database string.
-import { hashPassword, verifyPassword, newToken, hashToken, readCookie, sessionCookie, clearedCookie, SESSION_HOURS, REMEMBER_DAYS, lowerHeaders } from './auth.js';
+import { hashPassword, verifyPassword, newToken, hashToken, sessionCookie, clearedCookie, SESSION_HOURS, REMEMBER_DAYS, userSessionToken } from './auth.js';
 import { sessionFrom as loadSession } from './session.js';
 import { clientAddress } from './client-address.js';
 import { dateText } from './plan-editing.js';
@@ -155,6 +155,8 @@ export function createApi({ sql, secret, now = () => new Date() }) {
         user: { displayName: user.display_name, role: user.role, mustChangePassword: user.must_change_password },
         churchCode: user.display_code,
         churchName: user.church_name,
+        // The mobile app asks for the token in the body (it keeps it in the device keychain). The browser never asks, so it only gets the cookie.
+        ...(body?.sessionTransport === 'header' ? { sessionToken: token, expiresAt: expires.toISOString() } : {}),
       },
       { 'Set-Cookie': sessionCookie(token, lifetime / 1000) },
     );
@@ -162,7 +164,7 @@ export function createApi({ sql, secret, now = () => new Date() }) {
 
   const logout = safely(async (event) => {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Use POST.' }, { Allow: 'POST' });
-    const token = readCookie(lowerHeaders(event.headers).cookie);
+    const token = userSessionToken(event.headers ?? {});
     if (token) await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token, secret)}`;
     return json(200, { ok: true }, { 'Set-Cookie': clearedCookie() });
   });
@@ -198,7 +200,7 @@ export function createApi({ sql, secret, now = () => new Date() }) {
     }
     // A temporary password is known to the admin who made it, so "changing" it to itself would leave the account with a shared password.
     if (next === current) return json(400, { error: 'Choose a new password that is different from your current one.' });
-    const token = readCookie(lowerHeaders(event.headers).cookie);
+    const token = userSessionToken(event.headers ?? {});
     await sql`UPDATE users SET password_hash = ${await hashPassword(next)}, must_change_password = false WHERE id = ${session.userId}`;
     // The other sessions of this user end, so a password change signs out any other browser. This one stays signed in.
     await sql`DELETE FROM sessions WHERE user_id = ${session.userId} AND token_hash <> ${hashToken(token, secret)}`;
