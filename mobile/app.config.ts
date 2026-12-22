@@ -28,6 +28,8 @@ const API_URL = apiOrigin(process.env.EXPO_PUBLIC_API_URL, isDevBuild);
 const LINK_HOST = (process.env.EXPO_PUBLIC_LINK_HOST ?? '').trim() || new URL(API_URL).host;
 const BUNDLE_ID = (process.env.APP_BUNDLE_ID ?? '').trim() || 'com.apccmma.planner';
 const VERSION = '1.0.0';
+/** The Expo project that builds and updates the app (`eas init` prints it). Not a secret. Empty: no over-the-air updates. */
+const EAS_PROJECT_ID = (process.env.EAS_PROJECT_ID ?? '').trim();
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -35,6 +37,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'apccmma-mobile',
   owner: process.env.EXPO_OWNER || undefined,
   version: VERSION,
+  // Over-the-air updates (src/lib/updates.ts). The runtime version is a fingerprint of the native side, so an app only ever gets JavaScript it
+  // can run. Which channel a build listens to is set in eas.json.
+  ...(EAS_PROJECT_ID
+    ? {
+        runtimeVersion: { policy: 'fingerprint' as const },
+        updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}`, checkAutomatically: 'ON_LOAD' as const, fallbackToCacheTimeout: 0 },
+      }
+    : { updates: { enabled: false } }),
   scheme: 'apccmma',
   orientation: 'default',
   userInterfaceStyle: 'automatic',
@@ -129,6 +139,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     linkHost: LINK_HOST,
     // The public privacy policy the stores require (App Store Connect and Play Console ask for the same URL). Shown in More > Privacy.
     privacyUrl: (process.env.EXPO_PUBLIC_PRIVACY_URL ?? '').trim() || null,
-    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
+    eas: EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined,
   },
 });

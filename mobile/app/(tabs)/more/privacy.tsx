@@ -26,7 +26,11 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'What is sent',
-    body: 'Only what the planner needs: your username and password when you sign in, and the plans you make or change. Everything goes to your parish’s APCCMMA website over an encrypted connection.',
+    body: 'Only what the planner needs: your username and password when you sign in, and the plans you make or change. All of it goes to your parish’s APCCMMA website over an encrypted connection.',
+  },
+  {
+    title: 'App updates',
+    body: 'The app asks Expo, the service that delivers its updates, whether a newer version is ready. That request says which version you have and the kind of phone, and carries nothing about you, your church or your plans.',
   },
   {
     title: 'What is never collected',

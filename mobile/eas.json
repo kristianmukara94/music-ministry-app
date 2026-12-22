@@ -18,6 +18,8 @@
       }
     },
     "preview": {
+      "channel": "preview",
+      "environment": "preview",
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://music-ministry-app.vercel.app"
@@ -31,6 +33,8 @@
       "autoIncrement": false
     },
     "production": {
+      "channel": "production",
+      "environment": "production",
       "distribution": "store",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://music-ministry-app.vercel.app"
