@@ -1,0 +1,3 @@
+# Unix line endings everywhere. An app build and its updates are matched by a fingerprint of these files; Windows line endings on one side
+# would give a different fingerprint, and phones would silently ignore every update.
+* text=auto eol=lf

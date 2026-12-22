@@ -5,11 +5,14 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { ArrowUpDown, Bell, BookMarked, ChevronRight, Copy, Fingerprint, KeyRound, Laptop, LayoutGrid, Lock, LogOut, ScanFace, Shield, SquarePlay } from 'lucide-react-native';
+import * as Updates from 'expo-updates';
+import { ArrowUpDown, Bell, BookMarked, ChevronRight, Copy, Fingerprint, KeyRound, Laptop, LayoutGrid, Lock, LogOut, RefreshCw, ScanFace, Shield, SquarePlay } from 'lucide-react-native';
 import { APP_VERSION } from '@/config';
 import { biometricSupport, unlockWithBiometrics, type BiometricSupport } from '@/lib/auth/biometric';
 import { formatChurchCode } from '@/lib/auth/deepLink';
 import { haptic } from '@/lib/haptics';
+import { stampOf } from '@/lib/time';
+import { restartIntoUpdate } from '@/lib/updates';
 import { setBiometricEnabled, setSavedChurchCode, setThemePref, signOut, useApp } from '@/state/app';
 import { useDrafts } from '@/state/drafts';
 import { showToast } from '@/state/toast';
@@ -49,6 +52,7 @@ export default function MoreScreen() {
   const outboxCount = useApp((s) => s.outbox.length);
   const desktopVersion = useApp((s) => s.health.version);
   const draftCount = useDrafts((s) => Object.keys(s.drafts).length);
+  const { isUpdatePending } = Updates.useUpdates();
   const [bio, setBio] = useState<BiometricSupport | null>(null);
   const [editingCode, setEditingCode] = useState(false);
 
@@ -65,6 +69,11 @@ export default function MoreScreen() {
       await setBiometricEnabled(true);
       haptic.success();
     }
+  };
+
+  // Unsaved edits are kept on the phone and come back after the restart.
+  const openUpdate = async () => {
+    if (!(await restartIntoUpdate())) showToast('The update opens the next time you start the app.', 'info');
   };
 
   const copyCode = async () => {
@@ -88,6 +97,12 @@ export default function MoreScreen() {
   return (
     <ScrollView style={{ backgroundColor: t.canvas }} contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: space.lg, paddingBottom: bottom }}>
       <ScreenHeader title="More" />
+
+      {isUpdatePending ? (
+        <Card style={styles.list}>
+          <LinkRow icon={<RefreshCw size={18} color={t.accentText} />} label="Update ready. Restart now" onPress={() => void openUpdate()} />
+        </Card>
+      ) : null}
 
       <Segmented options={THEMES} value={themePref} onChange={(v) => void setThemePref(v)} accessibilityLabel="Appearance" />
 
@@ -179,6 +194,7 @@ export default function MoreScreen() {
       ) : null}
       <Text style={[type.caption, styles.version, { color: t.textMuted }]}>
         v{APP_VERSION}
+        {Updates.isEmbeddedLaunch || !Updates.createdAt ? '' : ` · Updated ${stampOf(Updates.createdAt.toISOString())}`}
         {desktopVersion ? ` · Laptop v${desktopVersion.replace(/^v/i, '')}` : ''}
       </Text>
 

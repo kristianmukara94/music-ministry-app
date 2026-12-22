@@ -1,0 +1,74 @@
+# Sends the phone app's changes to the phones that have it, on every push to main that touches the app or the code it shares.
+#
+# The type-check and the tests run first; if they fail, nothing is sent. Only JavaScript travels this way. After a change to native code,
+# packages or app.config.ts, installed apps ignore the update until a new build is installed (see mobile/src/lib/updates.ts).
+#
+# Setup, once (Settings → Secrets and variables → Actions):
+#   secret EXPO_TOKEN   an access token from expo.dev → Account settings → Access tokens
+# and EAS_PROJECT_ID filled in in mobile/app.config.ts. Until both are there the checks run and nothing is sent.
+
+name: Mobile App Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - 'shared/**'
+      - 'web/js/**'
+      - '.github/workflows/mobile-update.yml'
+  workflow_dispatch:
+
+# One at a time, in order, so an older push never lands on top of a newer one.
+concurrency:
+  group: mobile-update
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Check the Expo setup
+        id: setup
+        run: |
+          PROJECT=$(npx expo config --json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).extra?.eas?.projectId ?? ''")
+          if [ -n "$EXPO_TOKEN" ] && [ -n "$PROJECT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No update was sent: EXPO_TOKEN or the Expo project id is not set up yet."
+          fi
+
+      - name: Send the update to installed apps
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          # Passed as a variable, never pasted into the script: a commit message is free text.
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: npx --yes eas-cli@latest update --channel preview --environment preview --platform all --message "$(printf '%s' "${MESSAGE:-Manual update}" | head -n 1 | cut -c1-200)" --non-interactive

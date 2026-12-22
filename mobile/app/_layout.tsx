@@ -9,6 +9,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { Toaster } from '@/components/Toaster';
+import { useAutoUpdate } from '@/lib/updates';
 import { checkHealth, hydrate, setOnline, syncNow, useApp } from '@/state/app';
 
 export { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -17,6 +18,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const ready = useApp((s) => s.ready);
+  // Before the listener below, so a restart into an update comes before the sync on return.
+  useAutoUpdate();
 
   useEffect(() => {
     void hydrate();
