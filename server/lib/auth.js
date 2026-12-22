@@ -104,6 +104,25 @@ export function bearerToken(headers) {
   return match ? match[1] : null;
 }
 
+/**
+ * A signed-in user's session token sent by the mobile app as `Authorization: Session <token>`. A different scheme from a laptop's `Bearer`,
+ * so a user session can never pass for a device token on the laptop-only routes, and a device token is never read as a user session.
+ */
+export function sessionHeaderToken(headers) {
+  const match = /^Session\s+(\S+)$/.exec(String(lowerHeaders(headers).authorization ?? ''));
+  return match ? match[1] : null;
+}
+
+/**
+ * The user session token a request carries. An `Authorization: Session …` header, when there is one, is the only credential read: a bad or
+ * malformed one gives null (so 401), never a fall back to a cookie sent alongside it. Without that header, the session cookie.
+ */
+export function userSessionToken(headers = {}) {
+  const lower = lowerHeaders(headers);
+  if (/^Session(\s|$)/.test(String(lower.authorization ?? ''))) return sessionHeaderToken(headers);
+  return readCookie(lower.cookie);
+}
+
 /** A device token: shown to the laptop once, and stored on the server only as a keyed hash. */
 
 export const deviceToken = () => randomBytes(32).toString('base64url');

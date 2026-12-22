@@ -10,6 +10,8 @@
 /scripts
 /release
 /out
+# The phone and tablet app (Expo). Built and shipped through the app stores, never by Vercel.
+/mobile
 # tools/ stays out, except build-native.mjs: the API builder runs npm install, whose postinstall calls it. On Linux it
 # exits at once, but a missing file fails the whole deploy.
 /tools/*
