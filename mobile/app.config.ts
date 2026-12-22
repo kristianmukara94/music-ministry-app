@@ -35,6 +35,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: isDevBuild ? 'APCCMMA (Dev)' : 'APCCMMA',
   slug: 'apccmma-mobile',
+  // No web version: without this, publishing an update for all platforms tries to bundle one and fails.
+  platforms: ['ios', 'android'],
   owner: (process.env.EXPO_OWNER ?? '').trim() || 'kristianmukara94s-team',
   version: VERSION,
   // Over-the-air updates (src/lib/updates.ts). The runtime version is a fingerprint of the native side, so an app only ever gets JavaScript it
