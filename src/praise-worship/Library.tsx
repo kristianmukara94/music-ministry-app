@@ -190,7 +190,7 @@ export function Library({ quick, focused = false }: { quick: QuickLive; focused?
                 e.stopPropagation();
                 setTag(h.id, segment.key, !tagged).catch(fail);
               }}
-              className={`grid size-8 shrink-0 place-items-center rounded-md border transition ${
+              className={`grid size-9 shrink-0 place-items-center rounded-md border transition ${
                 tagged ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 text-muted hover:border-accent hover:text-fg'
               }`}
             >

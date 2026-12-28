@@ -142,15 +142,15 @@ export function HubSlideSelectionModal({
   const style = note ? sanitizeTextStyle(note.style) : null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="hub-pick-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => keys.current.close()}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[92vh] w-full max-w-4xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-labelledby="hub-pick-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => keys.current.close()}>
+      <div onClick={(e) => e.stopPropagation()} className="flex max-h-dialog w-full max-w-4xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
         <header className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[11px] font-semibold tracking-wider text-accent uppercase">{t('hubPickTitle')}</span>
             <h2 id="hub-pick-title" className="truncate text-lg font-bold tracking-tight text-fg">{note?.title ?? '—'}</h2>
             {note && <p className="truncate text-xs text-muted">{noteCategoryLabel(note.category)}</p>}
           </div>
-          <button type="button" onClick={() => keys.current.close()} disabled={busy} aria-label={t('inflowClose')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={() => keys.current.close()} disabled={busy} aria-label={t('inflowClose')} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

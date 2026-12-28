@@ -73,7 +73,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
             value={value}
             disabled={disabled}
             onChange={(e) => onPick(e.target.value)}
-            className="mt-1 -ml-1.5 max-w-full min-w-0 cursor-pointer self-start truncate [field-sizing:content] rounded-md border border-transparent bg-transparent py-0.5 pr-7 pl-1.5 text-2xl leading-tight font-bold tracking-tight text-fg transition short:mt-0 short:text-xl outline-none hover:border-line hover:bg-panel-2 focus-visible:border-accent focus-visible:bg-panel-2 disabled:cursor-not-allowed"
+            className="mt-1 -ml-1.5 min-h-9 max-w-full min-w-0 cursor-pointer self-start truncate [field-sizing:content] rounded-md border border-transparent bg-transparent py-0.5 pr-7 pl-1.5 text-2xl leading-tight font-bold tracking-tight text-fg transition short:mt-0 short:text-xl outline-none hover:border-line hover:bg-panel-2 focus-visible:border-accent focus-visible:bg-panel-2 disabled:cursor-not-allowed"
           >
             {/* Nothing picked yet (a Holy Mass not started): a blank first entry, so the title never claims an item that is not up. */}
             {!options.some((o) => o.value === value) && (
@@ -94,7 +94,7 @@ export function BroadcastHeader({ titleId, live, at, total, role, options, value
           <span
             role="status"
             data-output-status={status}
-            className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold ${STATUS_TONE[status]}`}
+            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold ${STATUS_TONE[status]}`}
           >
             <span aria-hidden className={`size-2 rounded-full bg-current ${status === 'offAir' ? '' : 'animate-pulse'}`} />
             {statusLabel}

@@ -229,14 +229,14 @@ export function AddSlotNotePrayerModal({
   const sharedCategories = categories.filter((c) => !OPERATOR_CATEGORIES.includes(c));
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="note-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={close}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[92vh] w-full max-w-2xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-labelledby="note-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={close}>
+      <div onClick={(e) => e.stopPropagation()} className="flex max-h-dialog w-full max-w-2xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
         <header className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 id="note-modal-title" className="text-lg font-bold tracking-tight text-fg">{t(note ? 'noteEditTitle' : 'noteModalTitle')}</h2>
             <p className="truncate text-xs text-muted">{presetName ?? t('noteModalSubtitle')}</p>
           </div>
-          <button type="button" onClick={close} disabled={busy} aria-label={t('inflowClose')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={close} disabled={busy} aria-label={t('inflowClose')} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

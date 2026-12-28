@@ -28,7 +28,7 @@ export const normalizeTitle = (title) => String(title ?? '').normalize('NFC').tr
 
 const words = (value) => String(value ?? '').replace(/\r\n?/g, '\n');
 // The part names the song editor can read back. Any other would make every later save of the song fail.
-const PART = /^(Verse|Chorus|Refrain|Response|Bridge|Tag|Outro)\s*\d*$/;
+const PART = /^(Verse|Pre-Chorus|Chorus|Refrain|Response|Bridge|Tag|Intro|Interlude|Instrumental|Outro)\s*\d*$/;
 /** A text field from the file, or null when the file does not carry it (so the song keeps its own). */
 const field = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : null);
 

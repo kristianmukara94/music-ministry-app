@@ -65,7 +65,7 @@ test('a song card shows its category badges, Show Lyrics and Edit Song, neither 
 test('the lyrics drawer shows each stanza under its badge with the search marked, and Edit Song and Add under them', () => {
   assert.match(drawer, /hymn\.stanzas\.map\(\(s\) =>/);
   assert.match(drawer, /\{s\.stanzaType\}<\/span>/);
-  assert.match(drawer, /<Marked text=\{s\.lyricsText\} query=\{query\} \/>/);
+  assert.match(drawer, /<Marked text=\{operatorText\(s\.lyricsText\)\} query=\{query\} \/>/);
   assert.match(drawer, /highlightParts\(text, query\)/);
   assert.match(drawer, /max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface-2 p-3/);
   assert.match(drawer, /onClick=\{onEdit\}[^>]*>\s+<PenLine[^>]*\/>\s+\{t\('libEditSong'\)\}/);

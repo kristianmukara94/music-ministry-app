@@ -64,10 +64,10 @@ export function AddNoteOverlayModal({ reference, verseText, onClose }: {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Add note overlay" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Add note overlay" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl"
+        className="flex max-h-dialog w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl"
       >
         {/* Header: icon, title, close, and the verse it is for. */}
         <header className="flex items-start justify-between gap-4">
@@ -80,7 +80,7 @@ export function AddNoteOverlayModal({ reference, verseText, onClose }: {
               <p className="mt-0.5 text-sm text-muted">For: {reference}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

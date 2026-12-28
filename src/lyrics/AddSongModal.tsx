@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, CopyPlus, Eraser, FileUp, History, PenLine, Trash2, X } from 'lucide-react';
 import { LANGUAGES, sectionHeader } from '../../shared/lyrics-parser.js';
+import { hasSungWords, operatorText, stripChords } from '../../shared/chords.js';
 import { isMetadataLine, splitSongSheet } from '../../shared/lyrics-import.js';
 import { docxT } from '../../shared/docx-import-i18n.js';
 import { MAX_DOCX_BYTES } from '../../shared/docx-song-parser.js';
@@ -31,14 +32,17 @@ const ICON = 'grid size-7 place-items-center rounded-md text-muted transition ho
 
 /**
  * One stanza as the projector shows it: white lines centred on black, at the theme's lyric size times the song's font scale. Long lines wrap
- * and a long stanza steps down to fit (see previewFontCqw), as it will live, so the scale shows in full on a short stanza.
+ * and a long stanza steps down to fit (see previewFontCqw), as it will live, so the scale shows in full on a short stanza. Chords are left out,
+ * as they are on the projector; a slide for the band alone never goes there, so it is shown dimmed with its chords.
  */
 function CuePreview({ stanza, fontScale }: { stanza: PreviewStanza; fontScale: number }) {
-  const size = `${previewFontCqw(stanza.lyricsText, fontScale)}cqw`;
+  const sung = hasSungWords(stanza.lyricsText);
+  const words = sung ? stripChords(stanza.lyricsText) : operatorText(stanza.lyricsText);
+  const size = `${previewFontCqw(words, fontScale)}cqw`;
   return (
     <div className="slide-face relative aspect-video w-full overflow-hidden rounded-md bg-black" style={{ containerType: 'size' }}>
-      <div className="absolute inset-0 flex items-center justify-center px-[6%] text-center leading-[1.3] font-semibold whitespace-pre-line text-white" style={{ fontSize: size }} data-font-scale={fontScale}>
-        {stanza.lyricsText}
+      <div className="absolute inset-0 flex items-center justify-center px-[6%] text-center leading-[1.3] font-semibold whitespace-pre-line text-white" style={{ fontSize: size, opacity: sung ? 1 : 0.6 }} data-font-scale={fontScale}>
+        {words}
       </div>
     </div>
   );
@@ -47,7 +51,7 @@ function CuePreview({ stanza, fontScale }: { stanza: PreviewStanza; fontScale: n
 /** A- and A+ for the song's projector font size, with the size as a percentage and a Reset back to 100%. */
 function FontScaleControl({ value, onChange, t }: { value: number; onChange: (scale: number) => void; t: LyT }) {
   const percent = fontScalePercent(value);
-  const step = 'grid h-7 min-w-8 place-items-center px-2 text-xs font-bold text-fg transition hover:bg-fg/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30';
+  const step = 'grid h-7 min-w-8 place-items-center px-2 text-xs font-bold text-fg transition hover:bg-fg/10 hover:text-accent focus-inset disabled:pointer-events-none disabled:opacity-30';
   return (
     <div role="group" aria-label={t('fontScaleField')} title={t('fontScaleHint')} className="flex flex-wrap items-center gap-2">
       <span className={CAPTION}>{t('fontScaleField')}</span>
@@ -184,6 +188,7 @@ function SongComposer({
   const partLabels = { part: t('slidePart'), continuation: t('partContinuation'), firstSlide: t('partFirstSlide') };
   const TAGS = [
     { label: t('tagVerse'), tag: `[Verse ${nextVerse}]` },
+    { label: t('tagPreChorus'), tag: '[Pre-Chorus]' },
     { label: t('tagChorus'), tag: '[Chorus]' },
     { label: t('tagRefrain'), tag: '[Refrain]' },
     { label: t('tagResponse'), tag: '[Response]' },
@@ -374,6 +379,7 @@ function SongComposer({
                       </button>
                     </div>
                   </div>
+                  {!hasSungWords(s.lyricsText) && <p className="text-xs text-muted">{t('ceBandOnly')}</p>}
                   <CuePreview stanza={s} fontScale={fields.fontScale} />
                 </li>
               ))}
@@ -448,7 +454,7 @@ export function AddSongModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4 sm:p-6" onMouseDown={(ev) => ev.target === ev.currentTarget && requestClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onMouseDown={(ev) => ev.target === ev.currentTarget && requestClose()}>
       <div
         ref={dialog}
         role="dialog"
@@ -469,7 +475,7 @@ export function AddSongModal({
                   role="tab"
                   aria-selected={tab === x.id}
                   onClick={() => setTab(x.id)}
-                  className={`flex h-8 items-center gap-2 rounded-md px-3.5 text-xs font-bold tracking-wide transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+                  className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-xs font-bold tracking-wide transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
                     tab === x.id ? 'bg-accent text-on-accent shadow' : 'text-fg/70 hover:text-fg'
                   }`}
                 >
@@ -479,7 +485,7 @@ export function AddSongModal({
             </div>
           )}
           {!hymn && tab === 'import' && <span className="hidden text-xs text-faint md:inline">{docxT(lang, 'fileHint', { mb: MAX_DOCX_BYTES / 1024 / 1024 })}</span>}
-          <button type="button" onClick={requestClose} aria-label={t('close')} title={t('close')} className="ml-auto grid size-8 place-items-center rounded-md text-muted transition hover:bg-fg/10 hover:text-fg">
+          <button type="button" onClick={requestClose} aria-label={t('close')} title={t('close')} className="ml-auto grid size-9 shrink-0 place-items-center rounded-md text-muted transition hover:bg-fg/10 hover:text-fg">
             <X size={18} aria-hidden />
           </button>
         </header>

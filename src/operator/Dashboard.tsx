@@ -291,8 +291,8 @@ function QueueCard() {
             <button type="button" className={`${btn} w-full flex-none ${CARD_BUTTON.primary}`} disabled={busy || playable === 0} onClick={() => void onStart()}><Play size={14} aria-hidden fill="currentColor" className="mr-1.5 shrink-0" />{t('queue.startMass')}</button>
           )}
           <div className="flex gap-2">
-            <button type="button" className={`${btn} h-9 short:h-8 ${CARD_BUTTON.ghost}`} disabled={busy || next < 0} onClick={() => void onStageNext()}><SkipForward size={14} aria-hidden className="mr-1.5 shrink-0" />{t('queue.stageNext')}</button>
-            <button type="button" className={`${btn} h-9 short:h-8 ${CARD_BUTTON.ghost}`} onClick={() => setUi({ view: 'goLive' })}>{t('card.action.viewQueue')}</button>
+            <button type="button" className={`${btn} h-9 ${CARD_BUTTON.ghost}`} disabled={busy || next < 0} onClick={() => void onStageNext()}><SkipForward size={14} aria-hidden className="mr-1.5 shrink-0" />{t('queue.stageNext')}</button>
+            <button type="button" className={`${btn} h-9 ${CARD_BUTTON.ghost}`} onClick={() => setUi({ view: 'goLive' })}>{t('card.action.viewQueue')}</button>
           </div>
         </div>
       } />

@@ -182,12 +182,14 @@ And grace my fears relieved`;
 
 const TAGS: [string, string][] = [
   ['[V1] [V2] …', 'Verse'],
+  ['[Pre-Chorus]', 'Pre-chorus'],
   ['[C]', 'Chorus'],
   ['[Refrain]', 'Refrain'],
   ['[Response]', 'Response'],
   ['[B]', 'Bridge'],
   ['[T]', 'Tag'],
   ['[O]', 'Outro'],
+  ['[Intro] [Interlude] [Instrumental]', 'For the band'],
 ];
 
 /** How lyrics are read when pasted or imported. Written from the parser, so what it says is what the library does. */
@@ -220,6 +222,7 @@ function FormatGuide() {
           <ul className="list-disc space-y-1 pl-5 text-xs text-fg/70">
             <li>Words such as “Verse 1”, “Chorus” or “Bridge:” on their own line work the same as tags.</li>
             <li>With no tags at all, a blank line starts the next verse.</li>
+            <li>Chords go in brackets inside the words, such as “[G]Amazing [C]grace”, or on a line above them. The projector never shows them; the stage mirror can.</li>
             <li>A song can have up to 40 parts. An empty part is skipped, with a warning.</li>
           </ul>
         </div>

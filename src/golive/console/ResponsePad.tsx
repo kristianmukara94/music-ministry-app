@@ -47,7 +47,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
               type="button"
               onClick={() => void restoreMainLive()}
               title={t('quickPadBackTip')}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-ok bg-ok px-2.5 text-[11px] font-extrabold text-canvas transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok/60 focus-visible:outline-none"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-ok bg-ok px-2.5 text-[11px] font-extrabold text-canvas transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok focus-visible:outline-none"
             >
               <Undo2 size={12} aria-hidden /> {t('quickPadBack')}
             </button>
@@ -60,7 +60,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
                 role="radio"
                 aria-checked={lang === code}
                 onClick={() => setLang(code)}
-                className={`px-2 py-1 transition focus-visible:bg-accent/25 focus-visible:outline-none ${i > 0 ? 'border-l border-line' : ''} ${
+                className={`px-2 py-1 transition focus-inset ${i > 0 ? 'border-l border-line' : ''} ${
                   lang === code ? 'bg-accent/20 text-accent' : 'text-muted hover:bg-fg/10'
                 }`}
               >
@@ -80,7 +80,7 @@ export function ResponsePad({ defaultLang }: { defaultLang: ResponseLang }) {
               aria-pressed={on}
               onClick={() => project(r.id)}
               title={`${t('quickPadTip')}\n${r.text}`}
-              className={`relative flex min-h-9 short:min-h-8 min-w-0 items-center justify-center rounded-md border px-2 py-1 text-center text-xs leading-tight font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+              className={`relative flex min-h-9 min-w-0 items-center justify-center rounded-md border px-2 py-1 text-center text-xs leading-tight font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
                 on ? 'border-warn bg-warn/20 text-warn ring-1 ring-warn' : 'border-fg/15 bg-panel-2 text-fg/85 hover:border-accent/60 hover:text-accent'
               }`}
             >

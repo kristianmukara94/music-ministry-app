@@ -120,7 +120,7 @@ export function CountdownBuilder({ onClose }: { onClose: () => void }) {
           <h2 id="countdown-builder-title" className="text-lg font-bold tracking-tight text-fg">
             New Countdown
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

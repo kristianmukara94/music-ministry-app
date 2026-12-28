@@ -9,7 +9,7 @@ import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.plans;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const BTN = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-2.5 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
+const BTN = 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-2.5 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
 
 interface Props {
   t: PlannerT;
@@ -146,7 +146,7 @@ export function MassTemplates({ t, lang, items, onApply, onError, onNotice, onCl
               <Download size={13} aria-hidden />
               {t('templateLoad')}
             </button>
-            <button type="button" onClick={() => void remove(tpl)} aria-label={t('templateDelete', { name: tpl.name })} title={t('templateDelete', { name: tpl.name })} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 text-muted hover:border-danger/60 hover:text-danger">
+            <button type="button" onClick={() => void remove(tpl)} aria-label={t('templateDelete', { name: tpl.name })} title={t('templateDelete', { name: tpl.name })} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 text-muted hover:border-danger/60 hover:text-danger">
               <Trash2 size={13} aria-hidden />
             </button>
           </div>

@@ -1,13 +1,16 @@
 import { ipcMain } from 'electron';
-import { hasChords, stripChords } from '../shared/chords.js';
-import { CATEGORIES, LANGUAGES, parseLyrics, toTaggedLyrics } from '../shared/lyrics-parser.js';
+import { hasChords, hasSungWords, stripChords } from '../shared/chords.js';
+import { normalizeChordText } from '../shared/chordpro.js';
+import { plainKey } from '../shared/hymnal-cleanup.js';
+import { cleanSongTitle, importTitleProblem } from '../shared/lyrics-extract.js';
+import { CATEGORIES, LANGUAGES, MAX_STANZAS, parseLyrics, sectionHeader, toTaggedLyrics } from '../shared/lyrics-parser.js';
 import { arrangementWithSplit } from '../shared/pw-hot-edit.js';
 import { parseTextStyle, sanitizeTextStyle } from '../shared/text-style.js';
 import { SONG_CATEGORY_REQUIRED_EN, isSongCategoryMissing } from '../shared/hymn-category.js';
 import { createSongCategoryService, resolveSongCategories } from './song-categories.js';
 import { categoriesOf, clampFontScale, fontScaleColumns, normalizeCategories } from '../shared/song-filing.js';
 import { matchStanzaIds } from '../shared/stanza-ids.js';
-import { lyricsHash, sanitizeSongSlides, songSlidesFor } from '../shared/song-slides.js';
+import { lyricsHash, rechordSongSlides, sanitizeSongSlides, songSlidesFor } from '../shared/song-slides.js';
 import { isPrimaryCategory, legacyCategoryFor, normalizePrimary, scopesShownBy, DEFAULT_PRIMARY } from '../shared/song-taxonomy.js';
 
 const MAX_TITLE = 120;
@@ -179,6 +182,9 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     notifyLyrics(id);
   };
   const songCategories = createSongCategoryService(db);
+  // Words with chords among them ("[G]Amaz[C]ing") are searched as they are sung. Only stanzas with a bracket are read this way.
+  const canStrip = typeof db.function === 'function';
+  if (canStrip) db.function('sung_words', { deterministic: true }, (text) => stripChords(text));
   const q = {
     list: db.prepare(`
       SELECT h.id, h.title, h.composer, h.category, h.language, h.musical_key AS musicalKey, h.hymnal_code AS hymnalCode,
@@ -198,7 +204,8 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
              OR h.composer LIKE @term ESCAPE '\\'
              OR h.musical_key LIKE @term ESCAPE '\\'
              OR h.hymnal_code LIKE @term ESCAPE '\\'
-             OR EXISTS (SELECT 1 FROM hymn_stanzas s WHERE s.hymn_id = h.id AND s.lyrics_text LIKE @term ESCAPE '\\'))
+             OR EXISTS (SELECT 1 FROM hymn_stanzas s WHERE s.hymn_id = h.id AND (s.lyrics_text LIKE @term ESCAPE '\\'
+               ${canStrip ? "OR (instr(s.lyrics_text, '[') > 0 AND sung_words(s.lyrics_text) LIKE @term ESCAPE '\\')" : ''})))
       ORDER BY h.title COLLATE NOCASE`),
     hymn: db.prepare('SELECT id, title, composer, category, language, musical_key AS musicalKey, hymnal_code AS hymnalCode, song_category AS songCategory, primary_category AS primaryCategory, categories_json AS categoriesJson, COALESCE(font_scale_wide, font_scale) AS fontScale, style AS styleJson, default_slides_json AS defaultSlidesJson, deleted_at AS deletedAt FROM hymns WHERE id = ?'),
     // A hymn in the library: not deleted. Used by the plans, so a deleted hymn is shown as deleted rather than as present.
@@ -211,6 +218,7 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     softDelete: db.prepare('UPDATE hymns SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL'),
     undoDelete: db.prepare('UPDATE hymns SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL'),
     purgeOld: db.prepare('DELETE FROM hymns WHERE deleted_at IS NOT NULL AND deleted_at < ?'),
+    titles: db.prepare('SELECT id, title, composer, language, song_category AS songCategory, hymnal_code AS hymnalCode FROM hymns WHERE deleted_at IS NULL ORDER BY title COLLATE NOCASE, id'),
     setStyle: db.prepare('UPDATE hymns SET style = ? WHERE id = ?'),
     defaultSlides: db.prepare('SELECT default_slides_json AS json FROM hymns WHERE id = ?'),
     setDefaultSlides: db.prepare('UPDATE hymns SET default_slides_json = ? WHERE id = ?'),
@@ -337,6 +345,11 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
     return { dropped, lineupsChanged, lineupsFollowed };
   };
   const replaceHymn = db.transaction(writeSongRows);
+  // The Chord Editor's save: the song, and its saved slide arrangement with the new chords, together or not at all.
+  const replaceChords = db.transaction((id, hymn, arrangement) => {
+    writeSongRows(id, hymn);
+    if (arrangement) q.setDefaultSlides.run(JSON.stringify(arrangement), id);
+  });
 
   const replaceSetlist = db.transaction((setlistId, hymnIds) => {
     q.clearItems.run(setlistId);
@@ -420,6 +433,90 @@ export function createLyricsService(db, { onHymnChanged = () => {}, onLyricsChan
       const id = insertHymnWithStanzas(hymn, hymn.stanzas);
       changed(id);
       return { id, warnings: hymn.warnings };
+    },
+
+    /**
+     * Songs already in the library with this title (letter case, accents and punctuation aside) or this hymnal code, for the Import drawer's
+     * warning. Deleted songs do not count. Nothing is written: saving after the warning is the operator's choice, and makes a copy.
+     */
+    findSongMatches({ title = '', code = '' } = {}) {
+      const key = plainKey(title);
+      const wanted = String(code).trim().toLowerCase();
+      if (!key && !wanted) return [];
+      return q.titles
+        .all()
+        .flatMap((song) => {
+          const byTitle = key !== '' && plainKey(song.title) === key;
+          const byCode = wanted !== '' && song.hymnalCode.trim().toLowerCase() === wanted;
+          return byTitle || byCode ? [{ ...song, by: byTitle ? 'title' : 'code' }] : [];
+        })
+        .sort((a, b) => Number(b.by === 'title') - Number(a.by === 'title'))
+        .slice(0, 10);
+    },
+
+    /**
+     * Saves a song from Find Lyrics. As `createHymn`, and it holds the import's own rules: a number, a chord line or a cue ("Ref: …") is
+     * refused as a title, a song book number typed after the title becomes the song's code, and a song needs words to sing.
+     */
+    importHymn(input = {}) {
+      const { title, code } = cleanSongTitle(input.title);
+      const problem = importTitleProblem(title);
+      if (problem) throw new Error(problem === 'empty' ? 'Give the song a title.' : `"${title}" looks like a ${problem === 'number' ? 'page number' : problem === 'chord' ? 'chord line' : 'section cue'}, not a title. Type the song's title.`);
+      if (!parseLyrics(input.raw).stanzas.some((s) => hasSungWords(s.lyricsText))) throw new Error('This song has no words to sing yet, only chords.');
+      return this.createHymn({ ...input, title, hymnalCode: String(input.hymnalCode ?? '').trim() || code });
+    },
+
+    /**
+     * The Chord Editor's save: `{ musicalKey, stanzas: [{ id, stanzaType, lyricsText }] }`, the song's slides in order. Every slide keeps its
+     * id, so lineups and the slide on air still name it; a slide with no id is a new one for the band (an intro, an instrumental). A slide
+     * with words can be corrected here but not removed. The title, filing and every other detail are written back as they are.
+     *
+     * A saved slide arrangement (Go Live's own cuts, sizes and backgrounds) stays when no word changed, with the new chords put into it.
+     */
+    saveChords(id, input = {}) {
+      const row = q.hymn.get(id);
+      if (!row) throw new Error('That hymn no longer exists.');
+      if (row.deletedAt) throw new Error('That hymn was deleted. Undo the delete to change it.');
+      const current = withFiling(row);
+      const before = q.stanzas.all(id);
+      const known = new Map(before.map((s) => [s.id, s]));
+      const stanzas = [];
+      for (const slide of Array.isArray(input.stanzas) ? input.stanzas : []) {
+        const own = slide?.id == null ? null : known.get(Number(slide.id));
+        if (slide?.id != null && !own) throw new Error('The song was changed somewhere else. Close the Chord Editor and open it again.');
+        if (own) known.delete(own.id);
+        const typed = String(slide.lyricsText ?? '');
+        // An untouched slide is written back exactly as it was.
+        const lyricsText = own && typed === own.lyricsText ? typed : normalizeChordText(typed);
+        const stanzaType = own ? own.stanzaType : String(slide.stanzaType ?? '').trim();
+        if (own && hasSungWords(own.lyricsText) && !hasSungWords(lyricsText)) throw new Error(`${stanzaType} has no words left. To remove a slide, use Edit Song.`);
+        if (!lyricsText) continue;
+        if (!own && !sectionHeader(`[${stanzaType}]`)?.kind) throw new Error('A new slide needs a section, such as Intro or Instrumental.');
+        const tag = typed === own?.lyricsText ? null : lyricsText.split('\n').find((line) => sectionHeader(line));
+        if (tag) throw new Error(`"${tag.trim()}" on a line of its own starts a new section. Take it out of ${stanzaType}, or add a slide for it.`);
+        stanzas.push({ id: own?.id ?? null, stanzaType, lyricsText });
+      }
+      const lost = [...known.values()].find((s) => hasSungWords(s.lyricsText));
+      if (lost) throw new Error(`${lost.stanzaType} is missing. To remove a slide with words, use Edit Song.`);
+      if (!stanzas.some((s) => hasSungWords(s.lyricsText)) && before.some((s) => hasSungWords(s.lyricsText))) throw new Error('The song has no words left.');
+      if (stanzas.length === 0) throw new Error('Add at least one slide.');
+      if (stanzas.length > MAX_STANZAS) throw new Error(`A hymn can have at most ${MAX_STANZAS} stanzas.`);
+
+      const words = (list) => JSON.stringify(list.filter((s) => hasSungWords(s.lyricsText)).map((s) => [s.stanzaType, stripChords(s.lyricsText).replace(/[ \t]+/g, ' ').trim()]));
+      const saved = sanitizeSongSlides(row.defaultSlidesJson);
+      const kept = saved && saved.lyricsHash === lyricsHash(before) && words(before) === words(stanzas) ? songSlidesFor(stanzas, rechordSongSlides(saved.slides, stanzas)) : null;
+      replaceChords(
+        id,
+        {
+          ...current,
+          musicalKey: input.musicalKey == null ? current.musicalKey : String(input.musicalKey).trim().slice(0, MAX_KEY),
+          stanzas: stanzas.map(({ stanzaType, lyricsText }) => ({ stanzaType, lyricsText })),
+          ids: stanzas.map((s) => s.id),
+        },
+        kept,
+      );
+      changed(id);
+      return { id, stanzaCount: stanzas.length };
     },
 
     /**
@@ -692,6 +789,9 @@ export function setupLyrics(db, options = {}) {
   handle('getHymn', (id) => service.getHymn(Number(id)));
   handle('createHymn', (input) => service.createHymn(input));
   handle('createHymns', (inputs) => service.createHymns(inputs));
+  handle('findSongMatches', (input) => service.findSongMatches(input ?? {}));
+  handle('importHymn', (input) => service.importHymn(input ?? {}));
+  handle('saveChords', (id, input) => service.saveChords(Number(id), input ?? {}));
   handle('deleteHymn', (id) => service.deleteHymn(Number(id)));
   handle('listDeletedHymns', () => service.listDeletedHymns());
   handle('undoDeleteHymn', (id) => service.undoDeleteHymn(Number(id)));

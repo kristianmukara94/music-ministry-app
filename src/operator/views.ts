@@ -13,9 +13,12 @@ export const MediaView = lazyView(() => import('../media/MediaView').then((m) =>
 export const UnifiedDeckView = lazyView(() => import('../whiteboard/UnifiedDeckView').then((m) => m.UnifiedDeckView));
 export const RosaryDeck = lazyView(() => import('../rosary/RosaryDeck').then((m) => m.RosaryDeck));
 export const Settings = lazyView(() => import('../settings/Settings').then((m) => m.Settings));
+/** Over any page: the Find Lyrics browser, and the song windows (the Chord Editor, the Edit Hymn form). */
+export const FindLyrics = lazyView(() => import('../lyrics/find/FindLyrics').then((m) => m.FindLyrics));
+export const SongDialogs = lazyView(() => import('../lyrics/SongDialogs').then((m) => m.SongDialogs));
 
 /** In the order a service is likely to want them. */
-const ALL = [GoLiveConsole, PlannerView, SongLyrics, LectionaryDeck, BibleDeck, NotesPrayersView, MediaView, UnifiedDeckView, RosaryDeck, Settings];
+const ALL = [GoLiveConsole, PlannerView, SongLyrics, LectionaryDeck, BibleDeck, NotesPrayersView, MediaView, UnifiedDeckView, RosaryDeck, Settings, FindLyrics, SongDialogs];
 
 /** Starts well after the console is up, so it never competes with the launch. */
 const PREFETCH_DELAY_MS = 1500;

@@ -5,6 +5,7 @@ import { lowerThirdOf, stagePrayer } from '../notes/present';
 import type { Note } from '../notes/types';
 import { useNotesById } from '../notes/useNotes';
 import { isGoLiveCopy } from '../notes/slideCopies';
+import { operatorText } from '../../shared/chords.js';
 import { screenPagesOf } from '../../shared/prayer-screen.js';
 import { sanitizeTextStyle } from '../../shared/text-style.js';
 import type { MassSlot } from '../../shared/mass-slots.js';
@@ -27,7 +28,7 @@ import { usePlannerT } from '../planner/strings';
 import { BLOCKS } from '../planner/types';
 import { setUi, useUi } from '../state/ui';
 import { blackoutOverMass, slotTitleShown, welcomeOverMass, type QueueItem } from '../../shared/live.js';
-import { endMassSession, frameAt, goLiveMassAt, goWithin, massShowing, noteRowOffScreen, playMassAt, playMassItemAt, slotNameAt, stepMass, stepsOf, useHymnOf, useMassClock, useNoteOf, type ItemSteps } from './massLive';
+import { endMassSession, frameAt, goLiveMassAt, goWithin, massShowing, noteRowOffScreen, playMassAt, playMassItemAt, slotNameAt, stepMass, stepWithin, stepsOf, useHymnOf, useMassClock, useNoteOf, type ItemSteps } from './massLive';
 import { queueItemFrame } from '../planner/routing';
 import { bridge } from '../live/bridge';
 import type { Hymn } from '../lyrics/types';
@@ -92,12 +93,12 @@ const EYEBROW = 'text-[11px] font-semibold tracking-wider text-accent uppercase'
 const BTN =
   'inline-flex h-9 items-center justify-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-4 text-sm font-semibold text-fg/85 transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 const BTN_GO =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-ok bg-ok px-5 text-sm font-extrabold text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-ok bg-ok px-5 text-sm font-extrabold text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 // A note drawer's Stage and Take live buttons.
 const ROW_BTN =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-fg/20 bg-panel-2 px-2.5 text-xs font-semibold text-fg/90 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-fg/20 bg-panel-2 px-2.5 text-xs font-semibold text-fg/90 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 const ROW_NEXT =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-accent px-3 text-xs font-bold text-on-accent transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-accent px-3 text-xs font-bold text-on-accent transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** The kind of each queue item, as a short tag. */
 const MODULE_TAG: Record<QueueItem['module'], string> = {
@@ -244,8 +245,8 @@ function AddMenu({
     setSection(null);
     run();
   };
-  const ITEM = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none';
-  const ENTRY = 'flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-left text-sm text-fg/85 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none';
+  const ITEM = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold text-fg/90 transition hover:bg-fg/10 focus-inset';
+  const ENTRY = 'flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-left text-sm text-fg/85 transition hover:bg-fg/10 focus-inset';
   return (
     <div ref={box} className="relative flex-1">
       <button
@@ -254,7 +255,7 @@ function AddMenu({
         disabled={busy}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-accent/50 px-3 text-xs font-semibold whitespace-nowrap text-accent transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-accent/50 px-3 text-xs font-semibold whitespace-nowrap text-accent transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Plus size={13} aria-hidden /> {t('inflowOpen')} <ChevronDown size={12} aria-hidden className={`transition ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -409,7 +410,7 @@ function MassLineup({
           onClick={onReset}
           disabled={busy}
           title={t('massConfirmReset')}
-          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-fg/20 px-3 text-xs font-semibold whitespace-nowrap text-fg/80 transition hover:border-danger/60 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-fg/20 px-3 text-xs font-semibold whitespace-nowrap text-fg/80 transition hover:border-danger/60 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw size={13} aria-hidden /> {t('massResetOrder')}
         </button>
@@ -501,7 +502,7 @@ function MassLineup({
                   disabled={busy}
                   aria-label={t(slot ? 'massRemoveSlot' : 'massRemove', { item: item.label })}
                   title={t(slot ? 'massRemoveSlot' : 'massRemove', { item: item.label })}
-                  className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-md text-faint opacity-0 transition group-hover:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:hidden"
+                  className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-md text-faint opacity-0 transition group-hover:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-danger focus-visible:outline-none disabled:hidden"
                 >
                   <X size={14} aria-hidden />
                 </button>
@@ -536,7 +537,7 @@ function ConfirmResetModal({ onConfirm, onClose }: { onConfirm: () => void; onCl
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-body" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
+    <div role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-body" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
         <h2 id="reset-title" className="flex items-center gap-2 text-lg font-bold">
           <RotateCcw size={18} className="text-danger" aria-hidden /> {t('massResetOrder')}
@@ -714,7 +715,8 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
   const steps = item && !offScreenNote ? stepsOf(frame, hymn) : null;
   // Next and Back step inside the item only while it is on screen; from a staged item they move through the queue.
   const liveSteps = onAir ? steps : null;
-  const nextInItem = steps && steps.index + 1 < steps.count ? frameAt(frame, steps.index + 1, hymn, slotNameAt(live), note) : null;
+  const nextSlide = steps ? stepWithin(steps, hymn, 1) : null;
+  const nextInItem = nextSlide !== null ? frameAt(frame, nextSlide, hymn, slotNameAt(live), note) : null;
   const nextItemIndex = queue.findIndex((q, i) => i > cursor && !q.stale);
   const nextItem = nextItemIndex >= 0 ? queue[nextItemIndex] : null;
   // A song after this item opens on its title card, so that card is what comes next. Any other item is shown by its name.
@@ -733,7 +735,7 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
       if (isSong && v.hymn) {
         if (i === 0) return { index: 0, number: 1, tag: tp('titleChip'), text: v.hymn.title, chip: 'T', hotkey: false };
         const stanza = v.hymn.stanzas[i - 1];
-        return { index: i, number: i + 1, tag: stanza?.stanzaType ?? label, text: stanza?.lyricsText ?? '', group: v.hymn.title, chip: label };
+        return { index: i, number: i + 1, tag: stanza?.stanzaType ?? label, text: operatorText(stanza?.lyricsText), group: v.hymn.title, chip: label };
       }
       return { index: i, number: i + 1, tag: tp('slideName', { n: i + 1 }), text: pages?.[i] ?? '', chip: label };
     });
@@ -821,7 +823,7 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
   };
 
   const upNext = nextInItem
-    ? t('consoleUpNext', { text: cueText(cues[steps!.index + 1]?.text, textCase) || cues[steps!.index + 1]?.tag || '' })
+    ? t('consoleUpNext', { text: cueText(cues[nextSlide!]?.text, textCase) || cues[nextSlide!]?.tag || '' })
     : nextItem
       ? `${t('consoleFinalSlide')} · ${t('consoleUpNext', { text: nextItem.label })}`
       : t('massEndOfQueue');
@@ -965,14 +967,14 @@ export function MassLiveView({ planName, planLanguage = null }: { planName: stri
                   <StageMonitors
                     boxRef={monitorsRef}
                     onEditLive={slideCount > 0 ? () => openEditor(slideAt) : null}
-                    onEditNext={nextInItem ? () => openEditor(slideAt + 1) : null}
+                    onEditNext={nextSlide !== null ? () => openEditor(nextSlide) : null}
                     cueNote={liveNote}
                     program={<FramePreview frame={frame} />}
                     counter={steps ? `${cuePad2(steps.index + 1)} / ${cuePad2(steps.count)}` : null}
                     next={
                       nextInItem ? (
                         // The next slide is not the projector's yet, so its own look (if it has one) is handed over by its key.
-                        <FramePreview frame={nextInItem} look={live.slideLooks?.[lookKeyAt(cursor, slideAt + 1)] ?? frameOwnLook(nextInItem)} />
+                        <FramePreview frame={nextInItem} look={live.slideLooks?.[lookKeyAt(cursor, nextSlide ?? slideAt + 1)] ?? frameOwnLook(nextInItem)} />
                       ) : nextItemFrame ? (
                         <FramePreview frame={nextItemFrame} />
                       ) : nextItem ? (

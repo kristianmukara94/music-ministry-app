@@ -1,3 +1,4 @@
+import { operatorText } from '../../shared/chords.js';
 import { useEffect } from 'react';
 import { Maximize2, Pencil, Plus, Undo2, X } from 'lucide-react';
 import type { PwT } from './strings';
@@ -71,7 +72,7 @@ export function QuickCuePanel({ quick, t, focused = false }: { quick: QuickLive;
           onClick={exit}
           title={t('exitQuickLiveTip')}
           aria-keyshortcuts="Shift+Escape"
-          className={`${SMALL_BTN} border-danger/70 bg-danger/10 font-extrabold text-danger hover:bg-danger hover:text-white focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none`}
+          className={`${SMALL_BTN} border-danger/70 bg-danger/10 font-extrabold text-danger hover:bg-danger hover:text-white focus-visible:ring-2 focus-visible:ring-danger focus-visible:outline-none`}
         >
           <Undo2 size={14} aria-hidden />
           {t('exitQuickLive')}
@@ -95,7 +96,7 @@ export function QuickCuePanel({ quick, t, focused = false }: { quick: QuickLive;
               onClick={() => setGoLiveFocused(true)}
               aria-label={t('focusView')}
               title={t('focusViewTip')}
-              className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 text-muted transition hover:border-accent hover:text-fg"
+              className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 text-muted transition hover:border-accent hover:text-fg"
             >
               <Maximize2 size={14} aria-hidden />
             </button>
@@ -104,7 +105,7 @@ export function QuickCuePanel({ quick, t, focused = false }: { quick: QuickLive;
               onClick={quick.closeCue}
               aria-label={t('closeCues')}
               title={t('closeCues')}
-              className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 text-muted transition hover:border-accent hover:text-fg"
+              className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 text-muted transition hover:border-accent hover:text-fg"
             >
               <X size={14} aria-hidden />
             </button>
@@ -152,7 +153,7 @@ export function QuickCuePanel({ quick, t, focused = false }: { quick: QuickLive;
                   <span className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">{stanza.stanzaType}</span>
                   {live && <span className="rounded bg-danger px-1.5 py-0.5 text-[10px] font-extrabold text-white uppercase">{t('onAirBadge')}</span>}
                 </span>
-                <span className={`block leading-snug whitespace-pre-line ${focused ? 'line-clamp-6 text-md' : 'line-clamp-3 text-sm'}`}>{stanza.lyricsText || ' '}</span>
+                <span className={`block leading-snug whitespace-pre-line ${focused ? 'line-clamp-6 text-md' : 'line-clamp-3 text-sm'}`}>{operatorText(stanza.lyricsText) || ' '}</span>
               </button>
               <button
                 type="button"

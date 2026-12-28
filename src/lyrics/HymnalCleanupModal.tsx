@@ -7,7 +7,7 @@ import type { LyT } from './strings';
 import { confirmDialog } from '../components/AppDialog';
 
 const api = bridge.lyrics;
-const BTN = 'h-8 rounded-md border px-3 text-[11px] font-bold tracking-wide uppercase transition disabled:cursor-not-allowed disabled:opacity-40';
+const BTN = 'h-9 rounded-md border px-3 text-[11px] font-bold tracking-wide uppercase transition disabled:cursor-not-allowed disabled:opacity-40';
 const PLAIN = `${BTN} border-fg/20 bg-panel-2 text-fg hover:bg-fg/10`;
 const PRIMARY = `${BTN} border-accent bg-accent text-on-accent hover:brightness-110`;
 const DANGER = `${BTN} border-danger bg-danger text-white hover:brightness-110`;
@@ -127,11 +127,11 @@ export function HymnalCleanupModal({ onClose, onChanged, t }: { onClose: () => v
   );
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={t('cleanupTitle')} className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={t('cleanupTitle')} className="flex max-h-dialog w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
         <div className="flex items-center gap-3 border-b border-line p-4">
           <h2 className="min-w-0 flex-1 text-lg font-bold text-fg">{t('cleanupTitle')}</h2>
-          <button type="button" onClick={onClose} disabled={busy} aria-label={t('cleanupClose')} className="grid size-8 place-items-center rounded text-muted hover:text-fg">
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t('cleanupClose')} className="grid size-9 place-items-center rounded text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </div>

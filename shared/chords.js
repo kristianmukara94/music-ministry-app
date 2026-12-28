@@ -1,33 +1,61 @@
-// Guitar chords in a song's words, and where a stanza too long for one slide is cut. A song keeps its chords as stored: the congregation's
-// screens leave them out as they draw. Pure: no Electron or browser imports.
+// Chords and band cues in a song's words, and where a stanza too long for one slide is cut. A song keeps its chords as stored: the
+// congregation's screens leave them out as they draw. Pure: no Electron or browser imports. Reading and moving chords is in chordpro.js.
 
-// One chord as written: C, Am, F#m7, Bb, Gsus4, Cadd9, Dmaj7, A6/B, B7. Case matters, so words such as "be" or "Amen" are not chords.
-export const CHORD = /^[A-G](?:#|b|♯|♭)?(?:maj|min|dim|aug|m|M|\+|°)?(?:2|4|5|6|7|9|11|13)?(?:(?:sus|add|maj)(?:2|4|7|9|11|13)?)?(?:\/[A-G](?:#|b|♯|♭)?)?$/;
+// What may follow a chord's root, once or several times: a quality (m, maj, dim, sus…), a number, an altered note (b5, #9) or "6/9".
+const CHORD_PART = '(?:maj|min|dim|aug|sus|add|(?:omit|no)[35]|m|M|\\+|°|º|ø|Δ|6\\/9|13|11|2|4|5|6|7|9|[#b♯♭](?:5|9|11|13))';
+/**
+ * One chord as written: C, Am, F#m7, Bb, Gsus4, Cadd9, Dmaj7, F#m7b5, C6/9, Am7(b5), D/F#. Case matters, so words such as "be" or "Amen" are
+ * not chords. Groups: the root, what follows it, and the bass note.
+ */
+export const CHORD = new RegExp(`^([A-G][#b♯♭]?)(${CHORD_PART}{0,5}(?:\\(${CHORD_PART}{1,3}(?:,${CHORD_PART}{1,3})*\\)${CHORD_PART}{0,2})?)(?:\\/([A-G][#b♯♭]?))?$`);
 
-// What may stand among the chords of a chord line without being a chord: a repeat mark or "no chord".
-const CHORD_LINE_MARK = /^(?:\(?(?:x\d+|\d+x)\)?|N\.?C\.?)$/i;
+const NO_CHORD = /^N\.?C\.?$/i;
+// What may stand among the chords of a chord line without being a chord: a repeat mark, "no chord", or a bar's beat marks.
+const CHORD_LINE_MARK = /^(?:\(?(?:x\d+|\d+x)\)?|N\.?C\.?|[/%:‖]+)$/i;
 const INLINE = /\[([^\][\n]*)\]/g;
 
 /** True for a line of nothing but chords ("Bb F", "Gm C C7"). "I will sing" and "A mighty fortress" have words in them, so they are lyrics. */
 export function isChordLine(line) {
-  const tokens = String(line ?? '').split(/[\s|,\-–[\]]+/).filter(Boolean);
+  // A comma inside a chord's own brackets, as in A7(#9,b13), does not part two chords.
+  const tokens = String(line ?? '').split(/(?:[\s|\-–[\]]|,(?![^\s()]*\)))+/).filter(Boolean);
   const chords = tokens.filter((t) => !CHORD_LINE_MARK.test(t));
-  return chords.length > 0 ? chords.every((token) => CHORD.test(token.replace(/^\((.+)\)$/, '$1'))) : tokens.some((t) => /^N\.?C\.?$/i.test(t));
+  return chords.length > 0 ? chords.every((token) => CHORD.test(token) || CHORD.test(token.replace(/^\((.+)\)$/, '$1'))) : tokens.some((t) => NO_CHORD.test(t));
 }
 
-/** The line without its bracketed chords ([G], [F#m7], [C/E]). Other brackets, such as [x2], stay. */
+/** True for what stands in one chord bracket: a chord, several ("G D/F#"), "N.C.", or a ChordPro note to the band ("*Hold"). */
+export const isChordToken = (inside) => /^\s*\*\s*\S/.test(String(inside ?? '')) || isChordLine(inside);
+
+// A chord line with a word in front that says what it is for: "Intro: G - Dm7", "Interlude 2 - C G".
+const LABELLED_CHORDS = /^\s*(?:intro|interlude|instrumental|instr|turnaround|solo|break|vamp|outro|ending|end|tag|bridge|verse|chorus|refrain|koro|coda|pre-?chorus)\.?\s*\d*\s*[:\-–]\s*(\S.*)$/i;
+// The ChordPro directives that carry something for the band or about the song, never words to sing: {c: Drums in}, {key: G}, {soc}.
+const DIRECTIVE =
+  /^\s*\{\s*(?:(?:c|ci|cb|t|st|comment(?:_italic|_box)?|highlight|title|subtitle|artist|composer|lyricist|copyright|album|year|key|capo|tempo|time|duration|meta|define|chord|x_\w+)\s*:.*|(?:soc|eoc|sov|eov|sob|eob|sot|eot|np|new_page|column_break|chorus|(?:start|end)_of_\w+)\s*(?::.*)?)\}\s*$/i;
+
+/** The chords of a line such as "Intro: G - Dm7", or null when it is not one. */
+export function labelledChords(line) {
+  const m = LABELLED_CHORDS.exec(String(line ?? ''));
+  return m && isChordLine(m[1]) ? m[1].trim() : null;
+}
+
+/** True for a ChordPro directive on its own line, such as the band cue {c: Drums in the 2nd time}. */
+export const isDirective = (line) => DIRECTIVE.test(String(line ?? ''));
+
+/** True for a line that is only for the band: chords alone, chords with a label, or a directive. It never reaches the congregation. */
+export const isBandLine = (line) => isChordLine(line) || isDirective(line) || labelledChords(line) !== null;
+
+/** The line without its bracketed chords ([G], [F#m7], [C/E], [N.C.], [*Hold]). Other brackets, such as [x2], stay. */
 function withoutInline(line) {
-  const out = line.replace(INLINE, (whole, inside) => (CHORD.test(inside.trim()) ? '' : whole));
+  const out = line.replace(INLINE, (whole, inside) => (isChordToken(inside) ? '' : whole));
   return out === line ? line : out.replace(/[ \t]{2,}/g, ' ').trim();
 }
 
-/** The words without chord lines and bracketed chords. Text with no chords comes back exactly as given. */
+/** The words without chord lines, band cues and bracketed chords. Text with none of them comes back exactly as given. */
 export function stripChords(text) {
   const source = String(text ?? '');
   const out = [];
   let changed = false;
   for (const line of source.split(/\r?\n/)) {
-    if (isChordLine(line)) {
+    if (isBandLine(line)) {
       changed = true;
       continue;
     }
@@ -43,6 +71,48 @@ export function stripChords(text) {
 }
 
 export const hasChords = (text) => stripChords(text) !== String(text ?? '');
+
+/** True when there is something to sing once the chords and the band's cues are out. False for an instrumental slide, and for a blank one. */
+export const hasSungWords = (text) => stripChords(text).trim() !== '';
+
+/** True for an instrumental slide: something is written on it, and all of it is for the band. */
+export const isBandOnly = (text) => String(text ?? '').trim() !== '' && !hasSungWords(text);
+
+/**
+ * A slide's words for the operator's lists and cards: what the congregation will see. An instrumental slide, which shows them nothing, reads
+ * "♪ G  C  D", so its card is not taken for an empty one.
+ */
+export function operatorText(text) {
+  if (!isBandOnly(text)) return stripChords(text);
+  return `♪ ${String(text).split(/\r?\n/).map((line) => line.replace(/^\s*\{[^:}]*:?\s*|\}\s*$/g, '').replace(/[[\]]/g, ' ').trim()).filter(Boolean).join(' · ')}`;
+}
+
+/**
+ * `text` with `change` (upper case, title case) made to the words only. Chords and band cues stay as written: "[Bb]" in capitals would be
+ * "[BB]", which is no chord and would show on the projector. A change that alters a line's length leaves that line as it was.
+ */
+export function mapSungWords(text, change) {
+  return String(text ?? '')
+    .split('\n')
+    .map((line) => {
+      if (isBandLine(line)) return line;
+      const chords = [...line.matchAll(INLINE)].filter((m) => isChordToken(m[1]));
+      if (chords.length === 0) return change(line);
+      let words = '';
+      let from = 0;
+      const marks = [];
+      for (const m of chords) {
+        words += line.slice(from, m.index);
+        marks.push({ at: words.length, chord: m[0] });
+        from = m.index + m[0].length;
+      }
+      words += line.slice(from);
+      const next = change(words);
+      if (next.length !== words.length) return line;
+      return marks.reduceRight((out, { at, chord }) => out.slice(0, at) + chord + out.slice(at), next);
+    })
+    .join('\n');
+}
 
 /** A projector frame with the chords left out of its song words. Any other frame, or a song with none, is the same object. */
 export function stripFrameChords(frame) {
@@ -74,7 +144,7 @@ export function splitCutStanza(text) {
       gap = units.length > 0;
       continue;
     }
-    if (isChordLine(line)) {
+    if (isBandLine(line)) {
       chords.push(line);
       continue;
     }

@@ -60,7 +60,7 @@ export function DeleteSelectedDialog({
   const more = count - shown.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => !busy && onCancel()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => !busy && onCancel()}>
       <div
         ref={boxRef}
         role="alertdialog"
@@ -107,7 +107,7 @@ export function DeleteSelectedDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-lg border border-danger bg-danger px-4 text-xs font-bold tracking-wider text-canvas uppercase shadow-md shadow-black/40 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none disabled:opacity-60"
+            className="flex h-10 items-center gap-2 rounded-lg border border-danger bg-danger px-4 text-xs font-bold tracking-wider text-canvas uppercase shadow-md shadow-black/40 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none disabled:opacity-60"
           >
             <Trash2 size={14} aria-hidden /> {busy ? 'Deleting…' : one ? 'Delete slide' : `Delete ${count} slides`}
           </button>

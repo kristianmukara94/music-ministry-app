@@ -7,9 +7,9 @@ export const CARD = 'rounded-xl border border-line bg-panel';
 export const CARD_TITLE = 'text-base font-semibold text-fg';
 export const EYEBROW = 'text-[11px] font-bold tracking-wider uppercase';
 export const BTN =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel-2 px-3 text-xs font-medium text-fg/90 transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel-2 px-3 text-xs font-medium text-fg/90 transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 export const BTN_PRIMARY =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-accent bg-accent px-3 text-xs font-bold text-on-accent transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-accent bg-accent px-3 text-xs font-bold text-on-accent transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 export const BTN_ACTIVE = `${BTN} !border-accent !bg-accent/15 !text-accent`;
 export const BTN_DANGER_ACTIVE = `${BTN} !border-danger !bg-danger/20 !text-danger`;
 export const BTN_DANGER = `${BTN} text-danger hover:!border-danger/60 hover:!bg-danger/10 hover:!text-danger`;

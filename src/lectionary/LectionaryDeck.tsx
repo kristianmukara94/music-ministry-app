@@ -897,7 +897,7 @@ export function LectionaryDeck() {
               </div>
               {slides.length > 1 && (
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label={t('previous')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
+                  <button type="button" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label={t('previous')} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
                     <ChevronLeft size={14} aria-hidden />
                   </button>
                   <div role="group" aria-label={t('slidesAria')} className="flex flex-1 flex-wrap justify-center gap-1.5">
@@ -907,7 +907,7 @@ export function LectionaryDeck() {
                         type="button"
                         onClick={() => goTo(i)}
                         aria-current={i === current ? 'true' : undefined}
-                        className={`grid size-8 place-items-center rounded-md border font-mono text-xs font-bold tabular-nums transition ${
+                        className={`grid size-9 place-items-center rounded-md border font-mono text-xs font-bold tabular-nums transition ${
                           i === current ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 bg-panel-2 text-fg/75 hover:border-accent/50 hover:text-accent'
                         }`}
                       >
@@ -915,7 +915,7 @@ export function LectionaryDeck() {
                       </button>
                     ))}
                   </div>
-                  <button type="button" onClick={() => goTo(current + 1)} disabled={current >= slides.length - 1} aria-label={t('next')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
+                  <button type="button" onClick={() => goTo(current + 1)} disabled={current >= slides.length - 1} aria-label={t('next')} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40">
                     <ChevronRight size={14} aria-hidden />
                   </button>
                 </div>

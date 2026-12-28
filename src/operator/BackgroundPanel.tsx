@@ -30,7 +30,7 @@ export function BackgroundPanel({ onClose }: { onClose: () => void }) {
           <h3 className="text-[11px] font-semibold tracking-wider text-fg/70 uppercase">Live slide background</h3>
           <p className="mt-0.5 text-xs text-muted">Behind the title, prayer, lyric and scripture slides.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close background" title="Close background" className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel hover:text-fg">
+        <button type="button" onClick={onClose} aria-label="Close background" title="Close background" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel hover:text-fg">
           <X size={16} aria-hidden />
         </button>
       </header>

@@ -94,7 +94,7 @@ export function TypographyCard({ backdrop = true }: { backdrop?: boolean }) {
             title={t('typoReset')}
             onClick={() => save({ slideFontScale: 1 })}
             disabled={settings.slideFontScale === 1}
-            className="h-8 w-12 rounded-lg font-mono text-xs font-bold text-accent tabular-nums transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+            className="h-9 w-12 rounded-lg font-mono text-xs font-bold text-accent tabular-nums transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
           >
             {Math.round(settings.slideFontScale * 100)}%
           </button>
@@ -121,7 +121,7 @@ export function TypographyCard({ backdrop = true }: { backdrop?: boolean }) {
             id="stage-font"
             value={settings.slideFont ?? ''}
             onChange={(e) => save({ slideFont: e.target.value || null })}
-            className="h-8 w-36 min-w-0 truncate rounded-lg border border-line bg-panel-2 px-2 text-xs font-semibold text-fg outline-none focus:border-accent"
+            className="h-9 w-36 min-w-0 truncate rounded-lg border border-line bg-panel-2 px-2 text-xs font-semibold text-fg outline-none focus:border-accent"
           >
             <option value="">{t('consoleFontCurrent')}</option>
             {SLIDE_FONTS.map((key) => (

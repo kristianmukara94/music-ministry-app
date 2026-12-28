@@ -99,7 +99,7 @@ export function AutoAdvanceControl({ auto }: { auto: AutoAdvance }) {
         role="radiogroup"
         aria-label={t('autoAdvance')}
         title={available ? t('autoAdvanceTip') : t('autoAdvanceOneSlide')}
-        className="flex h-8 overflow-hidden rounded-lg border border-line text-[11px] font-bold"
+        className="flex h-9 overflow-hidden rounded-lg border border-line text-[11px] font-bold"
       >
         {AUTO_ADVANCE_INTERVALS.map((seconds, i) => {
           const on = state.seconds === seconds;
@@ -111,7 +111,7 @@ export function AutoAdvanceControl({ auto }: { auto: AutoAdvance }) {
               aria-checked={on}
               disabled={seconds > 0 && !available}
               onClick={() => auto.set(seconds)}
-              className={`px-2 transition focus-visible:bg-accent/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${i > 0 ? 'border-l border-line' : ''} ${
+              className={`px-2 transition focus-inset disabled:cursor-not-allowed disabled:opacity-40 ${i > 0 ? 'border-l border-line' : ''} ${
                 on ? (seconds > 0 && paused ? 'bg-warn/15 text-warn' : 'bg-accent/20 text-accent') : 'text-muted hover:bg-fg/10'
               }`}
             >
@@ -130,7 +130,7 @@ export function AutoAdvanceControl({ auto }: { auto: AutoAdvance }) {
           type="button"
           disabled={!available}
           onClick={auto.resume}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-warn/60 bg-warn/10 px-2 text-[11px] font-semibold text-warn transition hover:bg-warn/20 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-9 items-center gap-1 rounded-lg border border-warn/60 bg-warn/10 px-2 text-[11px] font-semibold text-warn transition hover:bg-warn/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {t('autoAdvancePaused')} · {t('autoAdvanceResume')}
         </button>

@@ -106,7 +106,7 @@ function useEditHistory(initial: MediaEditSettings) {
 
 const LABEL = 'text-[10px] font-bold tracking-[0.14em] text-faint uppercase';
 const CHIP =
-  'flex h-8 items-center justify-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40';
 const chip = (on: boolean) => `${CHIP} ${on ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 bg-surface-2 text-fg/85 hover:bg-fg/10 hover:text-fg'}`;
 
 /**
@@ -166,7 +166,7 @@ function EditSlider({
 }
 
 /** A pill in the canvas toolbar under the preview. */
-const TOOL = 'flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition select-none';
+const TOOL = 'flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold transition select-none';
 const tool = (on: boolean) => `${TOOL} ${on ? 'bg-accent text-on-accent' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
 
 function Toggle({ on, onClick, icon, label, title }: { on: boolean; onClick: () => void; icon: ReactNode; label: string; title?: string }) {
@@ -628,7 +628,7 @@ export function MediaStudioModal({ asset, onClose, onSaved }: { asset: MediaAsse
             type="button"
             onClick={requestClose}
             title={`${t('close')} (Esc)`}
-            className="flex h-8 flex-none items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-bold text-fg transition hover:border-danger/60 hover:bg-danger/15"
+            className="flex h-9 flex-none items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 px-3 text-xs font-bold text-fg transition hover:border-danger/60 hover:bg-danger/15"
             data-studio-close
           >
             <X size={15} aria-hidden />
@@ -778,7 +778,7 @@ export function MediaStudioModal({ asset, onClose, onSaved }: { asset: MediaAsse
                     aria-selected={tab === x.id}
                     title={x.label}
                     onClick={() => chooseTab(x.id)}
-                    className={`h-8 rounded-md px-1 text-[11px] leading-tight font-bold transition ${tab === x.id ? 'bg-accent text-on-accent shadow' : 'text-fg/75 hover:bg-fg/10 hover:text-fg'}`}
+                    className={`h-9 rounded-md px-1 text-[11px] leading-tight font-bold transition ${tab === x.id ? 'bg-accent text-on-accent shadow' : 'text-fg/75 hover:bg-fg/10 hover:text-fg'}`}
                   >
                     {x.label}
                   </button>
@@ -981,7 +981,7 @@ function ColorTab({ t, s, patch, setNum }: TabProps) {
             value={s.tintColor}
             onChange={(e) => patch({ tintColor: e.target.value, tintOpacity: s.tintOpacity === 0 ? 30 : s.tintOpacity }, 'tintColor')}
             aria-label={t('tintColor')}
-            className="h-8 w-12 cursor-pointer rounded border border-fg/15 bg-surface-2"
+            className="h-9 w-12 cursor-pointer rounded border border-fg/15 bg-surface-2"
           />
           <span className="font-mono text-xs text-muted uppercase">{s.tintColor}</span>
         </div>

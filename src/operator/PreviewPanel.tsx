@@ -26,7 +26,8 @@ const DEFAULT_SIZE = { width: 480, height: 310 };
 /** The gap kept between the panel and the edge of the screen, so it is never cut off. */
 const EDGE = 16;
 
-const STEP = 'inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[11px] font-bold text-fg transition hover:bg-fg/10 disabled:cursor-default disabled:opacity-40';
+/** The footer's buttons: Prev, Next and Send Live are pressed mid-service, so they are the full 36px high. */
+const STEP = 'inline-flex h-9 items-center gap-1 rounded-md border border-line px-2 text-[11px] font-bold text-fg transition hover:bg-fg/10 disabled:cursor-default disabled:opacity-40';
 
 /** The frame one step on or back. A song's stanzas are read from the library. */
 async function steppedTarget(frame: Frame, delta: 1 | -1): Promise<Frame | null> {
@@ -379,7 +380,7 @@ export function PreviewPanel() {
               disabled={!hasStagedItem(projector)}
               onClick={() => pickMode('staged')}
               title={hasStagedItem(projector) ? 'Show the staged slides' : 'Nothing is staged'}
-              className={`px-2 py-1 transition disabled:cursor-default disabled:opacity-40 ${staging ? 'bg-info/20 text-info' : 'text-muted hover:bg-fg/10'}`}
+              className={`focus-inset px-2 py-1 transition disabled:cursor-default disabled:opacity-40 ${staging ? 'bg-info/20 text-info' : 'text-muted hover:bg-fg/10'}`}
             >
               Staged
             </button>
@@ -388,7 +389,7 @@ export function PreviewPanel() {
               aria-pressed={!staging}
               onClick={() => pickMode('live')}
               title="Mirror the live projector"
-              className={`border-l border-line px-2 py-1 transition ${!staging ? 'bg-accent/20 text-accent' : 'text-muted hover:bg-fg/10'}`}
+              className={`focus-inset border-l border-line px-2 py-1 transition ${!staging ? 'bg-accent/20 text-accent' : 'text-muted hover:bg-fg/10'}`}
             >
               Live
             </button>
@@ -443,7 +444,7 @@ export function PreviewPanel() {
       )}
 
       {!collapsed && (
-        <footer className="flex h-10 shrink-0 items-center justify-between gap-2 border-t border-line bg-panel px-6">
+        <footer className="flex h-12 shrink-0 items-center justify-between gap-2 border-t border-line bg-panel px-6">
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => void stepPreview(shown, -1, mode)} disabled={!steps.back} title={staging ? 'Previous staged slide' : 'Previous live slide'} className={STEP}>
               <ChevronLeft size={13} aria-hidden />

@@ -16,6 +16,8 @@ import { BTN, BTN_DANGER_ACTIVE, BTN_PRIMARY, EYEBROW, MONITOR } from '../golive
 export const LIVE_DOCK_VIEWS: readonly ViewKey[] = ['rosary', 'lectionary', 'bible', 'lyrics', 'notes'];
 
 const SM = '!h-7 !px-2 !text-[11px] no-drag';
+/** Back, Next and Blackout: as narrow as the window buttons, but the full 36px high, since they are pressed mid-service. */
+const LIVE = '!px-2 !text-[11px] no-drag';
 
 /** Where the operator last left the dock, as its distance from the window's right and bottom edges. It reopens exactly there. */
 const POSITION_KEY = 'apcc_live_dock_position';
@@ -117,6 +119,8 @@ export function LiveDock() {
   const fullscreen = useUi((s) => s.goLiveFullscreen);
   const quickLive = useQuickLivePreview((s) => s.session !== null);
   const dialog = useDialogOpen();
+  // Over the web page of Find Lyrics the dock would hide it; the top bar keeps the live controls there.
+  const finding = useUi((s) => s.findLyrics?.view === s.view);
   const frame = useLive((s) => s.state.projector.live);
   const onAir = useLive((s) => {
     const live = s.state;
@@ -126,7 +130,7 @@ export function LiveDock() {
   const textHidden = useLive((s) => s.state.projector.textHidden === true);
   const position = useDockPosition();
 
-  if (!LIVE_DOCK_VIEWS.includes(view) || !onAir || previewOpen || quickLive || dialog || paletteOpen || fullscreen) return null;
+  if (finding || !LIVE_DOCK_VIEWS.includes(view) || !onAir || previewOpen || quickLive || dialog || paletteOpen || fullscreen) return null;
 
   const place = 'no-drag fixed z-30 rounded-xl border border-line-strong bg-surface shadow-2xl';
 
@@ -177,10 +181,10 @@ export function LiveDock() {
       </button>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <button type="button" style={NO_DRAG} onClick={() => stepLiveSlides(-1)} className={`${BTN} ${SM}`}>
+          <button type="button" style={NO_DRAG} onClick={() => stepLiveSlides(-1)} className={`${BTN} ${LIVE}`}>
             {t('consoleMiniBack')}
           </button>
-          <button type="button" style={NO_DRAG} onClick={() => stepLiveSlides(1)} className={`${BTN_PRIMARY} ${SM}`}>
+          <button type="button" style={NO_DRAG} onClick={() => stepLiveSlides(1)} className={`${BTN_PRIMARY} ${LIVE}`}>
             {t('consoleMiniNext')}
           </button>
         </div>
@@ -189,7 +193,7 @@ export function LiveDock() {
           style={NO_DRAG}
           aria-pressed={blackout}
           onClick={() => dispatch({ type: 'projector/blackout' })}
-          className={`${blackout ? BTN_DANGER_ACTIVE : BTN} ${SM}`}
+          className={`${blackout ? BTN_DANGER_ACTIVE : BTN} ${LIVE}`}
         >
           {t('consoleMiniBlackout')}
         </button>

@@ -28,13 +28,13 @@ const DRAG = '[-webkit-app-region:drag]';
 const NO_DRAG = '[-webkit-app-region:no-drag]';
 
 const BASE =
-  'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 max-[1279px]:px-1.5 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+  'relative flex min-w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-xs font-medium max-[1365px]:px-2 max-[1279px]:px-1.5 transition-all min-[1800px]:text-[13px] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
-/** `size`: the height class, when a control is not the bar's ordinary 32px. */
+/** `size`: the height class, when a control is not the bar's ordinary 36px. */
 type Tone = { idle: string; active: string; size?: string };
 
-/** A segment sits inside the 32px segmented control, less its border and 2px padding. */
-const SEGMENT_SIZE = 'h-[26px]';
+/** A segment fills the segmented control between its borders: every button on the bar is 36px high, the most the 46px bar holds with a focus ring. */
+const SEGMENT_SIZE = 'h-9';
 
 /** Blackout: a solid amber warning pill, the one control that must always be easy to find. Dark red and breathing while the screen is black. */
 const EMERGENCY: Tone = {
@@ -59,13 +59,13 @@ const STOP: Tone = {
 
 /** Live outputs: borderless segments until one is showing, then tinted gold, so the operator sees at a glance what the congregation sees. */
 const OUTPUT: Tone = {
-  idle: 'rounded-[7px] px-2.5 text-fg/90 hover:bg-fg/[0.08] hover:text-fg',
-  active: 'rounded-[7px] bg-accent/20 px-2.5 font-semibold text-accent hover:bg-accent/25',
+  idle: 'rounded-[9px] px-2.5 text-fg/90 hover:bg-fg/[0.08] hover:text-fg',
+  active: 'rounded-[9px] bg-accent/20 px-2.5 font-semibold text-accent hover:bg-accent/25',
   size: SEGMENT_SIZE,
 };
 
 /** The on-air Welcome and Lower 3rd capsules: a lit segment split in two. */
-const CAPSULE = `flex ${SEGMENT_SIZE} shrink-0 items-stretch overflow-hidden rounded-[7px] bg-accent/20 text-xs font-semibold whitespace-nowrap text-accent min-[1800px]:text-[13px]`;
+const CAPSULE = `flex ${SEGMENT_SIZE} shrink-0 items-stretch overflow-hidden rounded-[9px] bg-accent/20 text-xs font-semibold whitespace-nowrap text-accent min-[1800px]:text-[13px]`;
 
 /** Workspace views open a window or panel in the booth only. Lit in the info colour, not gold, because nothing goes on air. */
 const VIEW: Tone = {
@@ -141,6 +141,7 @@ function ControlButton({
   disabled = false,
   compact,
   trim = false,
+  trimNarrow = false,
   name: givenName,
   onClick,
   children,
@@ -152,6 +153,8 @@ function ControlButton({
   compact?: string | null;
   /** The label gives way to the icon below 1280px, so the bar still fits one row at 125% Windows scaling. */
   trim?: boolean;
+  /** The label gives way to the icon below 1100px only (a window snapped to half a screen, with the longer Tagalog and Cebuano labels). */
+  trimNarrow?: boolean;
   /** The accessible name, when the visible label is a short form of it. */
   name?: string;
   /** The tooltip. On a disabled control it says why the control is unavailable. */
@@ -174,11 +177,11 @@ function ControlButton({
       title={title}
       aria-pressed={toggle ? active : undefined}
       aria-label={name ?? (compact === undefined ? undefined : label)}
-      className={`${BASE} ${tone.size ?? 'h-8'} ${NO_DRAG} ${active ? tone.active : tone.idle} ${disabled ? (tone.size ? SEGMENT_DISABLED : DISABLED) : ''}`}
+      className={`${BASE} ${tone.size ?? 'h-9'} ${NO_DRAG} ${active ? tone.active : tone.idle} ${disabled ? (tone.size ? SEGMENT_DISABLED : DISABLED) : ''}`}
     >
       <Icon className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
       {/* `contents` keeps the label laid out as before; `trim` hides the wrapper, and so the label, below 1280px. */}
-      <span className={trim ? 'contents max-[1279px]:hidden' : 'contents'}>
+      <span className={trimNarrow ? 'contents max-[1099px]:hidden' : trim ? 'contents max-[1279px]:hidden' : 'contents'}>
         <Label full={label} compact={compact} />
       </span>
       {children}
@@ -268,7 +271,7 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
         title={tip}
         aria-label={t('top.welcome')}
         aria-pressed
-        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-inset"
       >
         <WelcomeIcon className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
         {/* With the stepper the capsule is the Welcome icon and the counter below 1800px; its group label and tooltip still name it. */}
@@ -291,7 +294,7 @@ function WelcomeCapsule({ stepper, counter, tip, ghost = false }: { stepper: boo
             title={t('top.tipWelcomeNext')}
             aria-label={`${t('top.welcomeNext')} (${counter})`}
             data-testid={ghost ? undefined : 'welcome-next'}
-            className="flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+            className="flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-inset"
           >
             {/* The counter and chevron alone, at every width: a word label here made the Welcome slot the widest on the bar. */}
             <span className="rounded bg-accent/20 px-1.5 py-px text-[11px] font-bold tabular-nums" aria-hidden>
@@ -369,7 +372,7 @@ function BackToMainButton({ glow, title, state, onClick }: { glow: boolean; titl
       data-testid={state ? 'top-go-live' : undefined}
       data-state={state}
       aria-label={t('top.backToMainLive')}
-      className={`${BASE} h-8 ${NO_DRAG} ${BACK_TO_MAIN} ${glow ? BACK_TO_MAIN_GLOW : ''}`}
+      className={`${BASE} h-9 ${NO_DRAG} ${BACK_TO_MAIN} ${glow ? BACK_TO_MAIN_GLOW : ''}`}
     >
       <Radio className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
       <Label full={t('top.backToMainLive')} compact={t('top.backToMainLiveShort')} />
@@ -445,7 +448,7 @@ function LowerThirdCapsule({
         title={tip}
         aria-label={t('top.lowerThird')}
         aria-pressed
-        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none"
+        className="flex flex-1 items-center justify-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors hover:bg-accent/15 focus-inset"
       >
         <Tag className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />
         <span className="max-[1279px]:hidden">{t('top.lowerThird')}</span>
@@ -462,8 +465,8 @@ function LowerThirdCapsule({
         aria-label={paused ? t('top.lowerThirdPaused') : t('top.pauseLowerThird')}
         aria-pressed={paused}
         data-testid={ghost ? undefined : 'lower-third-pause'}
-        className={`flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors focus-visible:outline-none ${
-          paused ? 'bg-warn/15 font-semibold text-warn hover:bg-warn/25' : 'hover:bg-accent/15 focus-visible:bg-accent/20'
+        className={`flex items-center gap-1.5 px-2.5 max-[1365px]:px-2 max-[1279px]:px-1.5 transition-colors focus-inset ${
+          paused ? 'bg-warn/15 font-semibold text-warn hover:bg-warn/25' : 'hover:bg-accent/15'
         }`}
       >
         {paused ? <Play className="size-4 shrink-0" aria-hidden strokeWidth={2.25} /> : <Pause className="size-4 shrink-0" aria-hidden strokeWidth={2.25} />}
@@ -490,7 +493,7 @@ function MasterSwitch({ on, label, title, onClick }: { on: boolean; label: strin
       title={locked ? LICENSE_LOCKED_TIP : title}
       onClick={onClick}
       disabled={locked}
-      className={`${BASE} h-8 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
+      className={`${BASE} h-9 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
         on
           ? 'border-ok/50 bg-ok/15 text-ok hover:bg-ok/25'
           : 'border-line-strong bg-panel-2 text-muted hover:border-fg/30 hover:text-fg'
@@ -566,7 +569,7 @@ function RemoteMaster() {
       title={locked ? LICENSE_LOCKED_TIP : on ? t('top.tipRemoteLive') : t('top.tipRemoteOff')}
       disabled={locked}
       onClick={() => void toggle()}
-      className={`${BASE} h-8 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
+      className={`${BASE} h-9 ${NO_DRAG} rounded-full border px-2.5 py-1.5 tracking-wide ${locked ? DISABLED : ''} ${
         on ? 'border-ok/50 bg-ok/15 text-ok hover:bg-ok/25' : 'border-line-strong bg-panel-2 text-muted hover:border-fg/30 hover:text-fg'
       }`}
     >
@@ -598,16 +601,16 @@ export function TopBar() {
 
   return (
     // One 46px row from 1280px up: flex-nowrap, never a second row. Below 1800px the longer labels switch to their compact
-    // forms (see Label), so the whole bar fits a 1280px or 1366px booth laptop. pr-[140px] keeps the right cluster and its closing rule clear of the
+    // forms (see Label), so the whole bar fits a 1280px or 1366px booth laptop. pr-window-buttons keeps the right cluster and its closing rule clear of the
     // Windows caption buttons (about 46px each). The gaps between groups are the drag area.
-    <header className={`relative z-20 flex h-[46px] shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-[140px] pl-3 select-none max-[1365px]:gap-1.5 max-[1279px]:gap-1 max-[1279px]:pl-2 ${DRAG}`}>
+    <header className={`relative z-20 flex h-[46px] shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-line bg-canvas pr-window-buttons pl-3 select-none max-[1365px]:gap-1.5 max-[1279px]:gap-1 max-[1279px]:pl-2 ${DRAG}`}>
       {/* Narrower than 1280px the controls scroll sideways inside the bar instead of wrapping onto a second row. */}
-      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden max-[1365px]:gap-1.5 max-[1279px]:gap-1 [scrollbar-width:none]">
+      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto -ml-1 self-stretch pl-1 overflow-y-hidden max-[1365px]:gap-1.5 max-[1279px]:gap-1 [scrollbar-width:none]">
         {/* Zone A: safety, then broadcast transport. */}
         <div role="group" aria-label={t('top.groupState')} className="flex shrink-0 flex-nowrap items-center gap-3 max-[1365px]:gap-2 max-[1279px]:gap-1.5">
           {promptChoice === 'skip' && (
             <>
-              <span role="status" className="hidden h-8 shrink-0 items-center gap-2 rounded-full border border-fg/30 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider whitespace-nowrap text-fg/80 uppercase min-[1920px]:flex">
+              <span role="status" className="hidden h-9 shrink-0 items-center gap-2 rounded-full border border-fg/30 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wider whitespace-nowrap text-fg/80 uppercase min-[1920px]:flex">
                 {t('top.projectorSkipped')}
                 <button
                   type="button"
@@ -625,7 +628,7 @@ export function TopBar() {
                 title={`${t('top.projectorSkipped')} · ${t('top.tipAskAgain')}`}
                 aria-label={`${t('top.projectorSkipped')} · ${t('top.askAgain')}`}
                 data-testid="projector-skipped-compact"
-                className={`${NO_DRAG} grid size-8 shrink-0 place-items-center rounded-full border border-fg/30 bg-panel-2 text-fg/80 transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-[1920px]:hidden`}
+                className={`${NO_DRAG} grid size-9 shrink-0 place-items-center rounded-full border border-fg/30 bg-panel-2 text-fg/80 transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none min-[1920px]:hidden`}
               >
                 <MonitorOff className="size-4" aria-hidden strokeWidth={2.25} />
               </button>
@@ -649,13 +652,14 @@ export function TopBar() {
           </StableSlot>
           <StableSlot
             ghosts={[
-              <ControlButton key="run" icon={Pause} label={t('top.pauseShort')} tone={PAUSE} onClick={noop} />,
-              <ControlButton key="paused" icon={Play} label={t('top.pausedShort')} tone={PAUSE} active onClick={noop} />,
+              <ControlButton key="run" icon={Pause} label={t('top.pauseShort')} trimNarrow tone={PAUSE} onClick={noop} />,
+              <ControlButton key="paused" icon={Play} label={t('top.pausedShort')} trimNarrow tone={PAUSE} active onClick={noop} />,
             ]}
           >
             <ControlButton
               icon={projector.paused ? Play : Pause}
               label={projector.paused ? t('top.pausedShort') : t('top.pauseShort')}
+              trimNarrow
               name={projector.paused ? t('top.projectorPaused') : t('top.pauseProjector')}
               title={
                 !outputs.projector
@@ -681,7 +685,7 @@ export function TopBar() {
         <div
           role="group"
           aria-label={t('top.groupOverlays')}
-          className="flex h-8 shrink-0 flex-nowrap items-center gap-0.5 rounded-[10px] border border-fg/[0.08] bg-fg/[0.03] p-0.5"
+          className="flex h-[38px] shrink-0 flex-nowrap items-center gap-0.5 rounded-[10px] border border-fg/[0.08] bg-fg/[0.03]"
         >
           <WelcomeControl />
           <StableSlot
@@ -705,7 +709,7 @@ export function TopBar() {
       </div>
 
       {/* Zone C: the booth's own monitor and the status switches, pinned to the right edge of the same row. */}
-      <div className="ml-auto flex h-8 shrink-0 flex-nowrap items-center gap-1.5">
+      <div className="ml-auto flex h-9 shrink-0 flex-nowrap items-center gap-1.5">
         <div role="group" aria-label={t('top.groupViews')} className="flex shrink-0 items-center">
           <ControlButton
             icon={Monitor}

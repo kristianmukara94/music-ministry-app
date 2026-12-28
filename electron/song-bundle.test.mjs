@@ -230,7 +230,7 @@ test('two settings under one title both travel, and each updates its own row', (
 
 test('a part name the song editor cannot read becomes a verse, so the song can still be saved', () => {
   const b = laptop();
-  const file = parseSongBundle(JSON.stringify({ format: 'apccmma-songs', version: 1, songs: [{ title: 'Hand made', category: 'Praise', lyrics: [{ stanzaType: 'Intro', lyricsText: 'a line' }] }] }));
+  const file = parseSongBundle(JSON.stringify({ format: 'apccmma-songs', version: 1, songs: [{ title: 'Hand made', category: 'Praise', lyrics: [{ stanzaType: 'Vamp', lyricsText: 'a line' }] }] }));
   applySongImport(b.db, file);
   assert.equal(b.songs.getHymn(1).stanzas[0].stanzaType, 'Verse');
   b.songs.editLyrics(1, '[V]\nanother line');

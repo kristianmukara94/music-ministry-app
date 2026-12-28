@@ -225,7 +225,7 @@ export function OutputSettingsPanel({ settings, save, isDefault, resetTo }: Prop
                 aria-checked={settings.textColor === null}
                 disabled={!advanced}
                 onClick={() => pickColour(null)}
-                className={`h-8 rounded-md border px-3 text-[11px] font-bold tracking-wider uppercase disabled:cursor-not-allowed ${FOCUS} ${
+                className={`h-9 rounded-md border px-3 text-[11px] font-bold tracking-wider uppercase disabled:cursor-not-allowed ${FOCUS} ${
                   settings.textColor === null ? 'border-accent/40 bg-accent/20 text-accent' : 'border-line text-muted hover:text-fg'
                 }`}
               >
@@ -241,7 +241,7 @@ export function OutputSettingsPanel({ settings, save, isDefault, resetTo }: Prop
                   title={c.label}
                   disabled={!advanced}
                   onClick={() => pickColour(c.hex)}
-                  className={`size-8 rounded-md border-2 disabled:cursor-not-allowed ${FOCUS} ${settings.textColor === c.hex ? 'border-accent' : 'border-fg/20'}`}
+                  className={`size-9 rounded-md border-2 disabled:cursor-not-allowed ${FOCUS} ${settings.textColor === c.hex ? 'border-accent' : 'border-fg/20'}`}
                   style={{ backgroundColor: c.hex }}
                 />
               ))}
@@ -255,7 +255,7 @@ export function OutputSettingsPanel({ settings, save, isDefault, resetTo }: Prop
                   value={(settings.textColor ?? '#ffffff').toLowerCase()}
                   onChange={(e) => colour.set({ textColor: e.target.value })}
                   onBlur={() => colour.flush()}
-                  className="h-8 w-10 cursor-pointer rounded border border-fg/20 bg-panel disabled:cursor-not-allowed"
+                  className="h-9 w-10 cursor-pointer rounded border border-fg/20 bg-panel disabled:cursor-not-allowed"
                 />
               </label>
             </div>

@@ -32,10 +32,10 @@ const LABEL = 'text-[11px] font-semibold tracking-wider text-muted uppercase';
 const SELECT =
   'h-10 min-w-0 rounded-lg border border-fg/15 bg-panel-2 px-3 text-sm text-fg outline-none focus:border-accent focus:ring-1 focus:ring-accent/40 disabled:opacity-50';
 const BTN_GO =
-  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-ok bg-ok px-5 text-sm font-extrabold text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-ok bg-ok px-5 text-sm font-extrabold text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 /** Go Live once the picked session or plan is on air: the same place and size, red, with a breathing dot. A click ends it, after a confirm. */
 const BTN_LIVE =
-  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-danger/60 bg-danger/15 px-5 text-sm font-extrabold tracking-[0.18em] text-danger uppercase shadow-[0_0_14px_color-mix(in_oklab,var(--color-danger)_35%,transparent)] transition hover:bg-danger/25 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-danger/60 bg-danger/15 px-5 text-sm font-extrabold tracking-[0.18em] text-danger uppercase shadow-[0_0_14px_color-mix(in_oklab,var(--color-danger)_35%,transparent)] transition hover:bg-danger/25 focus-visible:ring-2 focus-visible:ring-danger focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 const TAB = (on: boolean) =>
   `inline-flex h-10 items-center gap-2 rounded-md px-4 text-sm font-semibold uppercase tracking-wide transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
     on ? 'bg-accent text-on-accent' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'

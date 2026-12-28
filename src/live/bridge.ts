@@ -10,6 +10,7 @@ import type { AnnouncementApi } from '../announcements/types';
 import type { BibleApi } from '../bible/types';
 import type { RosaryApi } from '../rosary/types';
 import type { LyricsApi } from '../lyrics/types';
+import type { WebLyricsApi, WebLyricsState } from '../lyrics/find/types';
 import type { LectionaryApi } from '../lectionary/types';
 import type { MediaApi, ThumbnailJob } from '../media/types';
 import type { CalendarApi, PlanAppearanceApi, PlannerCleanupApi, PlansApi } from '../planner/types';
@@ -347,6 +348,8 @@ interface ElectronApi {
   open(target: string): Promise<unknown>;
   announcements: AnnouncementApi;
   lyrics: LyricsApi;
+  /** Find Lyrics: the web browser in the console. */
+  webLyrics: WebLyricsApi;
   lectionary: LectionaryApi;
   bible: BibleApi;
   rosary: RosaryApi;
@@ -1077,6 +1080,23 @@ const offlineLyrics: LyricsApi = {
   editHymn: async () => offlineError(),
   editLyrics: async () => offlineError(),
   splitStanza: async () => offlineError(),
+  findSongMatches: async () => [],
+  importHymn: async () => offlineError(),
+  saveChords: async () => offlineError(),
+};
+
+/** A web page cannot hold another site's page the way the app does, so Find Lyrics says it needs the desktop app. */
+const NO_WEB_PAGE: WebLyricsState = { open: false, url: '', title: '', site: 'page', search: false, loading: false, canGoBack: false, canGoForward: false, error: null };
+const offlineWebLyrics: WebLyricsApi = {
+  onState: () => () => undefined,
+  open: async () => NO_WEB_PAGE,
+  close: async () => undefined,
+  go: async () => offlineError(),
+  run: async () => undefined,
+  place: async () => undefined,
+  focus: async () => undefined,
+  read: async () => ({ error: 'nopage' }),
+  copy: async () => ({ error: 'nopage' }),
 };
 
 const offlineLectionary: LectionaryApi = {
@@ -1210,6 +1230,7 @@ function createBrowserBridge(): LiveBridge {
     files: { pathFor: offlineError },
     pdf: offlinePdf,
     lyrics: offlineLyrics,
+    webLyrics: offlineWebLyrics,
     lectionary: offlineLectionary,
     bible: offlineBible,
     rosary: offlineRosary,

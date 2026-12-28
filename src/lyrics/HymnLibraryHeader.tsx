@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { ChevronDown, Eraser, FileUp, FolderTree, Music, PenLine, Plus } from 'lucide-react';
+import { ChevronDown, Eraser, FileUp, FolderTree, Globe, Music, PenLine, Plus } from 'lucide-react';
 import type { AddSongTab } from './AddSongModal';
 import type { LyT } from './strings';
 
@@ -13,7 +13,7 @@ function MenuItem({ icon, label, hint, onSelect, itemRef }: { icon: ReactNode; l
       type="button"
       role="menuitem"
       onClick={onSelect}
-      className="flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left transition hover:bg-accent/10 focus-visible:bg-accent/10 focus-visible:outline-none"
+      className="flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left transition hover:bg-accent/10 focus-inset"
     >
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-accent/15 text-accent">{icon}</span>
       <span className="flex min-w-0 flex-col">
@@ -26,8 +26,8 @@ function MenuItem({ icon, label, hint, onSelect, itemRef }: { icon: ReactNode; l
 
 /**
  * The top of the Hymn Library: what the panel shows (the songs, or the song categories) on the left, and one way to add songs on the right.
- * "Add song" opens the song form; its arrow opens a menu with the two ways to add: type the lyrics, or import a Word (.docx) lineup of many
- * songs, which opens the same dialog on its Import tab. When the panel is too narrow for both, the button wraps under the tabs instead of
+ * "Add song" opens the song form; its arrow opens a menu with the ways to add: type the lyrics, find them on the web, or import a Word (.docx)
+ * lineup of many songs, which opens the same dialog on its Import tab. When the panel is too narrow for both, the button wraps under the tabs instead of
  * overlapping them. The menu works from the keyboard: arrows move, Enter chooses, Escape closes it.
  */
 export function HymnLibraryHeader({
@@ -36,6 +36,7 @@ export function HymnLibraryHeader({
   count,
   onAdd,
   onCleanup,
+  onFind,
   t,
 }: {
   tab: LibraryTab;
@@ -45,6 +46,8 @@ export function HymnLibraryHeader({
   onAdd: (how: AddSongTab) => void;
   /** Opens Clean & Auto-Tag Hymnal. */
   onCleanup: () => void;
+  /** Opens Find Lyrics. */
+  onFind: () => void;
   t: LyT;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,7 +104,7 @@ export function HymnLibraryHeader({
             aria-selected={tab === x.id}
             title={x.id === 'library' ? `${x.label} (${count})` : x.label}
             onClick={() => onTab(x.id)}
-            className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-bold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+            className={`flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-bold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
               tab === x.id ? 'bg-canvas text-accent shadow-sm ring-1 ring-accent/40' : 'text-muted hover:text-fg'
             }`}
           >
@@ -128,7 +131,7 @@ export function HymnLibraryHeader({
           aria-expanded={menuOpen}
           aria-label={t('addSongMore')}
           title={t('addSongMore')}
-          className="grid h-9 w-8 place-items-center rounded-r-md border border-l-0 border-accent bg-accent text-on-accent transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+          className="grid size-9 place-items-center rounded-r-md border border-l-0 border-accent bg-accent text-on-accent transition hover:brightness-110 focus-inset"
           style={{ boxShadow: 'inset 1px 0 0 rgb(0 0 0 / 0.18)' }}
         >
           <ChevronDown size={15} strokeWidth={2.5} className={`transition ${menuOpen ? 'rotate-180' : ''}`} aria-hidden />
@@ -136,7 +139,17 @@ export function HymnLibraryHeader({
         {menuOpen && (
           <div role="menu" aria-label={t('addSong')} onKeyDown={onMenuKey} className="absolute top-full right-0 z-30 mt-1.5 w-72 rounded-lg border border-fg/15 bg-surface p-1.5 shadow-2xl shadow-black/60">
             <MenuItem icon={<PenLine size={16} aria-hidden />} label={t('composeOption')} hint={t('composeOptionHint')} onSelect={() => choose('type')} itemRef={(el) => (items.current[0] = el)} />
-            <MenuItem icon={<FileUp size={16} aria-hidden />} label={t('importOption')} hint={t('importOptionHint')} onSelect={() => choose('import')} itemRef={(el) => (items.current[1] = el)} />
+            <MenuItem
+              icon={<Globe size={16} aria-hidden />}
+              label={t('flOption')}
+              hint={t('flOptionHint')}
+              onSelect={() => {
+                setMenuOpen(false);
+                onFind();
+              }}
+              itemRef={(el) => (items.current[1] = el)}
+            />
+            <MenuItem icon={<FileUp size={16} aria-hidden />} label={t('importOption')} hint={t('importOptionHint')} onSelect={() => choose('import')} itemRef={(el) => (items.current[2] = el)} />
             <MenuItem
               icon={<Eraser size={16} aria-hidden />}
               label={t('cleanupOption')}
@@ -145,7 +158,7 @@ export function HymnLibraryHeader({
                 setMenuOpen(false);
                 onCleanup();
               }}
-              itemRef={(el) => (items.current[2] = el)}
+              itemRef={(el) => (items.current[3] = el)}
             />
           </div>
         )}

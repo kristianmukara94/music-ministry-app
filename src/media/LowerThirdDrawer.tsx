@@ -27,7 +27,7 @@ export function LowerThirdButton({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}
       aria-haspopup="dialog"
       title={live ? `Lower third showing: ${live.line1}` : 'Show a name, a Holy Mass intention or a response on the screen'}
-      className="flex h-8 items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg"
+      className="flex h-9 items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg"
     >
       <MonitorPlay size={14} aria-hidden />
       Lower third
@@ -113,7 +113,7 @@ export function LowerThirdDrawer({ open, onClose }: { open: boolean; onClose: ()
               Live
             </span>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

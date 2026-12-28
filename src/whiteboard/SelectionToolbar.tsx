@@ -3,7 +3,7 @@ import { MoveMenu } from './MoveMenu';
 import type { WhiteboardFolder } from './types';
 
 const GHOST =
-  'flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-bold tracking-wider text-fg/80 uppercase transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:opacity-40 disabled:hover:bg-transparent';
+  'flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-bold tracking-wider text-fg/80 uppercase transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:opacity-40 disabled:hover:bg-transparent';
 
 /**
  * The bulk bar over the slide grid. It sticks to the top of the scrolling grid, so its actions stay in reach on a long deck.
@@ -86,7 +86,7 @@ export function SelectionToolbar({
               aria-haspopup="menu"
               aria-expanded={moveOpen}
               title="Move the selected slides to a folder"
-              className="ml-1 flex h-8 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/15 px-3 text-xs font-bold tracking-wider text-accent uppercase transition hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+              className="ml-1 flex h-9 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/15 px-3 text-xs font-bold tracking-wider text-accent uppercase transition hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
             >
               <FolderInput size={13} aria-hidden /> Move to folder
             </button>
@@ -117,7 +117,7 @@ export function SelectionToolbar({
           type="button"
           onClick={onDelete}
           title="Delete the selected slides (Del)"
-          className="ml-1 flex h-8 items-center gap-1.5 rounded-md border border-danger bg-danger px-3 text-xs font-bold tracking-wider text-canvas uppercase shadow-md shadow-black/40 transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none"
+          className="ml-1 flex h-9 items-center gap-1.5 rounded-md border border-danger bg-danger px-3 text-xs font-bold tracking-wider text-canvas uppercase shadow-md shadow-black/40 transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none"
         >
           <Trash2 size={13} aria-hidden /> Delete selected
         </button>

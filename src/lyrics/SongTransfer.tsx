@@ -9,7 +9,7 @@ import type { SongImportPreview } from './types';
 const api = bridge.lyrics;
 const TOOL =
   'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-fg/15 px-2 text-xs font-semibold text-fg/80 transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
-const BTN = 'h-8 rounded-md border px-3 text-[11px] font-bold tracking-wide uppercase transition disabled:cursor-not-allowed disabled:opacity-40';
+const BTN = 'h-9 rounded-md border px-3 text-[11px] font-bold tracking-wide uppercase transition disabled:cursor-not-allowed disabled:opacity-40';
 const PLAIN = `${BTN} border-fg/20 bg-panel-2 text-fg hover:bg-fg/10`;
 const PRIMARY = `${BTN} border-accent bg-accent text-on-accent hover:brightness-110`;
 
@@ -150,7 +150,7 @@ export function SongTransfer({ pickedIds, filteredIds, onImportOpen, onImported,
                 type="button"
                 role="menuitem"
                 onClick={() => exportSongs(c.ids)}
-                className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-fg hover:bg-accent/10 focus-visible:bg-accent/10 focus-visible:outline-none"
+                className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-fg hover:bg-accent/10 focus-inset"
               >
                 {c.label}
               </button>
@@ -162,14 +162,14 @@ export function SongTransfer({ pickedIds, filteredIds, onImportOpen, onImported,
       {/* On the body, so the library panel's own clipping and backdrop blur never box the dialog in. */}
       {preview &&
         createPortal(
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4" onMouseDown={(e) => e.target === e.currentTarget && cancel()}>
-            <div role="dialog" aria-modal="true" aria-label={t('importTitle')} className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar" onMouseDown={(e) => e.target === e.currentTarget && cancel()}>
+            <div role="dialog" aria-modal="true" aria-label={t('importTitle')} className="flex max-h-dialog w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
               <div className="flex items-center gap-3 border-b border-line p-4">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-lg font-bold text-fg">{t('importTitle')}</h2>
                   <p className="truncate text-xs text-muted">{preview.file}</p>
                 </div>
-                <button type="button" onClick={cancel} disabled={busy} aria-label={t('importCancel')} className="grid size-8 place-items-center rounded text-muted hover:text-fg">
+                <button type="button" onClick={cancel} disabled={busy} aria-label={t('importCancel')} className="grid size-9 place-items-center rounded text-muted hover:text-fg">
                   <X size={16} aria-hidden />
                 </button>
               </div>

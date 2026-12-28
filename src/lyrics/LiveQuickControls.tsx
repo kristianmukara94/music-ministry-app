@@ -12,10 +12,10 @@ import type { LyT } from './strings';
 import type { Hymn } from './types';
 
 const BTN =
-  'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold tracking-wide whitespace-nowrap uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold tracking-wide whitespace-nowrap uppercase transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 const OFF = 'border-fg/15 bg-panel-2 text-fg/80 hover:bg-fg/10 hover:text-fg';
 const STEP =
-  'grid size-8 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'grid size-9 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
  * The slide text size, from 50% to 250%. It is the projector setting the Holy Mass and Praise & Worship consoles step too (slideFontScale), so

@@ -5,6 +5,7 @@ import { dispatch, useLive } from '../live/store';
 import { openQuickLivePreview } from '../golive/quickLiveSession';
 import { stanzaFrame } from '../lyrics/frames';
 import type { Hymn } from '../lyrics/types';
+import { hasSungWords } from '../../shared/chords.js';
 import { livePosition } from '../../shared/pw.js';
 import type { Frame, LowerThird } from '../../shared/live.js';
 import { frameFor, liveDeck, lowerThirdFor } from './live';
@@ -35,14 +36,14 @@ export function quickLiveBand(hymn: Pick<Hymn, 'title' | 'composer' | 'songCateg
   return { template: 'segment', tag: hymn.songCategory || 'Song', line1: hymn.title, ...(hymn.composer ? { line2: hymn.composer } : {}) };
 }
 
-/** Every stanza with words, as the Quick-Live popup walks them: blank ones are skipped. */
+/** Every stanza with words, as the Quick-Live popup walks them: blank and instrumental ones are skipped. */
 export function songPreviewFrames(hymn: Hymn): Frame[] {
-  return hymn.stanzas.flatMap((s, i) => (s.lyricsText.trim() ? [stanzaFrame(hymn, i)] : [])).filter((f): f is Frame => f !== null);
+  return hymn.stanzas.flatMap((s, i) => (hasSungWords(s.lyricsText) ? [stanzaFrame(hymn, i)] : [])).filter((f): f is Frame => f !== null);
 }
 
-/** The first stanza with words in it. A song whose first stanza is blank starts on the next one rather than on an empty screen. */
+/** The first stanza with words in it. A song whose first stanza is blank or instrumental starts on the next one rather than on an empty screen. */
 function firstSung(stanzas: { lyricsText: string }[]): number {
-  return stanzas.findIndex((s) => s.lyricsText.trim() !== '');
+  return stanzas.findIndex((s) => hasSungWords(s.lyricsText));
 }
 
 /**
@@ -205,7 +206,7 @@ export function useQuickLiveController() {
       const frame = useLive.getState().state.projector.live;
       if (!hymn || frame.kind !== 'lyrics' || frame.song?.hymnId !== hymn.id) return;
       let i = frame.song.position + delta;
-      while (i >= 0 && i < hymn.stanzas.length && hymn.stanzas[i].lyricsText.trim() === '') i += delta;
+      while (i >= 0 && i < hymn.stanzas.length && !hasSungWords(hymn.stanzas[i].lyricsText)) i += delta;
       if (i >= 0 && i < hymn.stanzas.length) showStanza(i);
     },
     [showStanza],

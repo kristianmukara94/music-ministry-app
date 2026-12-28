@@ -2,6 +2,8 @@ import { normalizeSplit } from './prayer-split.js';
 import { PRAYER_MAX_PX, pageTops, prayerSlidesFor } from './prayer-slides.js';
 import { LINEUP_PRAYER_FIT, prayerPages } from './prayer-fit.js';
 import { lyricPagesFor } from './lyric-area.js';
+import { hasChords, isBandOnly, stripChords } from './chords.js';
+import { rechordPages } from './chordpro.js';
 import { clampFontScale } from './song-filing.js';
 import { PW_LINEUP } from './lineup-templates.js';
 import { expandReference } from './reading-display.js';
@@ -364,9 +366,9 @@ export function removeChainItem(segment, index) {
 
 /** Short chip label for a stanza, in the lyrics parser's own tags: "Verse 2" → V2, "Chorus" → C. */
 export function sectionChip(stanzaType) {
-  const m = String(stanzaType).match(/^(Verse|Chorus|Refrain|Response|Bridge|Tag|Outro)\s*(\d*)$/);
+  const m = String(stanzaType).match(/^(Verse|Pre-Chorus|Chorus|Refrain|Response|Bridge|Tag|Intro|Interlude|Instrumental|Outro)\s*(\d*)$/);
   if (!m) return String(stanzaType).slice(0, 3).toUpperCase();
-  return `${{ Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O', Refrain: 'R', Response: 'RESP' }[m[1]]}${m[2]}`;
+  return `${{ Verse: 'V', 'Pre-Chorus': 'PC', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O', Refrain: 'R', Response: 'RESP', Intro: 'IN', Interlude: 'INT', Instrumental: 'INST' }[m[1]]}${m[2]}`;
 }
 
 /** The order a hymn's sections are sung in: the segment's override, or the stanzas as stored. Unknown ids are dropped. */
@@ -430,7 +432,14 @@ export function slidesFor(segment, resolved = {}, options = {}) {
   return slides.length ? slides : [title];
 }
 
-/** The slides of a card's songs, in the card's order. Songs not loaded yet are skipped. `withTitle` adds the song card's title slide. */
+/** A stanza's slides. They are cut by the words that are sung, and each keeps its own chords, for the Stage Mirror. */
+function stanzaPages(text, band, scale) {
+  if (!hasChords(text)) return lyricPagesFor(text, band, scale);
+  const pages = lyricPagesFor(stripChords(text), band, scale);
+  return rechordPages(text, pages) ?? pages;
+}
+
+/** The slides of a card's songs, in the card's order. An instrumental part is for the band, so it is no slide of the congregation's. Songs not loaded yet are skipped. `withTitle` adds the song card's title slide. */
 function songSlides(segment, hymns, { band, scale, withTitle }) {
   const list = songsOf(segment).map((id) => hymns.find((h) => h.id === id)).filter(Boolean);
   if (list.length === 0) return [];
@@ -448,10 +457,11 @@ function songSlides(segment, hymns, { band, scale, withTitle }) {
       // A stanza longer than a lineup slide is split under the same rule as a prayer. Each page keeps the stanza's text, in order.
       // The band, when it is on, only changes how the stanza is split: the text and its size stay the same.
       // A stanza edited on air keeps the slides the operator left (`pages`): never paged again, so an edit never adds a slide.
-      const pages = Array.isArray(stanza.pages) && stanza.pages.length > 0 ? stanza.pages : lyricPagesFor(stanza.lyricsText, band, songScale);
+      if (isBandOnly(stanza.lyricsText)) continue;
+      const pages = Array.isArray(stanza.pages) && stanza.pages.length > 0 ? stanza.pages : stanzaPages(stanza.lyricsText, band, songScale);
       entries.push({ sectionId, stanza, list: pages.length ? pages : [''] });
     }
-    const tops = pageTops(entries.flatMap((e) => e.list), PRAYER_MAX_PX * songScale);
+    const tops = pageTops(entries.flatMap((e) => e.list.map(stripChords)), PRAYER_MAX_PX * songScale);
     let k = 0;
     for (const { sectionId, stanza, list } of entries) {
       for (const [part, text] of list.entries()) {

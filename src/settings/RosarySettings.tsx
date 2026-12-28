@@ -86,7 +86,7 @@ interface Draft {
 
 const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 const button = `flex h-10 items-center gap-2 rounded-md border border-fg/15 px-4 text-xs font-bold whitespace-nowrap uppercase transition-colors hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
-const small = `flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-[11px] font-bold whitespace-nowrap uppercase transition-colors hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
+const small = `flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-[11px] font-bold whitespace-nowrap uppercase transition-colors hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
 const primary = `flex h-10 items-center gap-2 rounded-md bg-accent px-5 text-xs font-extrabold whitespace-nowrap text-on-accent uppercase shadow-md shadow-black/30 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${FOCUS}`;
 const input = `rounded-md border border-fg/15 bg-panel-2 px-3 py-2 text-sm outline-none focus:border-accent ${FOCUS}`;
 // Prayer and meditation text. Extra padding and a minimum height keep the first line clear of the top border.
@@ -244,7 +244,7 @@ function CategoryRail({
             type="button"
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition-colors ${FOCUS} ${
+            className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-bold transition-colors ${FOCUS} ${
               filter === f ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-fg/70 hover:border-line hover:text-fg'
             }`}
           >
@@ -270,7 +270,7 @@ function CategoryRail({
                         type="button"
                         aria-current={on ? 'true' : undefined}
                         onClick={() => onSelect(item.id)}
-                        className={`flex w-full items-center gap-2 rounded-md border-l-[3px] px-2 py-1.5 text-left text-sm transition-colors ${FOCUS} ${
+                        className={`flex min-h-9 w-full items-center gap-2 rounded-md border-l-[3px] px-2 py-1.5 text-left text-sm transition-colors ${FOCUS} ${
                           on ? 'border-accent bg-accent/15 font-semibold text-accent' : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
                         }`}
                       >
@@ -327,7 +327,7 @@ function SlideSplitBar({ text, options, onChange }: { text: string; options: Chu
   const slides = splitPrayerText(text, options);
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-lg border border-line">
-      <summary className={`flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold tracking-wider text-fg/70 uppercase [&::-webkit-details-marker]:hidden ${FOCUS}`}>
+      <summary className={`min-h-9 flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold tracking-wider text-fg/70 uppercase [&::-webkit-details-marker]:hidden ${FOCUS}`}>
         <span className="flex items-center gap-2">
           <Scissors size={13} aria-hidden /> Slide splitting · {slides.length} {slides.length === 1 ? 'slide' : 'slides'}
         </span>
@@ -463,13 +463,13 @@ function RosaryPreview({
         {built ? <FramePreview frame={built.frame} background={media} /> : <div className="grid h-full place-items-center bg-stone-950 text-xs text-white/70">Loading…</div>}
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setAt((n) => Math.max(0, n - 1))} disabled={at === 0} aria-label="Previous step" className={`${small} size-8 justify-center px-0`}>
+        <button type="button" onClick={() => setAt((n) => Math.max(0, n - 1))} disabled={at === 0} aria-label="Previous step" className={`${small} size-9 justify-center px-0`}>
           <ChevronLeft size={15} aria-hidden />
         </button>
         <span className="min-w-0 flex-1 truncate text-center text-xs font-semibold text-fg/75 tabular-nums" aria-live="polite">
           {where}
         </span>
-        <button type="button" onClick={() => setAt((n) => Math.min(count - 1, n + 1))} disabled={at >= count - 1} aria-label="Next step" className={`${small} size-8 justify-center px-0`}>
+        <button type="button" onClick={() => setAt((n) => Math.min(count - 1, n + 1))} disabled={at >= count - 1} aria-label="Next step" className={`${small} size-9 justify-center px-0`}>
           <ChevronRight size={15} aria-hidden />
         </button>
       </div>
@@ -648,7 +648,7 @@ function ImportDiffModal({
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const nothing = preview.textEdits === 0 && preview.approvalChanges === 0 && preview.added === 0;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => !busy && onCancel()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => !busy && onCancel()}>
       <div
         role="alertdialog"
         aria-modal="true"
@@ -1006,13 +1006,13 @@ export function RosarySettings() {
                         <p className="text-xs text-muted">{draftApproved} of {LANGS.length} languages approved</p>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => step(-1)} disabled={itemIndex === 0} aria-label="Previous item" title="Previous item" className={`${small} size-8 justify-center px-0`}>
+                        <button type="button" onClick={() => step(-1)} disabled={itemIndex === 0} aria-label="Previous item" title="Previous item" className={`${small} size-9 justify-center px-0`}>
                           <ChevronLeft size={16} aria-hidden />
                         </button>
                         <span className="text-xs text-muted tabular-nums">
                           {itemIndex + 1}/{ITEMS.length}
                         </span>
-                        <button type="button" onClick={() => step(1)} disabled={itemIndex === ITEMS.length - 1} aria-label="Next item" title="Next item" className={`${small} size-8 justify-center px-0`}>
+                        <button type="button" onClick={() => step(1)} disabled={itemIndex === ITEMS.length - 1} aria-label="Next item" title="Next item" className={`${small} size-9 justify-center px-0`}>
                           <ChevronRight size={16} aria-hidden />
                         </button>
                       </div>

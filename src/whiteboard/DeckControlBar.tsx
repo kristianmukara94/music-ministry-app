@@ -100,8 +100,8 @@ export function DeckControlBar({
     'w-14 rounded-md border border-accent/40 bg-panel-2 px-2 py-1 text-right font-mono text-xs font-bold text-fg focus:border-accent focus:outline-none';
 
   return (
-    <div className="flex shrink-0 flex-col gap-3 border-y border-line px-6 py-3">
-      <div role="toolbar" aria-label={tr('playback')} className="flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div className="flex shrink-0 flex-col gap-3 border-y border-line px-6 py-3 short:gap-2 short:py-2">
+      <div role="toolbar" aria-label={tr('playback')} className="flex flex-wrap items-center gap-x-6 gap-y-3 short:gap-x-4 short:gap-y-2">
         <div className="flex items-center gap-1.5">
           <button type="button" onClick={onFirst} disabled={disabled} aria-label={tr('firstSlide')} title={tr('firstSlide')} className={tile}>
             <ChevronsLeft size={16} aria-hidden />
@@ -201,7 +201,7 @@ export function DeckControlBar({
             </button>
           )}
         </div>
-        <div role="group" aria-label="Thumbnail size" className="flex h-10 shrink-0 items-center gap-0.5 rounded-lg border border-fg/15 bg-panel-2 p-1">
+        <div role="group" aria-label="Thumbnail size" className="flex h-10 shrink-0 items-center gap-0.5 rounded-lg border border-fg/15 bg-panel-2 p-px">
           {GRID_COLUMNS.map((n) => (
             <button
               key={n}
@@ -217,7 +217,7 @@ export function DeckControlBar({
             </button>
           ))}
         </div>
-        <p className="w-full text-xs text-faint xl:w-auto">{tr('keyHint')}</p>
+        <p className="w-full text-xs text-faint short:max-xl:hidden xl:w-auto">{tr('keyHint')}</p>
       </div>
     </div>
   );

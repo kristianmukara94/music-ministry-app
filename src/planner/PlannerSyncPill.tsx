@@ -90,7 +90,7 @@ export function PlannerSyncPill({ t, onSynced }: Props) {
             ? 'attention'
             : 'synced';
   const action =
-    'inline-flex h-8 items-center gap-1.5 rounded-full border border-fg/20 bg-panel-2 px-3 text-xs font-extrabold text-fg transition hover:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex h-9 items-center gap-1.5 rounded-full border border-fg/20 bg-panel-2 px-3 text-xs font-extrabold text-fg transition hover:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
   return (
     <div className="inline-flex h-10 items-center gap-2 rounded-full border border-fg/20 bg-surface pr-1 pl-3.5 text-sm font-bold text-fg shadow-sm" title={cloud.detail || undefined}>

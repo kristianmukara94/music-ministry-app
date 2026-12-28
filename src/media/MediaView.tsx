@@ -288,7 +288,7 @@ const writePrefs = (prefs: Prefs) => {
 };
 
 const BTN =
-  'flex h-8 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-3 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-3 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 const SECTION = 'px-3 pt-4 pb-1.5 text-[10px] font-bold tracking-[0.14em] text-faint uppercase';
 
 const hasMediaDrag = (e: DragEvent) => e.dataTransfer.types.includes(MEDIA_DRAG);
@@ -801,7 +801,7 @@ export function MediaView() {
                 onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
                 placeholder="Search media (Ctrl+F)"
                 aria-label="Search media"
-                className="h-8 w-full rounded-md border border-fg/15 bg-panel-2 pr-8 pl-8 text-sm text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40 [&::-webkit-search-cancel-button]:hidden"
+                className="h-9 w-full rounded-md border border-fg/15 bg-panel-2 pr-8 pl-8 text-sm text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-1 focus:ring-accent/40 [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
@@ -822,7 +822,7 @@ export function MediaView() {
               <select
                 value={prefs.sort}
                 onChange={(e) => updatePrefs({ sort: e.target.value as SortKey })}
-                className="h-8 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg normal-case outline-none focus:border-accent"
+                className="h-9 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg normal-case outline-none focus:border-accent"
               >
                 {SORTS.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -862,7 +862,7 @@ export function MediaView() {
                 onClick={() => void runImport(null)}
                 disabled={busy}
                 title="Click to choose files, or drop them here: PNG, JPG, GIF, WebP, SVG, MP4, MOV, MKV, WebM, MP3, WAV, AAC, FLAC, OGG"
-                className="flex h-8 items-center gap-1.5 rounded-l-md border border-accent bg-accent px-3 text-[11px] font-extrabold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:opacity-50"
+                className="flex h-9 items-center gap-1.5 rounded-l-md border border-accent bg-accent px-3 text-[11px] font-extrabold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:opacity-50"
               >
                 <Upload size={13} aria-hidden /> {busy ? t('importing') : `+ ${t('importMedia')}`}
               </button>
@@ -873,7 +873,7 @@ export function MediaView() {
                 aria-expanded={importMenu}
                 aria-label="More ways to add media"
                 title="More ways to add media"
-                className="grid h-8 w-7 place-items-center rounded-r-md border border-l-on-accent/30 border-accent bg-accent text-on-accent transition hover:brightness-110"
+                className="grid h-9 w-9 place-items-center rounded-r-md border border-l-on-accent/30 border-accent bg-accent text-on-accent transition hover:brightness-110"
               >
                 <ChevronDown size={14} aria-hidden />
               </button>
@@ -1195,7 +1195,7 @@ function FolderTree({
   });
 
   const row = (active: boolean, drop: boolean) =>
-    `group flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition ${
+    `group flex min-h-9 w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition ${
       drop ? 'bg-accent/20 ring-1 ring-accent' : active ? 'bg-accent/15 font-semibold text-accent' : 'text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
     }`;
 
@@ -1291,11 +1291,11 @@ function FolderTree({
               maxLength={80}
               placeholder="Folder name"
               aria-label="New folder name"
-              className="h-8 w-full rounded-md border border-accent bg-panel-2 px-3 text-sm text-fg outline-none"
+              className="h-9 w-full rounded-md border border-accent bg-panel-2 px-3 text-sm text-fg outline-none"
             />
           </form>
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted hover:bg-fg/[0.06] hover:text-fg">
+          <button type="button" onClick={() => setAdding(true)} className="flex min-h-9 w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted hover:bg-fg/[0.06] hover:text-fg">
             <FolderPlus size={14} aria-hidden /> New Folder
           </button>
         )}
@@ -1499,7 +1499,7 @@ const AssetCard = memo(function AssetCard({
         aria-pressed={selected}
         aria-label={`${m.filename}. ${action}`}
         title={action}
-        className="relative block aspect-video w-full overflow-hidden bg-canvas"
+        className="focus-inset relative block aspect-video w-full overflow-hidden bg-canvas"
       >
         <Thumb asset={m} />
         {/* A moving preview while the pointer rests on a video. It is muted and plays in this window only. */}

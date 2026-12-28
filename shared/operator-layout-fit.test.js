@@ -87,7 +87,7 @@ test('the sidebar is a full-height column whose navigation alone scrolls, and no
   assert.match(side, /<nav aria-label="Modules" className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">/);
   // Labels wrap onto a second compact line (Announcements & Whiteboard) instead of truncating.
   const labels = side.match(/<span data-testid="nav-label" className="[^"]*"/g) ?? [];
-  assert.equal(labels.length, 2);
+  assert.equal(labels.length, 1);
   for (const l of labels) {
     assert.match(l, /line-clamp-2/);
     assert.doesNotMatch(l, /\btruncate\b/);

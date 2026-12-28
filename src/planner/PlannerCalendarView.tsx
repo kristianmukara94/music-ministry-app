@@ -364,7 +364,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                 data-testid="planner-unplanned"
                 onClick={() => setCreateFor(unplannedDays[0])}
                 title={t('calUnplannedTip')}
-                className={`inline-flex min-h-8 items-center rounded-full border border-dashed border-[var(--cal-gold)]/70 px-3 py-1 text-xs font-bold ${TEXT} transition hover:bg-[var(--cal-gold)]/20 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`}
+                className={`inline-flex min-h-9 items-center rounded-full border border-dashed border-[var(--cal-gold)]/70 px-3 py-1 text-xs font-bold ${TEXT} transition hover:bg-[var(--cal-gold)]/20 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`}
               >
                 {unplannedDays.length === 1 ? t('calUnplannedOne') : t('calUnplanned', { n: unplannedDays.length })}
               </button>
@@ -372,7 +372,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                 type="button"
                 onClick={() => onPrepare(unplannedDays)}
                 disabled={preparing !== null}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/15 px-3 py-1 text-xs font-extrabold ${GOLD} transition hover:bg-[var(--cal-gold)]/25 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60`}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/15 px-3 py-1 text-xs font-extrabold ${GOLD} transition hover:bg-[var(--cal-gold)]/25 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60`}
               >
                 {preparing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <CalendarPlus size={14} aria-hidden />}
                 {preparing ? t('calPreparing', { done: preparing.done, total: preparing.total }) : t('calPrepare')}
@@ -394,7 +394,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
 
       {/* ── The month ── */}
       <div className="overflow-x-auto">
-        <div role="grid" aria-labelledby="planner-calendar-title" className="min-w-[56rem] p-3">
+        <div role="grid" aria-labelledby="planner-calendar-title" className="min-w-[47rem] p-3">
           <div role="row" className="grid grid-cols-7 gap-1.5 pb-1.5">
             {weekdayNames.map((name, i) => (
               <div key={name} role="columnheader" aria-label={weekdayLong[i]} className={`px-2 text-xs font-extrabold tracking-widest uppercase ${i === 0 ? 'rounded-md bg-[var(--cal-gold)]/20 py-1 text-[var(--cal-date)]' : MUTED}`}>
@@ -453,7 +453,7 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                         aria-haspopup={kind === 'mass' ? 'dialog' : count > 1 ? 'menu' : count === 0 ? 'dialog' : undefined}
                         aria-label={`${longDate(iso)}: ${dayLabel}. ${t(`color_${day.color}`)}. ${count === 0 ? t('calNoPlan') : planNames}`}
                         title={dayTooltip}
-                        className="absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none"
+                        className="absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:ring-inset focus-visible:outline-none"
                       />
                       {/* The liturgical colour: a bold ribbon down the cell's left edge. */}
                       <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${COLOR_SWATCH[day.color]}`} />
@@ -487,11 +487,11 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                           </button>
                         </div>
                       </div>
-                      <div className="pointer-events-none relative flex-auto px-3 pt-1">
+                      <div className="pointer-events-none relative flex-auto px-3 pt-1 max-[1099px]:pr-1 max-[1099px]:pl-2.5">
                         {(day.rank === 'solemnity' || day.rank === 'feast') && (
                           <span
                             data-rank-pill
-                            className={`mb-1 inline-block max-w-full rounded-md border px-1.5 py-0.5 text-[10px] leading-tight font-extrabold tracking-wide break-words uppercase ${
+                            className={`mb-1 inline-block max-w-full rounded-md border px-1.5 py-0.5 text-[10px] leading-tight font-extrabold tracking-wide break-words uppercase max-[1099px]:px-1 max-[1099px]:tracking-normal ${
                               day.rank === 'solemnity'
                                 ? `border-[var(--cal-gold)]/70 bg-[var(--cal-gold)]/20 ${GOLD}`
                                 : `border-[var(--cal-border-hover)] bg-[var(--cal-badge)] ${TEXT}`
@@ -528,13 +528,13 @@ export function PlannerCalendarView({ kind, t, lang, today, month, onMonthChange
                               type="button"
                               onClick={() => setCreateFor(iso)}
                               aria-label={kind === 'mass' && massOnDay.length > 0 ? `${t('addSchedule')}: ${longDate(iso)}` : t('calCreateFor', { date: longDate(iso) })}
-                              title={hasVigil ? (unplanned ? t('calAddMass') : t('calCreatePlan')) : undefined}
-                              className={`pointer-events-auto z-10 inline-flex items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 py-1 text-[11px] font-extrabold tracking-wide uppercase ${hasVigil ? 'w-5 shrink-0' : 'flex-1 px-1.5'} ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
+                              title={unplanned ? t('calAddMass') : t('calCreatePlan')}
+                              className={`pointer-events-auto z-10 inline-flex min-w-0 items-center justify-center gap-1 rounded-md border border-dashed border-[var(--cal-gold)]/70 py-1 text-[11px] font-extrabold tracking-wide uppercase ${hasVigil ? 'w-5 shrink-0' : 'flex-1 px-1.5'} ${GOLD} transition hover:border-solid hover:bg-[var(--cal-gold)] hover:text-[var(--cal-on-gold)] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none ${
                                 count === 0 && selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
                               }`}
                             >
-                              <Plus size={12} strokeWidth={3} aria-hidden />
-                              {!hasVigil && (unplanned ? t('calAddMass') : t('calCreatePlan'))}
+                              <Plus size={12} strokeWidth={3} className="shrink-0" aria-hidden />
+                              {!hasVigil && <span className="truncate">{unplanned ? t('calAddMass') : t('calCreatePlan')}</span>}
                             </button>
                             {hasVigil && (
                               <button
@@ -884,14 +884,14 @@ function CreatePlanDialog({ t, iso, weekdayName, onCreateSchedules, dateLabel, o
 
   const option = 'flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60';
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" style={NO_DRAG}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm" style={NO_DRAG}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-plan-title"
         style={NO_DRAG}
-        className={`planner-cal relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--cal-border-hover)] ${SURFACE} shadow-2xl shadow-black/60`}
+        className={`planner-cal relative max-h-dialog w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--cal-border-hover)] ${SURFACE} shadow-2xl shadow-black/60`}
       >
         <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${COLOR_SWATCH[color]}`} />
         <form onSubmit={submit} className="flex flex-col gap-4 p-6 pl-7">
@@ -1182,7 +1182,7 @@ function DayNoteDialog({ t, dateLabel, ordoName, current, color, onSave, onClose
 
   const button = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-extrabold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60';
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm">
       <div
         ref={panel}
         role="dialog"

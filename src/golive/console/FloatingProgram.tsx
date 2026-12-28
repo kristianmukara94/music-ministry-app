@@ -28,6 +28,8 @@ interface Props {
 }
 
 const SM = '!h-7 !px-2 !text-[11px] no-drag';
+/** Back, Next, Edit and Blackout: as narrow as the window buttons, but the full 36px high, since they are pressed mid-service. */
+const LIVE = '!px-2 !text-[11px] no-drag';
 
 /** Which bottom corner the mini screen sits in. Remembered between sessions, like its Hide state is not (that one resets). */
 type Side = 'left' | 'right';
@@ -170,18 +172,18 @@ export function FloatingProgram({ anchor, program, counter, onBack, onNext, back
       </div>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <button type="button" style={NO_DRAG} disabled={backDisabled} onClick={onBack} className={`${BTN} ${SM}`}>
+          <button type="button" style={NO_DRAG} disabled={backDisabled} onClick={onBack} className={`${BTN} ${LIVE}`}>
             {t('consoleMiniBack')}
           </button>
-          <button type="button" style={NO_DRAG} disabled={nextDisabled} onClick={onNext} className={`${BTN_PRIMARY} ${SM}`}>
+          <button type="button" style={NO_DRAG} disabled={nextDisabled} onClick={onNext} className={`${BTN_PRIMARY} ${LIVE}`}>
             {t('consoleMiniNext')}
           </button>
         </div>
         <div className="flex items-center gap-1.5">
-          <button type="button" style={NO_DRAG} disabled={!onEdit} onClick={onEdit ?? undefined} className={`${BTN} ${SM}`}>
+          <button type="button" style={NO_DRAG} disabled={!onEdit} onClick={onEdit ?? undefined} className={`${BTN} ${LIVE}`}>
             {t('consoleMiniEdit')}
           </button>
-          <button type="button" style={NO_DRAG} aria-pressed={blackout} aria-keyshortcuts="B" onClick={consoleOutputActions.blackout} className={`${blackout ? BTN_DANGER_ACTIVE : BTN} ${SM}`}>
+          <button type="button" style={NO_DRAG} aria-pressed={blackout} aria-keyshortcuts="B" onClick={consoleOutputActions.blackout} className={`${blackout ? BTN_DANGER_ACTIVE : BTN} ${LIVE}`}>
             {t('consoleMiniBlackout')}
           </button>
         </div>

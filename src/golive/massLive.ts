@@ -12,6 +12,7 @@ import { openQueueItem, playQueueAt, stepQueue } from '../planner/routing';
 import { useUi } from '../state/ui';
 import { useLiveNotice } from '../live/liveNotice';
 import { ON_AIR_LIMITS, needsSplit } from '../utils/textOptimizer';
+import { isBandOnly, stripChords } from '../../shared/chords.js';
 import { sectionChip } from '../../shared/pw.js';
 import { pwT } from '../../shared/pw-i18n.js';
 import { slotById } from '../../shared/mass-slots.js';
@@ -71,6 +72,19 @@ export function stepsOf(frame: Frame, hymn: Hymn | null): ItemSteps | null {
   }
   return null;
 }
+
+/**
+ * The slide Next (+1) or Back (-1) goes to from slide `index` of an item, or null when the item has none that way. A song's instrumental
+ * slides are for the band and are passed over, so the projector never goes blank between two verses; their chips still show them on purpose.
+ */
+export function stepWithin(steps: ItemSteps, hymn: Hymn | null, delta: 1 | -1): number | null {
+  let target = steps.index + delta;
+  while (hymn && target >= 1 && target < steps.count && isBandOnly(hymn.stanzas[target - 1]?.lyricsText)) target += delta;
+  return target >= 0 && target < steps.count ? target : null;
+}
+
+/** An item's last slide: a song's last one with words to sing. */
+const lastSlide = (steps: ItemSteps, hymn: Hymn | null): number => stepWithin({ ...steps, index: steps.count }, hymn, -1) ?? steps.count - 1;
 
 /**
  * The frame for slide `target` of the item `frame` belongs to. Null when there is no such slide. `slotName` heads a song's title card: the
@@ -205,7 +219,7 @@ export const useMassClock = create<{ liveSince: number | null; itemSince: number
  * lines would fall outside the slide and the "Text cut off" badge would come up.
  */
 export function stanzasTooLong(hymn: Hymn): { position: number; label: string }[] {
-  return hymn.stanzas.flatMap((s, position) => (needsSplit(s.lyricsText, ON_AIR_LIMITS) ? [{ position, label: s.stanzaType }] : []));
+  return hymn.stanzas.flatMap((s, position) => (needsSplit(stripChords(s.lyricsText), ON_AIR_LIMITS) ? [{ position, label: s.stanzaType }] : []));
 }
 
 /**
@@ -285,8 +299,8 @@ export async function stepMass(delta: 1 | -1): Promise<void> {
     const frame = state.projector.live;
     const hymn = await hymnOf(frame);
     const steps = noteRowOffScreen(state, frame) ? null : stepsOf(frame, hymn);
-    const target = steps ? steps.index + delta : -1;
-    const next = steps && target >= 0 && target < steps.count ? frameAt(frame, target, hymn, slotNameAt(state), await noteOf(frame)) : null;
+    const target = steps ? stepWithin(steps, songIdOf(frame) === hymn?.id ? hymn : null, delta) : null;
+    const next = target !== null ? frameAt(frame, target, hymn, slotNameAt(state), await noteOf(frame)) : null;
     if (next) {
       showWithin(next);
       return;
@@ -342,7 +356,7 @@ export async function playMassItemAt(index: number, slide: number | 'last'): Pro
   const first = useLive.getState().state.projector.staged;
   const hymn = await hymnOf(first);
   const steps = stepsOf(first, hymn);
-  const target = steps ? (slide === 'last' ? steps.count - 1 : Math.min(slide, steps.count - 1)) : 0;
+  const target = steps ? (slide === 'last' ? lastSlide(steps, hymn) : Math.min(slide, steps.count - 1)) : 0;
   const at = target > 0 ? frameAt(first, target, hymn, slotById(item.slot)?.name) : null;
   if (at) dispatch({ type: 'projector/stage', frame: at });
   dispatch({ type: 'projector/take', source: 'MASS_QUEUE' });

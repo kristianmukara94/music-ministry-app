@@ -1,6 +1,7 @@
 // Song Lyrics Go Live: the projector side of the Song Lyrics setlist. Plain JS with no React, so the operator console, the preview and the
 // tests share one reading of "which song and stanza is on air". The live state itself is the broadcaster: the main process reduces each
 // action and sends the result to every window, so the Song Lyrics view, the preview panel and the projector all read the same frame.
+import { hasSungWords } from './chords.js';
 import { lyricsStanzaFrame } from './stage-plan-row.js';
 
 /**
@@ -25,10 +26,21 @@ export function presentSongStanzaActions({ hymn, stanzaIndex, setlist }) {
   return frame ? [{ type: 'projector/stage', frame }, { type: 'projector/take', source: 'DIRECT_DECK' }] : null;
 }
 
-/** The first stanza with words in it, or 0 when none has. A song whose first stanza is blank opens on the next one. */
+/** The first stanza with words to sing, or 0 when none has. A song that opens with an instrumental intro opens on the slide after it. */
 export function firstSungStanza(stanzas) {
-  const i = (stanzas ?? []).findIndex((s) => String(s?.lyricsText ?? '').trim() !== '');
+  const i = (stanzas ?? []).findIndex((s) => hasSungWords(s?.lyricsText));
   return i < 0 ? 0 : i;
+}
+
+/**
+ * The next stanza with words to sing from `index` in the direction of `delta` (1 or -1), or `index` itself when there is none that way. An
+ * instrumental slide is for the band: stepping through a song passes over it, so the projector never goes blank between two verses.
+ */
+export function nextSungStanza(stanzas, index, delta) {
+  const list = stanzas ?? [];
+  const by = delta < 0 ? -1 : 1;
+  for (let i = index + by; i >= 0 && i < list.length; i += by) if (hasSungWords(list[i]?.lyricsText)) return i;
+  return index;
 }
 
 /**
@@ -96,7 +108,7 @@ export function lyricsPositionLabel(projector) {
  */
 export function goLiveNowActions({ hymn, band, bandStageOnly = false }) {
   const stanzas = hymn?.stanzas ?? [];
-  if (!stanzas.some((s) => String(s?.lyricsText ?? '').trim() !== '')) return null;
+  if (!stanzas.some((s) => hasSungWords(s?.lyricsText))) return null;
   const present = presentSongStanzaActions({ hymn, stanzaIndex: firstSungStanza(stanzas), setlist: null });
   if (!present) return null;
   return band ? [...present, { type: bandStageOnly ? 'lowerThird/stage' : 'lowerThird/show', value: band }] : present;
@@ -114,18 +126,20 @@ export function goLiveNowCutsRun(projector) {
   return kind !== 'idle' || projector.beforeBlackout != null;
 }
 
-const SECTION_LETTER = { Verse: 'V', Chorus: 'C', Bridge: 'B', Outro: 'OUT', Tag: 'T', Refrain: 'R', Response: 'RESP', Intro: 'IN', 'Pre-Chorus': 'PC' };
+const SECTION_LETTER = { Verse: 'V', Chorus: 'C', Bridge: 'B', Outro: 'OUT', Tag: 'T', Refrain: 'R', Response: 'RESP', Intro: 'IN', Interlude: 'INT', Instrumental: 'INST', 'Pre-Chorus': 'PC' };
+const SECTION_KIND = { Refrain: 'Chorus', Response: 'Chorus', Intro: 'Band', Interlude: 'Band', Instrumental: 'Band' };
 
 /**
  * The chip for a stanza: its short label (V1, V2, C, C2, B, OUT) and its section kind, which picks the chip's colour. A plain "Chorus" is C and a
- * numbered one C1, C2; verses always carry their number. Anything unrecognised shows its first two letters as a Tag.
+ * numbered one C1, C2; verses always carry their number. An intro, interlude or instrumental is the band's. Anything unrecognised shows its
+ * first two letters as a Tag.
  */
 export function sectionChip(stanzaType) {
   const text = String(stanzaType ?? '').trim();
-  const m = /^(Verse|Chorus|Refrain|Response|Bridge|Outro|Tag|Intro|Pre-Chorus)\s*(\d*)$/i.exec(text);
+  const m = /^(Verse|Chorus|Refrain|Response|Bridge|Outro|Tag|Intro|Interlude|Instrumental|Pre-Chorus)\s*(\d*)$/i.exec(text);
   if (!m) return { label: text.slice(0, 2).toUpperCase() || '?', kind: 'Tag' };
   const kind = Object.keys(SECTION_LETTER).find((k) => k.toLowerCase() === m[1].toLowerCase());
-  return { label: `${SECTION_LETTER[kind]}${m[2]}`, kind: kind === 'Pre-Chorus' || kind === 'Intro' ? 'Tag' : kind === 'Refrain' || kind === 'Response' ? 'Chorus' : kind };
+  return { label: `${SECTION_LETTER[kind]}${m[2]}`, kind: SECTION_KIND[kind] ?? kind };
 }
 
 /** Seconds a stanza is reckoned to last when sung, for the setlist's rough running time. */

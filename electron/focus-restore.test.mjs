@@ -151,6 +151,15 @@ test('attachFocusKeeper focuses the page whenever the window is focused, restore
   focused = false;
   main.emit('show');
   assert.equal(log.length, 3);
+  // Another page of the window that had the keyboard gets it back instead.
+  const browser = fakeWindow('browser', log);
+  let holder = browser.webContents;
+  const other = fakeWindow('other', log);
+  attachFocusKeeper(other, { holder: () => holder });
+  other.emit('focus');
+  holder = null;
+  other.emit('focus');
+  assert.deepEqual(log.slice(3), ['browser.webContents.focus', 'other.webContents.focus']);
 });
 
 test('window:ensure-focus focuses only the asking page\'s own window', () => {
@@ -198,7 +207,7 @@ test('Print Lineup gives the keyboard back to the console after the system Print
 test('main.js wraps every dialog, keeps the console focused, and opens the projector without taking the focus', () => {
   const main = read('electron/main.js');
   assert.match(main, /installDialogFocusRestore\(dialog, \{ fallbackWindow: \(\) => windows\.operator \}\);/);
-  assert.match(main, /windows\.operator = win;\n\s+\/\/[^\n]*\n\s+attachFocusKeeper\(win\);/);
+  assert.match(main, /windows\.operator = win;\n\s+\/\/[^\n]*\n\s+attachFocusKeeper\(win, \{ holder: \(\) => webLyrics\.keyHolder\(\) \}\);/);
   assert.match(main, /ipcMain\.handle\('window:ensure-focus'/);
 
   const projector = main.slice(main.indexOf('  projector: () => {'), main.indexOf('  lowerThird: () => {'));

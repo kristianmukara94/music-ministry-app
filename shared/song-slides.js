@@ -8,6 +8,7 @@
 // Plain JS with no Electron or React, so the main process (storing, export/import), the renderer (Go Live, the planner, Quick-Live) and the
 // tests share the rules.
 import { sanitizeSlideLook } from './slide-look.js';
+import { hasSungWords, stripChords } from './chords.js';
 import { sectionChip } from './pw.js';
 
 export const SONG_SLIDES_VERSION = 1;
@@ -87,6 +88,35 @@ export function sanitizeSongSlides(value) {
 /** The arrangement to store for a song whose words in Song Lyrics are `stanzas`: the slides given, stamped with those words' hash. */
 export function songSlidesFor(stanzas, slides) {
   return sanitizeSongSlides({ lyricsHash: lyricsHash(stanzas), slides });
+}
+
+const sungLine = (line) => stripChords(line).replace(/\s+/g, ' ').trim();
+
+/**
+ * The slides of a saved arrangement with the chords of `stanzas`, after the Chord Editor changed the chords and not one word. Each slide keeps
+ * its own cut, look and notes; its lines come from the stanza that has those words, the one under the same part first. A slide whose words are
+ * in no stanza (it was reworded on air) is left with its words and no chords, as its old ones may be in another key.
+ */
+export function rechordSongSlides(slides, stanzas) {
+  const source = (stanzas ?? []).map((s) => ({ label: s.stanzaType, lines: String(s.lyricsText ?? '').split('\n') }));
+  return (slides ?? []).map((slide) => {
+    const own = slide.lines ?? [];
+    const want = own.map(sungLine).filter(Boolean);
+    const first = [...source].sort((a, b) => Number(b.label === slide.label) - Number(a.label === slide.label));
+    if (want.length === 0) {
+      const band = first.find((s) => s.label === slide.label && !hasSungWords(s.lines.join('\n')));
+      return band ? { ...slide, lines: band.lines } : slide;
+    }
+    for (const { lines } of first) {
+      const sung = lines.flatMap((line, at) => (sungLine(line) ? [{ at, words: sungLine(line) }] : []));
+      const k = sung.findIndex((_, i) => want.every((words, j) => sung[i + j]?.words === words));
+      if (k < 0) continue;
+      const from = k === 0 ? 0 : sung[k - 1].at + 1;
+      const to = k + want.length === sung.length ? lines.length : sung[k + want.length - 1].at + 1;
+      return { ...slide, lines: lines.slice(from, to) };
+    }
+    return { ...slide, lines: stripChords(own.join('\n')).split('\n') };
+  });
 }
 
 /** True when `hymn` (as Song Lyrics holds it) has an arrangement made from its words as they are now. */

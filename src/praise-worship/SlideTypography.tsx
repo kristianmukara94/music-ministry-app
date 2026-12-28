@@ -13,13 +13,13 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 // One row at the bottom bar's height, locked so it never shrinks or wraps. The font name is truncated rather than widening the row.
 const ROW = 'flex min-w-0 shrink items-center gap-1';
 // The font name truncates, and the select is narrow in a compact panel and wider in a roomy one (the panel's own container, not the window).
-const SELECT = 'h-8 w-20 min-w-0 shrink truncate @3xl/pw:w-28 rounded-lg border border-fg/20 bg-panel-2 px-2 text-xs font-semibold text-fg/90 outline-none focus:border-accent';
+const SELECT = 'h-9 w-20 min-w-0 shrink truncate @3xl/pw:w-28 rounded-lg border border-fg/20 bg-panel-2 px-2 text-xs font-semibold text-fg/90 outline-none focus:border-accent';
 const STEP =
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-fg/20 bg-panel-2 text-xs font-extrabold text-fg/90 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-9 w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-fg/20 bg-panel-2 text-xs font-extrabold text-fg/90 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 // The readout is a button: a click puts the size back to 100%.
 const READOUT =
-  'inline-flex h-8 w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg text-xs font-bold tabular-nums text-accent transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent';
-const PILL = 'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-2 text-[11px] font-extrabold tracking-wider transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+  'inline-flex h-9 w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg text-xs font-bold tabular-nums text-accent transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent';
+const PILL = 'inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-2 text-[11px] font-extrabold tracking-wider transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
 const PILL_OFF = 'border-fg/20 bg-panel-2 text-fg/80 hover:bg-fg/10 hover:text-fg';
 const PILL_ON = 'border-gold bg-gold/20 text-gold';
 

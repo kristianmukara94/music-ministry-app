@@ -1097,11 +1097,11 @@ export function UnifiedDeckView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Header: the title, where the operator is, and the actions. */}
-      <header className="flex shrink-0 flex-wrap items-start justify-between gap-5 px-6 pt-5 pb-3">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-5 px-6 pt-5 pb-3 short:gap-x-5 short:gap-y-2.5 short:pt-3 short:pb-2.5">
         <div className="min-w-0">
           <div className="text-sm font-semibold tracking-wider text-accent uppercase">Slide deck</div>
-          <h1 className="font-display mt-1 text-3xl leading-tight font-extrabold tracking-tight text-fg xl:text-4xl">Announcements &amp; Whiteboard</h1>
-          <nav aria-label="Breadcrumb" className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted">
+          <h1 className="font-display mt-1 text-3xl leading-tight font-extrabold tracking-tight text-fg short:mt-0 short:text-2xl xl:text-4xl short:xl:text-3xl">Announcements &amp; Whiteboard</h1>
+          <nav aria-label="Breadcrumb" className="mt-3 short:mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted">
             <button type="button" onClick={() => changeView('all')} className="hover:text-fg">
               All Slides &amp; Decks
             </button>
@@ -1126,7 +1126,7 @@ export function UnifiedDeckView() {
               {inView.length}
             </span>
           </nav>
-          <p className="mt-1.5 text-xs text-faint">
+          <p className="mt-1.5 text-xs text-faint short:hidden">
             New slides and imports go to <strong className="font-semibold text-fg/75">{destLabel}</strong>
           </p>
         </div>
@@ -1442,12 +1442,12 @@ export function UnifiedDeckView() {
                               maxLength={200}
                               aria-label={`New title for ${wb.title || 'untitled slide'}`}
                               aria-invalid={renameError ? true : undefined}
-                              className="h-8 min-w-0 flex-1 rounded-md border border-fg/20 bg-panel-2 px-2 text-sm font-semibold text-fg outline-none focus:border-accent"
+                              className="h-9 min-w-0 flex-1 rounded-md border border-fg/20 bg-panel-2 px-2 text-sm font-semibold text-fg outline-none focus:border-accent"
                             />
-                            <button type="submit" aria-label="Save title" title="Save" className="grid size-8 shrink-0 place-items-center rounded-md text-ok transition hover:bg-ok/15">
+                            <button type="submit" aria-label="Save title" title="Save" className="grid size-9 shrink-0 place-items-center rounded-md text-ok transition hover:bg-ok/15">
                               <Check size={15} aria-hidden />
                             </button>
-                            <button type="button" onClick={cancelRename} aria-label="Cancel" title="Cancel" className="grid size-8 shrink-0 place-items-center rounded-md text-muted transition hover:bg-fg/10">
+                            <button type="button" onClick={cancelRename} aria-label="Cancel" title="Cancel" className="grid size-9 shrink-0 place-items-center rounded-md text-muted transition hover:bg-fg/10">
                               <X size={15} aria-hidden />
                             </button>
                           </div>

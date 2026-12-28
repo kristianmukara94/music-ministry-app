@@ -1,6 +1,8 @@
 // The Go Live console's broadcast layout (Holy Mass and Praise & Worship): the pure rules behind its header, cue navigator, slide editor and
 // keys. The React components in src/golive/console/ draw them; nothing here touches the live state or the database, so every rule is tested
 // on its own (shared/stage-cue.test.js).
+import { hasChords, isBandLine, mapSungWords } from './chords.js';
+import { chordSheetToChordPro } from './chordpro.js';
 import { applyTextCase } from './text-fit.js';
 import { isTypingTarget } from './typing-target.js';
 
@@ -232,6 +234,16 @@ export const CONSOLE_SHORTCUTS = ['← / → / Space', '1–9', 'E', 'B', 'L', '
 
 /** The words of `text` broken into `lines` lines (at most one per word) as evenly as they go: the longest line is as short as it can be. */
 export function balanceLines(text, lines) {
+  if (hasChords(text)) {
+    // Chords above the words go into them first, so a chord line is never joined to the words and shown as one of them.
+    const inline = chordSheetToChordPro(text).split('\n');
+    const words = balanceWords(inline.filter((line) => !isBandLine(line)).join('\n'), lines);
+    return [...inline.filter(isBandLine), ...(words ? [words] : [])].join('\n');
+  }
+  return balanceWords(text, lines);
+}
+
+function balanceWords(text, lines) {
   const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
   const n = Math.max(1, Math.min(Math.floor(Number(lines) || 1), words.length));
   if (words.length <= 1 || n === 1) return words.join(' ');
@@ -263,10 +275,11 @@ export function balanceLines(text, lines) {
 
 /** Every word's first letter capital and the rest small, line by line: "Sample Slide Line". */
 export function toTitleCase(text) {
-  return String(text ?? '')
-    .toLocaleLowerCase()
-    .replace(/(^|[\s(\[{"“\-/])(\p{L})/gu, (_, before, letter) => before + letter.toLocaleUpperCase());
+  return mapSungWords(text, (words) => words.toLocaleLowerCase().replace(/(^|[\s(\[{"“\-/])(\p{L})/gu, (_, before, letter) => before + letter.toLocaleUpperCase()));
 }
+
+/** Every letter a capital, except in the chords. */
+export const toUpperWords = (text) => mapSungWords(text, (words) => words.toLocaleUpperCase());
 
 /** The editor's count under the preview: lines with words, and the longest of them in characters. */
 export function lineStats(text) {

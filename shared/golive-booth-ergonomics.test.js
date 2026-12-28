@@ -42,5 +42,35 @@ test('the mini screen flips corners, remembers the side, and publishes its heigh
 test('a short screen tightens the console bar, the badges strip and the header timer', () => {
   assert.match(read('golive/GoLiveConsole.tsx'), /short:p-3/);
   assert.match(read('golive/console/BroadcastHeader.tsx'), /short:flex-row/);
-  assert.match(read('golive/WatchdogBadge.tsx'), /short:h-7/);
+  assert.match(read('golive/GoLiveConsole.tsx'), /short:py-0\.5/);
+  assert.match(read('golive/EdidLockBadge.tsx'), /short:h-7/);
+});
+
+test('Force Failover and Project Stanza are 36px at every window size, and Force Failover stands apart from the pill beside it', () => {
+  const force = read('golive/WatchdogBadge.tsx').match(/aria-keyshortcuts="Control\+Shift\+B"\s+className=\{`([^`$]*)/)?.[1];
+  assert.match(force ?? '', /\bh-9\b.*\bxl:ml-3\b/);
+  assert.doesNotMatch(force ?? '', /short:h-/);
+  const project = read('lyrics/SongLyrics.tsx').match(/aria-label=\{`\$\{t\('projectStanza'\)\}[^\n]*\s+className="([^"]*)"/)?.[1];
+  assert.match(project ?? '', /\bh-9\b/);
+  assert.doesNotMatch(project ?? '', /short:h-/);
+});
+
+test('the live buttons of the floating panels are 36px, and only their window buttons are smaller', () => {
+  for (const [file, labels] of [['golive/console/FloatingProgram.tsx', ['Back', 'Next', 'Edit', 'Blackout']], ['operator/LiveDock.tsx', ['Back', 'Next', 'Blackout']]]) {
+    const src = read(file);
+    assert.doesNotMatch(src.match(/const LIVE = '([^']*)'/)?.[1] ?? '!h-', /!h-/, file);
+    for (const label of labels) assert.match(src, new RegExp(`\\$\\{LIVE\\}\`\\}\\s*>\\s*\\{t\\('consoleMini${label}'\\)\\}`), `${file}: ${label}`);
+  }
+  const panel = read('operator/PreviewPanel.tsx');
+  assert.match(panel, /const STEP = 'inline-flex h-9 /);
+  assert.match(panel, /<footer className="flex h-12 /);
+  // The Staged / Live switch clips what overflows it, so its two buttons draw their focus ring inside.
+  const views = panel.slice(panel.indexOf('aria-label="Preview view"'), panel.indexOf('{blackout && !staging'));
+  assert.equal(views.match(/className=\{`focus-inset /g)?.length, 2);
+});
+
+test('taking a song out of the setlist has no undo, so its button stays small and clear of the row and the move arrows', () => {
+  const remove = read('lyrics/SongLyrics.tsx').match(/onClick=\{\(\) => removeFromSetlist\(i\)\}[^\n]*className="([^"]*)"/)?.[1];
+  assert.match(remove ?? '', /\bml-2\b/);
+  assert.match(remove ?? '', /\bsize-[78]\b/);
 });

@@ -21,7 +21,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: () => void }) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/85 p-4 pt-title-bar backdrop-blur-md">
       <div
         role="dialog"
         aria-modal="true"

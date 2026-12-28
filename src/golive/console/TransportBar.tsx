@@ -49,8 +49,8 @@ export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, count
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {bandOn ? (
-          <div role="group" aria-label={t('consoleLowerThird', { state: state(true) })} className="flex h-8 overflow-hidden rounded-lg border border-accent bg-accent/15 text-xs font-medium text-accent">
-            <button type="button" aria-pressed aria-keyshortcuts="L" onClick={consoleOutputActions.lowerThird} className="px-3 transition hover:bg-accent/15 focus-visible:bg-accent/25 focus-visible:outline-none">
+          <div role="group" aria-label={t('consoleLowerThird', { state: state(true) })} className="flex h-9 overflow-hidden rounded-lg border border-accent bg-accent/15 text-xs font-medium text-accent">
+            <button type="button" aria-pressed aria-keyshortcuts="L" onClick={consoleOutputActions.lowerThird} className="px-3 transition hover:bg-accent/15 focus-inset">
               {t('consoleLowerThird', { state: state(true) })}
             </button>
             <span aria-hidden className="my-1.5 w-px bg-accent/40" />
@@ -59,7 +59,7 @@ export function TransportBar({ onBack, onNext, backDisabled, nextDisabled, count
               aria-pressed={band.paused}
               title={t('consoleBandPauseTip')}
               onClick={() => dispatch({ type: 'lowerThird/pause' })}
-              className={`flex items-center gap-1 px-2.5 transition focus-visible:outline-none ${band.paused ? 'bg-warn/15 font-semibold text-warn hover:bg-warn/25' : 'hover:bg-accent/15 focus-visible:bg-accent/25'}`}
+              className={`flex items-center gap-1 px-2.5 transition focus-inset ${band.paused ? 'bg-warn/15 font-semibold text-warn hover:bg-warn/25' : 'hover:bg-accent/15'}`}
             >
               {band.paused ? <Play size={12} aria-hidden /> : <Pause size={12} aria-hidden />}
               {t(band.paused ? 'consoleBandResume' : 'consoleBandPause')}

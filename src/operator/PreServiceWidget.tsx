@@ -260,13 +260,13 @@ function RemoteQrDialog({ url, onClose }: { url: string; onClose: () => void }) 
   }, [onClose]);
   // A portal, so the booth lighting wash and the readiness card's clipping never reach the code a phone has to read.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" style={NO_DRAG} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm" style={NO_DRAG} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="remote-qr-title" style={NO_DRAG} onClick={(e) => e.stopPropagation()}
         className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-line-strong bg-surface p-6 text-center shadow-2xl">
         <header className="flex w-full items-center justify-between gap-3">
           <h2 id="remote-qr-title" className="text-base font-bold text-fg">{t('ready.qrTitle')}</h2>
           <button type="button" onClick={onClose} aria-label={t('ready.close')}
-            className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>
@@ -295,7 +295,7 @@ function MassTimesEditor({ onDone }: { onDone: () => void }) {
     setRows(next);
     setUi({ massTimes: sanitizeMassTimes(next) });
   };
-  const field = 'h-8 rounded-md border border-line-strong bg-canvas px-2 text-sm outline-none focus:border-accent';
+  const field = 'h-9 rounded-md border border-line-strong bg-canvas px-2 text-sm outline-none focus:border-accent';
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex max-h-40 flex-col gap-1.5 overflow-y-auto pr-1">
@@ -309,7 +309,7 @@ function MassTimesEditor({ onDone }: { onDone: () => void }) {
             <input type="time" aria-label={t('count.title')} className={`${field} w-28`} value={row.time}
               onChange={(e) => update(rows.map((r, j) => (j === i ? { ...r, time: e.target.value } : r)))} />
             <button type="button" aria-label={t('count.remove')} title={t('count.remove')} onClick={() => update(rows.filter((_, j) => j !== i))}
-              className="grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
+              className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
               <X size={14} />
             </button>
           </li>

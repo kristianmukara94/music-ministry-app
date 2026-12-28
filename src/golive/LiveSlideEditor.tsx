@@ -373,7 +373,7 @@ export function LiveSlideEditor({
     <button
       type="button"
       onClick={close}
-      className="rounded-lg bg-accent px-5 py-2 text-xs font-bold tracking-wider text-on-accent uppercase shadow-md shadow-black/40 transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+      className="min-h-9 rounded-lg bg-accent px-5 py-2 text-xs font-bold tracking-wider text-on-accent uppercase shadow-md shadow-black/40 transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
     >
       {t('editorDone')}
     </button>

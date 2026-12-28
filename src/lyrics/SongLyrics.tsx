@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { stanzaFrame } from './frames';
-import { ArrowDown, ArrowUp, Clock, GripVertical, ListMusic, Music, Play, Search, Send, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, Globe, GripVertical, Guitar, ListMusic, Music, Play, Search, Send, Trash2, Type } from 'lucide-react';
 import {
   estimateSongSeconds,
   firstSungStanza,
@@ -9,11 +9,11 @@ import {
   goLiveNowCutsRun,
   goLiveOffActions,
   lyricsOnAir,
+  nextSungStanza,
   presentSongStanzaActions,
   sectionChip,
   setlistOnAir,
   setlistStanzaFrame,
-  type SectionKind,
   type SetlistPlace,
 } from '../../shared/lyrics-live.js';
 import { liveLyrics } from '../live/liveSongEdits';
@@ -23,6 +23,7 @@ import { useProjectionLocked } from '../live/license';
 import { quickLiveBand } from '../praise-worship/useQuickLiveController';
 import { LiveOutputCard, LiveStatusBadge } from './LiveOutputCard';
 import { clampTranspose, filterSetlist, transposeId } from '../../shared/setlist-tools.js';
+import { hasSungWords, operatorText } from '../../shared/chords.js';
 import { LiveQuickControls } from './LiveQuickControls';
 import { KeyStepper } from './KeyStepper';
 import { BACKGROUND_COLORS, sanitizeTextStyle } from '../../shared/text-style.js';
@@ -48,22 +49,12 @@ import { HymnalCleanupModal } from './HymnalCleanupModal';
 import { BatchTagBar } from './BatchTagBar';
 import { SongTransfer } from './SongTransfer';
 import { confirmDialog } from '../components/AppDialog';
+import { useOpenLists } from './find/addTargets';
+import { openFindLyrics } from './find/open';
+import { SECTION_BADGE, SECTION_TONE, sectionTone } from './sectionTone';
 
 const api = bridge.lyrics;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/**
- * A colour per section kind, so verses, the chorus, bridges and outros are easy to tell apart at a glance: verses blue, the chorus gold, bridges
- * purple and outros emerald. The labels (V1, C, C2, B, OUT) come from sectionChip in shared/lyrics-live.js.
- */
-const SECTION_TONE: Record<SectionKind, string> = {
-  Verse: 'border-info/50 bg-info/10 text-info hover:bg-info/20',
-  Chorus: 'border-accent/50 bg-accent/10 text-accent hover:bg-accent/20',
-  // No theme token is purple, so the bridge takes a violet tint with the theme's own text colour, readable in the light themes too.
-  Bridge: 'border-violet-500/60 bg-violet-500/15 text-fg hover:bg-violet-500/25',
-  Outro: 'border-ok/50 bg-ok/10 text-ok hover:bg-ok/20',
-  Tag: 'border-fg/15 bg-panel-2 text-fg/80 hover:bg-panel',
-};
 
 /** How long the GO LIVE NOW button stays armed for its second press, when Holy Mass or Praise & Worship is on the projector. */
 const GO_NOW_ARM_MS = 1500;
@@ -161,7 +152,9 @@ export function SongLyrics() {
   const fail = (err: unknown) => setError(errorText(err));
   // The song import's confirmation box, which owns the keyboard while it is up.
   const [importing, setImporting] = useState(false);
-  const modalOpen = adding !== null || editing !== null || cleaning || importing;
+  // Find Lyrics, the Chord Editor and its song form own the keyboard too while they are over this page.
+  const covered = useUi((s) => s.findLyrics?.view === 'lyrics' || s.chordEditor !== null || s.songForm !== null);
+  const modalOpen = adding !== null || editing !== null || cleaning || importing || covered;
   const inSetlist = new Set(entries.map((e) => e.hymnId));
   const liveFromSetlist = setlistOnAir(projector, setlistId);
   const projectionLocked = useProjectionLocked();
@@ -263,6 +256,18 @@ export function SongLyrics() {
   }, [selected]);
 
   const reloadHymns = filter.reload;
+  // A song saved elsewhere (Find Lyrics, the Chord Editor, another window): the library lists it as it is now. Several at once are read once.
+  useEffect(() => {
+    let timer: number | undefined;
+    const stop = api.onChanged(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(reloadHymns, 200);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [reloadHymns]);
 
   /** Reloads the setlist names and selects `preferId`, or the first setlist when it is null. */
   const reloadSetlists = (preferId: number | null) =>
@@ -500,16 +505,19 @@ export function SongLyrics() {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === ' ' || e.key === 'ArrowDown') {
         e.preventDefault();
-        if (cue + 1 < hymn.stanzas.length) pick(cue + 1);
+        // An intro or instrumental has nothing to sing, so the keys step over it, as Next does everywhere else.
+        const next = nextSungStanza(hymn.stanzas, cue, 1);
+        if (next !== cue) pick(next);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (cue > 0) pick(cue - 1);
+        const previous = nextSungStanza(hymn.stanzas, cue, -1);
+        if (cue > 0 && previous !== cue) pick(previous);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (cue >= 0) takeLive();
       } else if (/^[1-9]$/.test(e.key) && !e.repeat) {
         const index = Number(e.key) - 1;
-        if (index < hymn.stanzas.length) {
+        if (hasSungWords(hymn.stanzas[index]?.lyricsText)) {
           e.preventDefault();
           pick(index);
         }
@@ -661,6 +669,25 @@ export function SongLyrics() {
 
   const addToSetlist = (hymnId: number) => void applyOrder([...entries.map((e) => e.hymnId), hymnId]);
 
+  // Find Lyrics can save a song straight into the open setlist. Through the ref, so it adds to the setlist as it is then, not as it was drawn.
+  const latestEntries = useRef(entries);
+  latestEntries.current = entries;
+  const setlistTitle = setlists.find((s) => s.id === setlistId)?.name ?? '';
+  useEffect(() => {
+    if (setlistId === null) return undefined;
+    const open = {
+      id: setlistId,
+      name: setlistTitle,
+      add: async (song: { id: number }) => {
+        await api.saveSetlist(setlistId, [...latestEntries.current.map((e) => e.hymnId), song.id]);
+        setEntries(await api.getSetlist(setlistId));
+        return '';
+      },
+    };
+    useOpenLists.setState({ setlist: open });
+    return () => useOpenLists.setState((s) => (s.setlist === open ? { setlist: null } : s));
+  }, [setlistId, setlistTitle]);
+
   // The library rows are memoised, so they get one actions object that never changes; each call reaches this render's handlers through
   // the ref, so no row acts on old state. A row then redraws only when its own song or state changes.
   const latestRowActions = useRef<SongRowActions | null>(null);
@@ -676,6 +703,7 @@ export function SongLyrics() {
         return next;
       }),
     edit: (summary) => void startEdit(summary),
+    chords: (hymnId) => setUi({ chordEditor: hymnId }),
     remove: (summary) => void deleteHymn(summary),
     goLiveNow: (summary, force) => void handleGoLiveNow(summary, force),
   };
@@ -687,6 +715,7 @@ export function SongLyrics() {
       add: (hymnId) => latestRowActions.current?.add(hymnId),
       togglePick: (hymnId) => latestRowActions.current?.togglePick(hymnId),
       edit: (summary) => latestRowActions.current?.edit(summary),
+      chords: (hymnId) => latestRowActions.current?.chords(hymnId),
       remove: (summary) => latestRowActions.current?.remove(summary),
       goLiveNow: (summary, force) => latestRowActions.current?.goLiveNow(summary, force),
     }),
@@ -773,14 +802,15 @@ export function SongLyrics() {
         </div>
       )}
 
-      <div className="grid min-h-0 grid-cols-1 gap-5 px-5 pb-5 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_minmax(0,1.1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid min-h-0 grid-cols-1 gap-5 px-5 pb-5 xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_minmax(0,1.1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)_minmax(0,1.1fr)] min-[131rem]:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]">
         {/* ── Library ── */}
         <section className={PANEL}>
           <div className="flex flex-col gap-3 border-b border-line p-4">
-            <HymnLibraryHeader tab={libraryTab} onTab={setLibraryTab} count={hymns.length} onAdd={setAdding} onCleanup={() => setCleaning(true)} t={t} />
+            <HymnLibraryHeader tab={libraryTab} onTab={setLibraryTab} count={hymns.length} onAdd={setAdding} onCleanup={() => setCleaning(true)} onFind={() => openFindLyrics({ scope: filter.scope })} t={t} />
             {libraryTab === 'library' && (
             <>
-            <label className="relative">
+            <div className="flex gap-2">
+            <label className="relative min-w-0 flex-1">
               <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
               <input
                 ref={searchRef}
@@ -790,13 +820,23 @@ export function SongLyrics() {
                 placeholder={t('search')}
                 aria-keyshortcuts="Control+F"
                 title={t('searchShortcut')}
-                className="peer h-10 w-full rounded-md border border-fg/15 bg-panel-2 pr-20 pl-9 text-sm outline-none focus:border-accent"
+                className="peer h-10 w-full rounded-md border border-fg/15 bg-panel-2 pr-3 pl-9 text-sm outline-none focus:border-accent 2xl:pr-20"
               />
-              <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 flex -translate-y-1/2 gap-0.5 peer-focus:opacity-0">
+              <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 gap-0.5 peer-focus:opacity-0 2xl:flex">
                 <span className="kbd">Ctrl</span>
                 <span className="kbd">F</span>
               </span>
             </label>
+            <button
+              type="button"
+              onClick={() => openFindLyrics({ scope: filter.scope })}
+              title={t('flButtonHint')}
+              data-find-lyrics-button
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-accent/60 bg-accent/10 px-3 text-xs font-bold whitespace-nowrap text-accent transition hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+            >
+              <Globe size={14} aria-hidden /> {t('flTitle')}
+            </button>
+            </div>
             <SongFilterBar filter={filter} t={t} actions={
               <SongTransfer
                 pickedIds={[...picked]}
@@ -820,7 +860,16 @@ export function SongLyrics() {
           ) : (
           <>
           <ul ref={listRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
-            {hymns.length === 0 && <li className="p-4 text-sm text-muted">{t('noHymns')}</li>}
+            {hymns.length === 0 && (
+              <li className="flex flex-col items-start gap-3 p-4 text-sm text-muted">
+                {t('noHymns')}
+                {query.trim() && (
+                  <button type="button" onClick={() => openFindLyrics({ query, scope: filter.scope })} className="flex items-center gap-1.5 text-left font-semibold text-accent hover:underline">
+                    <Globe size={14} aria-hidden className="shrink-0" /> {t('flSearchFor', { query: query.trim() })}
+                  </button>
+                )}
+              </li>
+            )}
             {hymns.map((h) => (
               <SongRow
                 key={h.id}
@@ -862,7 +911,7 @@ export function SongLyrics() {
           <div className="flex flex-col gap-3 border-b border-line p-4">
             {/* One row at every column width: a narrow column drops the icons, then the title and running time, never a button. */}
             <div data-setlist-header className="@container">
-            <div className="flex flex-nowrap items-center gap-1.5 @max-[18rem]:gap-1">
+            <div className="flex flex-nowrap items-center gap-1.5 @max-[21rem]:gap-1">
               <ListMusic size={16} aria-hidden className="shrink-0 @max-[22rem]:hidden" />
               <span className="min-w-0 truncate text-[11px] font-semibold tracking-wider text-accent uppercase @max-[24rem]:sr-only">{t('setlistTitle')}</span>
               {setlistId != null && <span className="shrink-0 rounded-full bg-fg/10 px-2 py-px @max-[15rem]:hidden font-mono text-[10px] font-bold text-fg/70 tabular-nums">{entries.length}</span>}
@@ -881,7 +930,7 @@ export function SongLyrics() {
                   onClick={toggleGoLive}
                   aria-pressed
                   title={liveFromSetlist ? t('onAirHint') : t('armedHint')}
-                  className="ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-danger bg-danger px-2 @max-[18rem]:px-1 @max-[18rem]:text-[10px] @max-[18rem]:tracking-normal @max-[18rem]:normal-case whitespace-nowrap text-[11px] font-extrabold tracking-wider text-white uppercase shadow-md transition hover:brightness-110"
+                  className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-danger bg-danger px-2 @max-[21rem]:px-1 @max-[21rem]:text-[10px] @max-[21rem]:tracking-normal @max-[21rem]:normal-case whitespace-nowrap text-[11px] font-extrabold tracking-wider text-white uppercase shadow-md transition hover:brightness-110"
                 >
                   <span aria-hidden className={`size-2 rounded-full bg-white ${liveFromSetlist ? 'animate-pulse' : 'opacity-70'}`} />
                   {t('onAir')}
@@ -892,7 +941,7 @@ export function SongLyrics() {
                   onClick={toggleGoLive}
                   aria-pressed={false}
                   title={t('goLiveHint')}
-                  className="ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-ok bg-ok px-2 @max-[18rem]:px-1 @max-[18rem]:text-[10px] @max-[18rem]:tracking-normal @max-[18rem]:normal-case whitespace-nowrap text-[11px] font-extrabold tracking-wider text-canvas uppercase shadow-md transition hover:brightness-110"
+                  className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-ok bg-ok px-2 @max-[21rem]:px-1 @max-[21rem]:text-[10px] @max-[21rem]:tracking-normal @max-[21rem]:normal-case whitespace-nowrap text-[11px] font-extrabold tracking-wider text-canvas uppercase shadow-md transition hover:brightness-110"
                 >
                   <Play size={12} fill="currentColor" aria-hidden className="@max-[22rem]:hidden" /> {t('goLive')}
                 </button>
@@ -900,7 +949,7 @@ export function SongLyrics() {
               <button
                 type="button"
                 onClick={() => setNewSetlist((open) => !open)}
-                className="h-8 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-2 @max-[18rem]:px-1 @max-[18rem]:text-[10px] @max-[18rem]:tracking-normal @max-[18rem]:normal-case text-[11px] font-semibold whitespace-nowrap uppercase transition hover:bg-fg/10"
+                className="h-9 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-2 @max-[21rem]:px-1 @max-[21rem]:text-[10px] @max-[21rem]:tracking-normal @max-[21rem]:normal-case text-[11px] font-semibold whitespace-nowrap uppercase transition hover:bg-fg/10"
               >
                 {newSetlist ? t('cancel') : t('newSetlist')}
               </button>
@@ -909,7 +958,7 @@ export function SongLyrics() {
                 onClick={() => void sendToQueue()}
                 disabled={!entries.some((e) => !e.deleted)}
                 title={`${t('sendToQueueFull')}. ${t('sendToQueueHint')}`}
-                className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-accent px-2 @max-[18rem]:px-1 @max-[18rem]:text-[10px] @max-[18rem]:tracking-normal @max-[18rem]:normal-case text-[11px] font-bold whitespace-nowrap text-accent uppercase transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-accent px-2 @max-[21rem]:px-1 @max-[21rem]:text-[10px] @max-[21rem]:tracking-normal @max-[21rem]:normal-case text-[11px] font-bold whitespace-nowrap text-accent uppercase transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Send size={12} aria-hidden className="@max-[22rem]:hidden" /> {t('sendToQueue')}
               </button>
@@ -963,7 +1012,7 @@ export function SongLyrics() {
                   placeholder={t('filterSetlist')}
                   aria-label={t('filterSetlist')}
                   title={t('filterSetlistHint')}
-                  className="h-8 w-full rounded-md border border-fg/15 bg-panel-2 pr-3 pl-8 text-xs outline-none focus:border-accent"
+                  className="h-9 w-full rounded-md border border-fg/15 bg-panel-2 pr-3 pl-8 text-xs outline-none focus:border-accent"
                 />
               </label>
             )}
@@ -1058,14 +1107,15 @@ export function SongLyrics() {
                   </button>
                   {/* The move arrows take no room until the row is hovered or one of them has focus, so the title keeps the width in a narrow column. */}
                   <div className="flex w-0 shrink-0 overflow-hidden opacity-0 transition-opacity group-hover:w-auto group-hover:opacity-100 focus-within:w-auto focus-within:opacity-100">
-                    <button type="button" onClick={() => moveEntry(i, -1)} disabled={i === 0} aria-label={t('moveUp')} title={t('moveUp')} className="grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30">
+                    <button type="button" onClick={() => moveEntry(i, -1)} disabled={i === 0} aria-label={t('moveUp')} title={t('moveUp')} className="focus-inset grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30">
                       <ArrowUp size={13} aria-hidden />
                     </button>
-                    <button type="button" onClick={() => moveEntry(i, 1)} disabled={i === entries.length - 1} aria-label={t('moveDown')} title={t('moveDown')} className="grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30">
+                    <button type="button" onClick={() => moveEntry(i, 1)} disabled={i === entries.length - 1} aria-label={t('moveDown')} title={t('moveDown')} className="focus-inset grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30">
                       <ArrowDown size={13} aria-hidden />
                     </button>
                   </div>
-                  <button type="button" onClick={() => removeFromSetlist(i)} aria-label={t('removeHymn', { title: entry.title })} className="grid size-7 shrink-0 place-items-center rounded text-muted hover:text-danger">
+                  {/* No undo or question behind this one, so it stays small and stands clear of the song and the arrows. */}
+                  <button type="button" onClick={() => removeFromSetlist(i)} aria-label={t('removeHymn', { title: entry.title })} className="ml-2 grid size-7 shrink-0 place-items-center rounded text-muted hover:text-danger">
                     <Trash2 size={13} aria-hidden />
                   </button>
                 </li>
@@ -1104,6 +1154,11 @@ export function SongLyrics() {
                 <h2 className="mt-1 min-w-0 truncate text-2xl font-bold tracking-tight short:mt-0 short:text-lg">{hymn.title}</h2>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   <KeyStepper musicalKey={hymn.musicalKey} semitones={transpose[keyId] ?? 0} onChange={setTranspose} t={t} />
+                  {!hymn.deletedAt && (
+                    <button type="button" onClick={() => setUi({ chordEditor: hymn.id })} className="flex h-6 items-center gap-1 rounded border border-fg/15 bg-panel-2 px-2 font-semibold text-fg/80 hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none">
+                      <Guitar size={12} aria-hidden /> {t('ceTitle')}
+                    </button>
+                  )}
                   <span>{[hymn.composer, hymn.categories?.length ? hymn.categories.join(', ') : hymn.songCategory || t(`cat_${hymn.category}`), t(`lang_${hymn.language}`)].filter(Boolean).join(' · ')}</span>
                 </div>
               </>
@@ -1116,7 +1171,7 @@ export function SongLyrics() {
             <>
               {!direct && <p className="shrink-0 border-b border-line bg-fg/[0.03] px-3 py-2 text-[11px] text-muted short:py-0.5">{t('stageMode')}</p>}
               {/* Section pills: in Go Live one press takes a whole section live; otherwise it is staged. Keys 1 to 9 press them too, and
-                  each of the first nine wears its number. Verses are blue, the chorus gold, bridges purple and outros emerald. */}
+                  each of the first nine wears its number. The colours are in sectionTone.ts; a slide for the band alone cannot go out. */}
               <div role="toolbar" aria-label="Sections" className="flex shrink-0 flex-wrap gap-x-3 gap-y-2.5 border-b border-line px-3 pt-4 pb-3 short:pt-2.5 short:pb-1.5">
                 {hymn.stanzas.map((stanza, i) => {
                   const chip = sectionChip(stanza.stanzaType);
@@ -1125,10 +1180,11 @@ export function SongLyrics() {
                     key={stanza.id}
                     type="button"
                     onClick={() => pick(i)}
+                    disabled={!hasSungWords(stanza.lyricsText)}
                     aria-label={`${direct ? 'Take live' : 'Stage'}: ${stanza.stanzaType}`}
                     aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
                     title={i < 9 ? `${stanza.stanzaType} (${i + 1})` : stanza.stanzaType}
-                    className={`relative min-w-11 rounded-full border px-3 py-1.5 font-mono text-xs font-extrabold transition-colors ${SECTION_TONE[chip.kind]} ${
+                    className={`relative min-h-9 min-w-11 rounded-full border px-3 py-1.5 font-mono text-xs font-extrabold transition-colors disabled:cursor-default disabled:opacity-60 ${SECTION_TONE[chip.kind]} ${
                       isLive(i) ? 'ring-2 ring-danger shadow-[0_0_10px_color-mix(in_oklab,var(--color-danger)_45%,transparent)]' : cue === i ? 'ring-2 ring-fg/40' : ''
                     }`}
                   >
@@ -1194,7 +1250,8 @@ export function SongLyrics() {
                   const live = isLive(i);
                   // The selected verse is the one the operator picked (the cue). It stays selected until another is picked.
                   const selected = cue === i;
-                  const next = i === cue + 1;
+                  const next = i > cue && i === nextSungStanza(hymn.stanzas, cue, 1);
+                  const sung = hasSungWords(stanza.lyricsText);
                   // One verse at a time: the selected verse, the live verse and the next one. Before the first cue, the first verse is the next one.
                   if (!showAllVerses && !live && !next && !selected) return null;
                   return (
@@ -1202,15 +1259,17 @@ export function SongLyrics() {
                       <button
                         type="button"
                         onClick={() => showNow(i)}
+                        hidden={!sung}
                         title={t('projectStanzaHint')}
                         aria-label={`${t('projectStanza')}: ${stanza.stanzaType}`}
-                        className="absolute top-2 right-2 flex h-7 items-center gap-1 rounded-md border border-ok bg-surface px-2 text-[10px] font-extrabold tracking-wider text-ok uppercase transition hover:bg-ok/15"
+                        className="absolute top-1.5 right-2 flex h-9 items-center gap-1 rounded-md border border-ok [&[hidden]]:hidden bg-surface px-2 text-[10px] font-extrabold tracking-wider text-ok uppercase transition hover:bg-ok/15"
                       >
                         <Play size={11} fill="currentColor" aria-hidden /> {t('projectStanza')}
                       </button>
                       <button
                         type="button"
                         onClick={() => pick(i)}
+                        disabled={!sung}
                         aria-pressed={live}
                         aria-current={selected ? 'true' : undefined}
                         className={`w-full rounded-lg border p-4 text-left transition ${
@@ -1224,11 +1283,12 @@ export function SongLyrics() {
                         }`}
                       >
                         <div className="mb-2 flex items-center gap-2 pr-36">
-                          <span className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">{stanza.stanzaType}</span>
+                          <span className={`${SECTION_BADGE} ${sectionTone(stanza.stanzaType)}`}>{stanza.stanzaType}</span>
+                          {!sung && <span className="text-xs text-muted">{t('ceBandOnly')}</span>}
                           {live && <span className="rounded bg-ok px-1.5 py-0.5 text-[10px] font-extrabold text-on-accent uppercase">{t('live')}</span>}
                           {next && !live && <span className="text-[10px] font-bold text-muted uppercase">{t('next')}</span>}
                         </div>
-                        <p className="line-clamp-4 text-md leading-snug whitespace-pre-line">{stanza.lyricsText}</p>
+                        <p className="line-clamp-4 text-md leading-snug whitespace-pre-line">{operatorText(stanza.lyricsText)}</p>
                       </button>
                     </li>
                   );

@@ -282,12 +282,12 @@ export function LibraryTransferDialog({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Export and import the library"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-fg/20 bg-surface-2 p-6 text-fg shadow-2xl">
+      <div className="flex max-h-dialog w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl border border-fg/20 bg-surface-2 p-6 text-fg shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight text-fg">Library: export and import</h2>
           <button type="button" onClick={close} className={BUTTON}>

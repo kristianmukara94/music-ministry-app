@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Maximize2, Music, Play, X } from 'lucide-react';
+import { operatorText } from '../../shared/chords.js';
 import { cardNameOf, lineupSongs, livePosition, readiness, runtimeOf, segmentStatus, step } from '../../shared/pw.js';
 import { blackoutOverPw, welcomeOverPw } from '../../shared/live.js';
 import { useLive } from '../live/store';
@@ -89,7 +90,7 @@ function pwCues(steps: LiveStep[], t: PwT): Cue[] {
     const slide = s.slide;
     if (slide.kind === 'lyrics') {
       const { chip, part = 0, parts = 1, label } = slide;
-      return { ...base, tag: parts > 1 ? `${label} (${part + 1}/${parts})` : label, text: slide.text, group: slide.hymnTitle, chip: subIndexChip(chip, part, parts) };
+      return { ...base, tag: parts > 1 ? `${label} (${part + 1}/${parts})` : label, text: operatorText(slide.text), group: slide.hymnTitle, chip: subIndexChip(chip, part, parts) };
     }
     if (slide.kind === 'title') return { ...base, tag: t('titleChip'), text: [slide.label, slide.subtitle].filter(Boolean).join(' · '), chip: 'T', hotkey: false };
     if (slide.kind === 'prayer') return { ...base, tag: slide.label, text: slide.text, chip: String(i + 1) };
@@ -519,7 +520,7 @@ export function LiveView() {
                     <h2 id="pw-preflight" className="text-[11px] font-semibold tracking-wider text-accent uppercase">{t('preflight')}</h2>
                     <p className="text-sm">{missingSongs === 0 ? t('preflightOk') : missingSongs === 1 ? t('preflightSongsOne') : t('preflightSongs', { n: missingSongs })}</p>
                     {missingSongs > 0 && (
-                      <button type="button" className="min-h-8 self-start text-sm font-semibold text-accent underline underline-offset-2" onClick={() => setPwState({ tab: 'plan', isGoLiveFocused: false })}>
+                      <button type="button" className="min-h-9 self-start text-sm font-semibold text-accent underline underline-offset-2" onClick={() => setPwState({ tab: 'plan', isGoLiveFocused: false })}>
                         {t('fixInPlanner')}
                       </button>
                     )}

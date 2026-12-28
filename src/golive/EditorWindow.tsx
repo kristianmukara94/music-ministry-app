@@ -71,7 +71,7 @@ export function EditorWindow({ slideId }: { slideId: number }) {
       <div role="status" className="grid h-screen place-items-center bg-canvas p-8 text-center text-fg">
         <div className="flex max-w-md flex-col items-center gap-4">
           <p className="text-sm text-fg/80">{t('editorSlideGone')}</p>
-          <button type="button" onClick={() => api.closeEditor()} className="rounded-lg bg-accent px-5 py-2 text-xs font-bold tracking-wider text-on-accent uppercase">
+          <button type="button" onClick={() => api.closeEditor()} className="min-h-9 rounded-lg bg-accent px-5 py-2 text-xs font-bold tracking-wider text-on-accent uppercase">
             {t('editorDone')}
           </button>
         </div>

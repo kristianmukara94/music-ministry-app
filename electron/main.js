@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, safeStorage, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerSaveBlocker, safeStorage, screen, session, shell, WebContentsView } from 'electron';
 // First of the app's own modules: in the packaged app it refuses debugging flags before anything else is loaded (see anti-tamper.js).
 import { SECURE_WEB_PREFERENCES, setupAntiTamper } from './anti-tamper.js';
 // The launch timeline (see startup-metrics.js). It only takes timestamps.
@@ -52,6 +52,7 @@ import { resolveCloudAddress, saveCloudAddress } from './cloud-address.js';
 import { setupSettings } from './settings.js';
 import { setupChurchProfile } from './church-profile.js';
 import { titleBarOverlayFor } from '../shared/title-bar.js';
+import { OPERATOR_MIN, followDisplayMinimum } from './operator-window.js';
 import { sanitizeProjectorSettings } from '../shared/projector-settings.js';
 import { sanitizeWelcomeSettings } from '../shared/welcome-settings.js';
 import { sanitizeLowerThirdStyle } from '../shared/lower-third-style.js';
@@ -82,6 +83,7 @@ import { createAlertExpiry } from './sanctuary-alert.js';
 import { createStartupQueue, once, showWhenPainted } from './startup-tasks.js';
 import { applyImport, checkExportOptions, collectLibrary, decodeTransfer, defaultExportName, encodeTransfer, previewImport, TRANSFER_EXTENSION } from './transfer.js';
 import { isOwnPage, lockDownContents, restrictPermissions } from './web-lockdown.js';
+import { createWebLyrics } from './web-lyrics.js';
 import { createLineupPrinter, registerLineupPrinting } from './print-lineup.js';
 import { createCertificatePrinter, registerCertificatePrinting } from './license-certificate.js';
 import { checkLaunchTarget, LAUNCH_REFUSED_DETAIL } from './launch-target.js';
@@ -111,8 +113,14 @@ const DEV_URL = app.isPackaged
   ? null
   : process.env.VITE_DEV_SERVER_URL || (!fs.existsSync(path.join(appDir, '../dist/index.html')) ? 'http://localhost:5173' : null);
 
-// Every page the app creates, from now on, stays on the app's own page and opens no other windows (see web-lockdown.js).
+// Every page the app creates, from now on, stays on the app's own page and opens no other windows (see web-lockdown.js). The one exception is
+// the Find Lyrics browser, which has no bridge to the app and its own, stricter rules on what it may open (see web-lyrics.js).
+let webLyrics = null;
 app.on('web-contents-created', (_event, contents) => {
+  if (webLyrics?.owns(contents)) {
+    webLyrics.guard(contents);
+    return;
+  }
   lockDownContents(contents, { isAllowed: (url) => isOwnPage(url, { devUrl: DEV_URL, entryFile: path.join(appDir, '../dist/index.html') }) });
 });
 
@@ -138,6 +146,19 @@ const windows = { operator: null, projector: null, lowerThird: null, preview: nu
 // Every native dialog (file pickers, message boxes), from any module, gives the keyboard back to its window when it closes: on Windows the
 // console could otherwise be left taking clicks but no typing (electron/focus-restore.js).
 installDialogFocusRestore(dialog, { fallbackWindow: () => windows.operator });
+
+// Find Lyrics: a web browser in the console, shut off from the app (see web-lyrics.js). The app-wide hotkeys work while it has the keyboard.
+webLyrics = createWebLyrics({
+  WebContentsView,
+  session,
+  ipcMain,
+  clipboard,
+  operator: () => windows.operator,
+  attachKeys: (contents) => {
+    attachAppHotkeys({ webContents: contents }, { onAlert: () => openSanctuaryAlert(windows.operator) });
+    attachFailoverHotkey({ webContents: contents }, { onFailover: () => watchdog.force(!watchdog.status().manual) });
+  },
+});
 
 const ROUTES = { projector: 'projector', lowerThird: 'lower-third', preview: 'preview' };
 
@@ -1089,9 +1110,9 @@ function createOperator({ onShown } = {}) {
   const win = new BrowserWindow({
     width: 1600,
     height: 960,
-    // The smallest size the operator layout still shows every control at. Below this the bars scroll or wrap.
-    minWidth: 1024,
-    minHeight: 680,
+    // The smallest size the operator layout still shows every control at: half of a Full HD screen (electron/operator-window.js).
+    minWidth: OPERATOR_MIN.width,
+    minHeight: OPERATOR_MIN.height,
     // Hidden until the page can be painted, so no blank frame is ever on screen (see showWhenPainted).
     show: false,
     // The saved theme's canvas, the colour of the top bar, in case the window has to be shown before the page has drawn.
@@ -1108,8 +1129,9 @@ function createOperator({ onShown } = {}) {
   });
   setupAntiTamper(win, !app.isPackaged);
   windows.operator = win;
-  // Focusing or restoring the window also gives its page the keyboard (see electron/focus-restore.js).
-  attachFocusKeeper(win);
+  // Focusing or restoring the window also gives its page the keyboard (see electron/focus-restore.js), or the Find Lyrics page that had it.
+  attachFocusKeeper(win, { holder: () => webLyrics.keyHolder() });
+  followDisplayMinimum(win, screen);
   startupMetrics.mark('window:created');
   win.once('ready-to-show', () => startupMetrics.mark('window:ready-to-show'));
   showWhenPainted(win, { onShown });
@@ -2181,6 +2203,8 @@ app.whenReady().then(() => {
   app.once('will-quit', () => displayEvents.dispose());
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
     screen.on(event, () => displayEvents.handle(event));
+    // The Find Lyrics page keeps its place when the console is dragged to a screen of another scaling, or the scaling is changed.
+    screen.on(event, () => webLyrics.refit());
   }
   media = setupMedia(announcements.db, {
     loadRoute: load,

@@ -96,7 +96,7 @@ const HOTKEY_HANDLERS = [
   ['src/operator/OperatorApp.tsx', 'function useGlobalHotkeys', "window.addEventListener('keydown', onKey);", ['runShortcut(shortcut)', 'stepQueue(', "dispatch({ type: 'projector/step'"]],
   ['src/lyrics/LiveQuickControls.tsx', 'const onKey = (e: KeyboardEvent)', "window.addEventListener('keydown', onKey);", ["dispatch({ type: 'projector/blackout' })", "dispatch({ type: 'projector/clear' })"]],
   ['src/praise-worship/useQuickLiveController.ts', 'const onKey = (e: KeyboardEvent)', "window.addEventListener('keydown', onKey, true);", ['act();']],
-  ['src/lyrics/SongLyrics.tsx', '// Keyboard: Space or Down steps', "window.addEventListener('keydown', onKey);", ['pick(cue + 1)', 'takeLive()']],
+  ['src/lyrics/SongLyrics.tsx', '// Keyboard: Space or Down steps', "window.addEventListener('keydown', onKey);", ['pick(next)', 'takeLive()']],
   ['src/rosary/RosaryDeck.tsx', '// Hotkeys: Space and Right advance', "window.addEventListener('keydown', onKey);", ['stepSlide(1)', 'take()']],
   ['src/whiteboard/UnifiedDeckView.tsx', 'stepKeys.current = (e) =>', 'useEffect(', ['showIndex(']],
   ['src/whiteboard/UnifiedDeckView.tsx', 'selectionKeys.current = (e) =>', 'const stepKeys', ['e.preventDefault()']],

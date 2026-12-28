@@ -11,6 +11,7 @@
     "dev": "concurrently -k -n vite,electron \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "dev:web": "vite",
     "typecheck": "tsc --noEmit",
+    "test:layout": "node scripts/layout-audit.mjs",
     "build:electron": "node tools/compile-bytecode.mjs",
     "build": "tsc --noEmit && vite build && node tools/build-native.mjs && npm run build:electron && electron-builder --win",
     "release": "tsc --noEmit && vite build && node tools/build-native.mjs && npm run build:electron && electron-builder --publish always",

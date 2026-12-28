@@ -105,7 +105,7 @@ test('the P&W CURRENT SLIDE and NEXT SLIDE previews show the live case, as the p
   assert.match(preview, /const settings = applyPlanAppearance\(useLive\(\(s\) => s\.state\.settings\), appearance\);/, 'the previews read the live settings, under the plan’s look');
   assert.match(preview, /const settingsCase = textCaseOf\(settings\.textCase\);/, 'the previews read the live case');
   assert.match(preview, /const textCase = look\?\.textCase \?\? settingsCase;/, 'under the slide’s own case, when it has one');
-  assert.match(preview, /applyPwSlideTextCase\(shown\.slide, textCase\)/, 'the slide is cased before PwSlideFace fits it');
+  assert.match(preview, /text: stripChords\(shown\.slide\.text\)[\s\S]{0,120}applyPwSlideTextCase\(sung, textCase\)/, 'the chords come out, then the slide is cased, before PwSlideFace fits it');
   assert.match(preview, /segmentName=\{applyTextCase\(shown\.segmentName, textCase\)\}/);
   assert.match(preview, /footer=\{applyTextCase\(slideFooter\(slide, t\('prayTogether'\)\), textCase\) \|\| undefined\}/, 'the footer song title too');
   // The Holy Mass console's previews are FramePreview, which draws through FrameView and so through the same case.

@@ -43,7 +43,7 @@ function ThemeCard({ info, active, now, onPick }: { info: ThemeInfo; active: boo
       onClick={() => onPick(info.id)}
       aria-pressed={active}
       aria-label={`${info.name}${info.detail ? `, ${info.detail}` : ''}${now ? ', the current season' : ''}${active ? ' (in use)' : ''}`}
-      className={`group flex w-full flex-col gap-2 rounded-xl border bg-panel p-2 text-left transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+      className={`group flex w-full flex-col gap-2 rounded-xl border bg-panel p-2 text-left transition focus-visible:outline-offset-4 ${
         active ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-fg/15'
       }`}
     >
@@ -75,7 +75,7 @@ function AutoCard({ active, season, next, onPick }: { active: boolean; season: s
       onClick={() => onPick('season-auto')}
       aria-pressed={active}
       aria-label={`Automatic, follows the Church calendar. Today is ${SEASON_NAME[season] ?? season}${active ? ' (in use)' : ''}`}
-      className={`group flex w-full items-center gap-4 rounded-xl border bg-panel p-3 text-left transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none sm:max-w-2xl ${
+      className={`group flex w-full items-center gap-4 rounded-xl border bg-panel p-3 text-left transition focus-visible:outline-offset-4 sm:max-w-2xl ${
         active ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-fg/15'
       }`}
     >

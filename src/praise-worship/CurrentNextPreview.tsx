@@ -3,6 +3,7 @@
 // theirs to keep. P&W slides have their own design (labels, footers, the title slide, the placeholders), which
 // PwSlideFace draws and the projector draws too. Merging the two would change one of those looks. Don't merge them.
 import { useContext, useMemo, type ReactNode } from 'react';
+import { stripChords } from '../../shared/chords.js';
 import type { PwSlide, PwType } from '../../shared/pw.js';
 import { useLive } from '../live/store';
 import { slotTitleShown } from '../../shared/live.js';
@@ -70,7 +71,9 @@ function Face({ shown, blackLabel, background, look: given }: { shown: Shown; bl
   const align = look?.align ?? settings.slideAlign ?? null;
   const bandOn = useLive((s) => s.state.lowerThird.live !== null);
   const slide = useMemo(() => {
-    const cased = applyPwSlideTextCase(shown.slide, textCase);
+    // Chords come out before the text case, as on the projector: "[Bb]" in capitals is no chord.
+    const sung = shown.slide?.kind === 'lyrics' ? { ...shown.slide, text: stripChords(shown.slide.text) } : shown.slide;
+    const cased = applyPwSlideTextCase(sung, textCase);
     return cased ? frameWithAlign({ kind: 'pw', slide: cased, segmentName: '', type: shown.type, index: 0, total: 1 }, align).slide : cased;
   }, [shown.slide, shown.type, textCase, align]);
   const savedBackground = useLive((s) => s.state.welcome.slideBackground);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PenLine, Plus } from 'lucide-react';
+import { operatorText } from '../../shared/chords.js';
 import { highlightParts } from '../../shared/text-highlight.js';
 import { bridge } from '../live/bridge';
 import type { Hymn } from '../lyrics/types';
@@ -61,7 +62,7 @@ export function PlannerSongDrawer({
   }, [hymnId, revision]);
 
   const footerBtn =
-    'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
     <div
@@ -85,7 +86,7 @@ export function PlannerSongDrawer({
               <li key={s.id} className="flex flex-col gap-1">
                 <span className="w-fit rounded border border-accent/40 bg-accent/10 px-1.5 py-px font-mono text-[10px] font-bold tracking-wider text-accent uppercase">{s.stanzaType}</span>
                 <p className="text-sm leading-relaxed whitespace-pre-line text-fg">
-                  <Marked text={s.lyricsText} query={query} />
+                  <Marked text={operatorText(s.lyricsText)} query={query} />
                 </p>
               </li>
             ))}

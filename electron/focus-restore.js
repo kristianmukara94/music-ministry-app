@@ -93,12 +93,13 @@ export function installDialogFocusRestore(dialog, { fallbackWindow, restore = re
 /**
  * Keeps a window's page holding the keyboard: whenever the window itself is focused, restored from the taskbar or shown, its webContents is
  * focused too. Windows can activate the frame without passing the keyboard on to the page. A window shown without being activated (another
- * program is in front) is left alone, so showing it never pulls the keyboard from that program.
+ * program is in front) is left alone, so showing it never pulls the keyboard from that program. `holder()` names another page of the window
+ * that had the keyboard (the Find Lyrics browser), which then gets it back instead.
  */
-export function attachFocusKeeper(win) {
+export function attachFocusKeeper(win, { holder = () => null } = {}) {
   if (!isLiveWindow(win)) return;
   const give = () => {
-    if (isLiveWindow(win) && !(win.webContents.isDestroyed?.() ?? false)) win.webContents.focus();
+    if (isLiveWindow(win) && !(win.webContents.isDestroyed?.() ?? false)) (holder() ?? win.webContents).focus();
   };
   win.on('focus', give);
   win.on('restore', give);

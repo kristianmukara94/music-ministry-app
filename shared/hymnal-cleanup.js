@@ -28,7 +28,8 @@ export const findJunk = (songs) =>
     return reason ? [{ song, reason }] : [];
   });
 
-const plainKey = (value) => (fold(value).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+/** A title as it is compared for doubles: accents, letter case and punctuation aside, so "AMAZING GRACE!" is "Amazing Grace". */
+export const plainKey = (value) => (fold(value).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
 
 /**
  * Songs that share a title (case, accents and punctuation aside). Each group lists the copy to keep first: the one setlists and plans use

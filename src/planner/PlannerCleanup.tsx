@@ -179,14 +179,14 @@ export function PlannerCleanupDialog({ t, lang, massPlans, pwSessions, initialYe
   const heldOnAir = preview.some((p) => (p.kind === 'mass' ? p.id === loadedMass : p.id === loadedPw));
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" style={NO_DRAG}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm" style={NO_DRAG}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cleanup-title"
         style={NO_DRAG}
-        className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-fg/20 bg-surface-2 text-fg shadow-2xl shadow-black/60"
+        className="relative flex max-h-dialog w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-fg/20 bg-surface-2 text-fg shadow-2xl shadow-black/60"
       >
         <div className="flex items-start gap-3 border-b border-fg/10 p-5">
           <div className="min-w-0 flex-1">

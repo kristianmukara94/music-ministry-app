@@ -7,6 +7,7 @@ import { DEFAULT_REGION_SETTINGS, type RegionSettings } from './region';
 import { sanitizeMassTimes, type MassTime } from '../../shared/service-schedule.js';
 import type { PreviewMode } from '../../shared/preview-mode.js';
 import type { PlannerTarget } from '../../shared/planner-target.js';
+import type { PrimaryCategory } from '../../shared/song-taxonomy.js';
 
 /**
  * The operator window's lighting. Standard Dark is the theme as it is. Red-Shift Booth washes the console in a dim red-amber that keeps
@@ -62,6 +63,11 @@ interface UiState {
   region: RegionSettings;
   view: ViewKey;
   collapsed: boolean;
+  /**
+   * On a window too narrow for the full sidebar (see src/operator/narrow.ts) it is the icon rail whatever `collapsed` says; true while the
+   * operator has opened it there. Not persisted, and `collapsed` keeps the choice made on a wide window.
+   */
+  railOpen: boolean;
   /** The docked live mini screen on the liturgy pages is folded into its small bar. Kept across page changes, not across launches. */
   liveDockHidden: boolean;
   paletteOpen: boolean;
@@ -102,6 +108,15 @@ interface UiState {
    * calendar sits on its month. The Planner takes it and clears it, so it fires once. Not persisted.
    */
   plannerRequest: PlannerTarget | null;
+  /**
+   * Find Lyrics, the web browser over the page it was opened on. It stays with that page: on another one it steps aside, and it is back when
+   * the operator returns. Null when closed. Not persisted.
+   */
+  findLyrics: FindLyricsRequest | null;
+  /** The song open in the Chord Editor, or null. Over whatever page is open. Not persisted. */
+  chordEditor: number | null;
+  /** The song open in the Edit Hymn form from Find Lyrics, or null. Not persisted. */
+  songForm: number | null;
   /** The Text Slide editor's style panel is open. Kept for the session only: it is not persisted, so a restart closes it. */
   slideStyleOpen: boolean;
   /** The Song Lyrics verse list shows every verse, not just the live and next one. Kept for the session only, not persisted. */
@@ -123,6 +138,16 @@ interface UiState {
   lectionaryDate: string | null;
   /** Bumped whenever a reading is saved or cleared, so the Mass planner picks up the change without being reopened. Not persisted. */
   lectionaryRevision: number;
+}
+
+/** Find Lyrics as it was opened: on which page, for what kind of song, and with what to look for. */
+export interface FindLyricsRequest {
+  view: ViewKey;
+  /** The scope a song imported from here starts with. */
+  scope: PrimaryCategory;
+  query: string;
+  /** Goes up each time it is asked for, so asking again with other words searches again. */
+  serial: number;
 }
 
 /** The entry picked in the Go Live console: a Mass plan, or a Praise & Worship session, by its id in its own module. */
@@ -156,6 +181,7 @@ export const useUi = create<UiState>()(
       region: DEFAULT_REGION_SETTINGS,
       view: 'dashboard',
       collapsed: false,
+      railOpen: false,
       liveDockHidden: false,
       paletteOpen: false,
       remoteOpen: false,
@@ -176,6 +202,9 @@ export const useUi = create<UiState>()(
       goLiveTabRequest: null,
       goLiveFullscreen: false,
       plannerRequest: null,
+      findLyrics: null,
+      chordEditor: null,
+      songForm: null,
       showAllVerses: false,
       lyricsGoLive: false,
       transpose: {},

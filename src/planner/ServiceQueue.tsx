@@ -25,7 +25,7 @@ const MODULE_BADGE: Record<QueueItem['module'], { label: string; tone: string }>
 const CAN_TAKE_LIVE = new Set<QueueItem['module']>(['bible', 'lectionary', 'mass_order', 'notes', 'lyrics', 'custom']);
 
 const NAV = 'flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-fg/20 bg-panel-2 px-3 text-sm font-semibold text-fg/90 transition hover:border-fg/40 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
-const ICON = 'grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 bg-panel text-fg/80 transition hover:border-accent/60 hover:text-accent disabled:cursor-not-allowed disabled:opacity-30';
+const ICON = 'grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 bg-panel text-fg/80 transition hover:border-accent/60 hover:text-accent disabled:cursor-not-allowed disabled:opacity-30';
 
 /** The Mass Queue body: the loaded plan in Mass order, with Previous and Next and per-item actions. */
 export function ServiceQueue({ items }: { items: QueueItem[] }) {

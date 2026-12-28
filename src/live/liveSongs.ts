@@ -4,7 +4,7 @@
 
 import type { Hymn } from '../lyrics/types';
 import { withHymn } from '../../shared/hymn-cache.js';
-import { findLyricsStep, lyricsFrameAfterEdit, stanzaTarget } from '../../shared/live-song.js';
+import { findLyricsStep, followStanza, lyricsFrameAfterEdit } from '../../shared/live-song.js';
 import { livePosition, type PwSlide } from '../../shared/pw.js';
 import { findSlideIndex } from '../../shared/lyric-area.js';
 import type { Frame } from '../../shared/live.js';
@@ -32,7 +32,7 @@ function refreshPwSlide(hymnId: number, hymn: Hymn, found: NonNullable<ReturnTyp
   const segment = session.segments[segmentIndex];
   // The lineup reads the song from the planner's cache, so the cache takes the new song before the slide is built.
   usePw.setState((s) => ({ hymns: withHymn(s.hymns, hymnId, hymn) }));
-  const target = stanzaTarget(slide.position ?? 0, slide.stanzaCount ?? hymn.stanzas.length, hymn.stanzas.length);
+  const target = followStanza({ position: slide.position ?? 0, count: slide.stanzaCount ?? hymn.stanzas.length, label: slide.label, text: slide.text }, hymn.stanzas, { partial: (slide.parts ?? 1) > 1 });
   if (!target) return;
   const steps = liveDeck(session)[segmentIndex];
   const asFind = steps.map((s) => (s.kind === 'slide' && s.slide.kind === 'lyrics' ? { kind: 'lyrics', hymnId: s.slide.hymnId, position: s.slide.position } : { kind: 'other' }));

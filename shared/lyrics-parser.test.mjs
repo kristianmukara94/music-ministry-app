@@ -1,7 +1,7 @@
 // Tests for section headers in lyrics. Run with: node shared/lyrics-parser.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLyrics, sectionHeader } from './lyrics-parser.js';
+import { parseLyrics, sectionHeader, toTaggedLyrics } from './lyrics-parser.js';
 
 test('the word and bracket forms of Verse 1 are all recognised as Verse 1', () => {
   for (const line of ['VERSE 1:', 'Verse 1', 'verse 1.', '[V1]', '[Verse 1]']) {
@@ -35,6 +35,22 @@ test('the short forms are not headers: a lyric line that is only C stays a lyric
 test('an unknown bracket tag is still reported, as before', () => {
   const { errors } = parseLyrics('[X2]\nA');
   assert.deepEqual(errors, ['Unknown tag [X2]. Use [V1], [C], [B], [T], or [O].']);
+});
+
+test('Intro, Pre-Chorus, Interlude and Instrumental are sections in brackets, and stay words without them', () => {
+  const raw = '[Intro]\nG  C\n\n[Verse 1]\nA\n\n[Pre-Chorus]\nB1\n\n[Pre Chorus 2]\nB2\n\n[Interlude]\nD\n\n[Instrumental]\nE\n\n[Outro]\nEnd';
+  const { stanzas, errors } = parseLyrics(raw);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(stanzas.map((s) => s.stanzaType), ['Intro', 'Verse 1', 'Pre-Chorus', 'Pre-Chorus 2', 'Interlude', 'Instrumental', 'Outro']);
+  assert.deepEqual(parseLyrics(toTaggedLyrics(stanzas)).stanzas, stanzas, 'the song form reads its own tags back');
+  for (const word of ['Intro', 'Interlude', 'Pre-Chorus']) assert.equal(sectionHeader(word), null, word);
+});
+
+test('a lone bracketed chord is a line of the song, except [C] and [B], the tags of a chorus and a bridge', () => {
+  for (const chord of ['[G]', '[Am]', '[Dsus4]', '[F#m7]']) assert.equal(sectionHeader(chord), null, chord);
+  assert.equal(sectionHeader('[C]')?.kind, 'Chorus');
+  assert.equal(sectionHeader('[B]')?.kind, 'Bridge');
+  assert.deepEqual(parseLyrics('[V1]\n[G]\nLord').stanzas, [{ stanzaType: 'Verse 1', lyricsText: '[G]\nLord' }]);
 });
 
 test('bracket-tag sheets parse as they did', () => {

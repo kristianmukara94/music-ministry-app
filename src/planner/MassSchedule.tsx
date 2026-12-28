@@ -26,7 +26,7 @@ const TEXT = 'text-[var(--cal-text)]';
 const MUTED = 'text-[var(--cal-muted)]';
 const GOLD = 'text-[var(--cal-gold)]';
 const ROUND_BTN = `grid size-9 shrink-0 place-items-center rounded-full border border-[var(--cal-border-hover)] ${TEXT} transition hover:border-[var(--cal-gold)] hover:text-[var(--cal-gold)] focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none`;
-const CHIP = 'inline-flex h-8 items-center rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none';
+const CHIP = 'inline-flex h-9 items-center rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-[var(--cal-gold)] focus-visible:outline-none';
 const CHIP_ON = 'border-[var(--cal-gold)] bg-[var(--cal-gold)] text-[var(--cal-on-gold)]';
 const CHIP_OFF = `border-[var(--cal-border-hover)] bg-[var(--cal-cell)] ${TEXT} hover:border-[var(--cal-gold)]`;
 const INPUT = `h-11 rounded-lg border border-[var(--cal-border-hover)] bg-[var(--cal-cell)] px-3 text-base font-semibold normal-case tracking-normal ${TEXT} outline-none focus:border-[var(--cal-gold)] focus:ring-1 focus:ring-[var(--cal-gold)]`;
@@ -259,7 +259,7 @@ export function DaySchedulesDialog({ t, iso, dateLabel, plans, onOpen, onAdd, on
   useDismiss(panel, onClose);
   useEffect(() => panel.current?.querySelector<HTMLButtonElement>('[data-schedule]')?.focus(), []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" style={NO_DRAG}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm" style={NO_DRAG}>
       <div
         ref={panel}
         role="dialog"
@@ -345,7 +345,7 @@ export function ScheduleFormDialog({ t, mode, iso, dateLabel, initial, initialNa
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" style={NO_DRAG}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 pt-title-bar backdrop-blur-sm" style={NO_DRAG}>
       <div
         ref={panel}
         role="dialog"
@@ -400,7 +400,7 @@ export function ScheduleSwitcher({ t, plans, activeId, onPick, onAdd, onEdit }: 
   t: PlannerT; plans: PlanSummary[]; activeId: number | null;
   onPick: (id: number) => void; onAdd: () => void; onEdit: () => void;
 }) {
-  const pill = 'inline-flex h-8 max-w-[14rem] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+  const pill = 'inline-flex h-9 max-w-[14rem] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
   return (
     <div role="group" aria-label={t('scheduleSwitch')} className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-[11px] font-semibold tracking-wider text-muted uppercase">{t('scheduleSwitch')}</span>

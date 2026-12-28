@@ -1,4 +1,5 @@
 import type { Lang, SlideLine } from '../../shared/live.js';
+import { operatorText } from '../../shared/chords.js';
 import type { TextStyle } from '../../shared/text-style';
 import { parseSourceId } from '../../shared/bible-ref.js';
 import { bibleT } from '../../shared/bible-i18n.js';
@@ -40,7 +41,7 @@ export async function previewFor(module: SourceModule, sourceId: string, lang: L
     case 'lyrics': {
       const hymn = await liveLyrics.getHymn(Number(sourceId));
       if (!hymn) return null;
-      return { pages: hymn.stanzas.map((stanza) => stanza.lyricsText), style: hymn.style ?? null };
+      return { pages: hymn.stanzas.map((stanza) => operatorText(stanza.lyricsText)), style: hymn.style ?? null };
     }
 
     case 'lectionary': {

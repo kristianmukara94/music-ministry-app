@@ -3,8 +3,8 @@ import { bridge } from '../live/bridge';
 import type { LyT } from './strings';
 import type { HymnLanguage } from './types';
 
-const SELECT = 'h-8 min-w-0 flex-1 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs text-fg outline-none focus:border-accent';
-const BTN = 'h-8 shrink-0 rounded-md border border-fg/20 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wide uppercase transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
+const SELECT = 'h-9 min-w-0 flex-1 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs text-fg outline-none focus:border-accent';
+const BTN = 'h-9 shrink-0 rounded-md border border-fg/20 bg-panel-2 px-2.5 text-[11px] font-bold tracking-wide uppercase transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Under the Library while songs are ticked: change the language or the song category of all of them at once. */
 export function BatchTagBar({ ids, categoryNames, onSelectAll, onClear, onDone, onError, t }: {

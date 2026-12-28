@@ -458,7 +458,7 @@ export function Settings() {
                   setQuery('');
                   open(item.key);
                 }}
-                className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                className={`flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                   isActive ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-fg/70 hover:border-line hover:text-fg'
                 }`}
               >

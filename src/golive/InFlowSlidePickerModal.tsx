@@ -90,11 +90,11 @@ export function InFlowSlidePickerModal({ queue, cursor, t, onClose, onDone }: { 
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="inflow-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => !busy && onClose()}>
-      <div onClick={(e) => e.stopPropagation()} className="flex max-h-[92vh] w-full max-w-xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-labelledby="inflow-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => !busy && onClose()}>
+      <div onClick={(e) => e.stopPropagation()} className="flex max-h-dialog w-full max-w-xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-6 shadow-2xl">
         <header className="flex items-center justify-between gap-4">
           <h2 id="inflow-title" className="text-lg font-bold tracking-tight text-fg">{t('inflowTitle')}</h2>
-          <button type="button" onClick={onClose} disabled={busy} aria-label={t('inflowClose')} className="grid size-8 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t('inflowClose')} className="grid size-9 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>

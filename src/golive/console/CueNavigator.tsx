@@ -99,7 +99,7 @@ export function CueNavigator({ cues, activeIndex, onSelect, disabled = false, em
               onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))}
               placeholder={t('consoleCueSearch')}
               aria-label={t('consoleCueSearchLabel')}
-              className="h-8 w-52 rounded-lg border border-line bg-canvas/60 pr-2.5 pl-8 text-xs text-fg outline-none placeholder:text-muted focus:border-accent"
+              className="h-9 w-52 rounded-lg border border-line bg-canvas/60 pr-2.5 pl-8 text-xs text-fg outline-none placeholder:text-muted focus:border-accent"
             />
           </label>
           <div role="group" aria-label={t('consoleCueView')} className="flex gap-1">
@@ -164,7 +164,7 @@ export function CueNavigator({ cues, activeIndex, onSelect, disabled = false, em
                       aria-label={label}
                       aria-keyshortcuts={key ? String(key) : undefined}
                       title={view === 'index' ? label : undefined}
-                      className={`w-full rounded-lg border text-left transition ${onEdit && view === 'cards' ? 'pt-8' : ''} focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed ${tone} ${
+                      className={`w-full rounded-lg border text-left transition ${onEdit && view === 'cards' ? 'pt-8' : ''} focus-inset disabled:cursor-not-allowed ${tone} ${
                         view === 'index' ? 'grid min-h-10 place-items-center p-1.5 text-center font-mono text-sm font-bold tabular-nums' : 'flex min-h-[78px] flex-col justify-between gap-1.5 p-2.5'
                       } ${where === 'live' ? 'text-accent' : 'text-fg'}`}
                     >

@@ -7,7 +7,7 @@ import type { StorageStats } from './types';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 const small =
-  'flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-3 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
 
 /**
  * The database and media sizes, measured in the main process after the page has drawn, so a large media folder never holds up the page.

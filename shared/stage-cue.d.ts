@@ -77,6 +77,7 @@ export const CONSOLE_SHORTCUTS: readonly string[];
 
 export function balanceLines(text: string, lines: number): string;
 export function toTitleCase(text: string): string;
+export function toUpperWords(text: string): string;
 export function lineStats(text: string): { lines: number; maxChars: number };
 
 export const MINI_DOCK_THRESHOLD: number;

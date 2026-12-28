@@ -28,7 +28,7 @@ export type LogoChoice =
 
 const FIELD = 'h-11 w-full rounded-md border border-fg/15 bg-panel-2 px-3 text-sm outline-none focus:border-accent disabled:opacity-60';
 const SMALL_BUTTON =
-  'flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-xs font-semibold hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-xs font-semibold hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 const EDITOR_SIDE = 224;
 /** Pixels of an arrow key's pan, as a share of the square. */
 const KEY_PAN = 0.02;

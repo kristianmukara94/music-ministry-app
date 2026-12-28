@@ -10,6 +10,7 @@ import { LANGS, useT, type StringKey } from '../i18n/strings';
 import { exportSettings, importSettings, setUi, useUi, type ViewKey } from '../state/ui';
 import { goToView } from '../golive/leaveGuard';
 import { toggleFullscreen } from './actions';
+import { useNarrowWindow } from './narrow';
 import { DatabaseStatus } from '../system/DatabaseStatus';
 import { useChurchName, useMinistryName } from '../context/ChurchProfileContext';
 import { ChurchEmblem } from '../church/ChurchEmblem';
@@ -17,8 +18,7 @@ import { FOOTER_TEXT } from '../legal/license';
 import { LibraryTransferDialog } from './LibraryTransfer';
 import { alertError } from '../components/AppDialog';
 
-/** `short`: the name shown instead of `label` on compact viewports (below the xl breakpoint). */
-export const NAV: { key: ViewKey; icon: LucideIcon; label: StringKey; short?: StringKey }[] = [
+export const NAV: { key: ViewKey; icon: LucideIcon; label: StringKey }[] = [
   { key: 'dashboard', icon: LayoutGrid, label: 'nav.dashboard' },
   // One workspace for announcements and the Whiteboard. The 'whiteboard' view still opens it, on the Whiteboard's slides.
   { key: 'announcements', icon: Presentation, label: 'nav.announcementsWhiteboard' },
@@ -26,7 +26,7 @@ export const NAV: { key: ViewKey; icon: LucideIcon; label: StringKey; short?: St
   { key: 'bible', icon: BookOpenText, label: 'nav.bible' },
   { key: 'rosary', icon: Flower2, label: 'nav.rosary' },
   { key: 'media', icon: Film, label: 'nav.media' },
-  { key: 'notes', icon: NotebookPen, label: 'nav.notes', short: 'nav.notesShort' },
+  { key: 'notes', icon: NotebookPen, label: 'nav.notes' },
   { key: 'lyrics', icon: Music, label: 'nav.lyrics' },
   // One Planner for the Holy Mass and Praise & Worship. A Praise & Worship plan opens in it, under the 'praiseWorship' view (see PlannerView).
   { key: 'planner', icon: CalendarDays, label: 'nav.planner' },
@@ -86,32 +86,32 @@ function OutputChip({ label, pill, stateLabel, tip, collapsed, onClick }: {
 }
 
 /** A footer shortcut row. Generous height so it is easy to hit with a mouse or a touch screen. */
-function QuickRow({ icon: Icon, label, collapsed, onClick, children }: {
-  icon: LucideIcon; label: string; collapsed: boolean; onClick?: () => void; children?: ReactNode;
+function QuickRow({ icon: Icon, label, keys, collapsed, onClick, children }: {
+  icon: LucideIcon; label: string; keys?: string; collapsed: boolean; onClick?: () => void; children?: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label}
-      className={`flex w-full items-center rounded-lg py-1 text-left text-base font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'}`}>
+    <button type="button" onClick={onClick} title={keys ? `${label} (${keys})` : label} aria-label={label} aria-keyshortcuts={keys?.replace('Ctrl', 'Control')}
+      className={`flex w-full items-center rounded-lg py-1 text-left text-base font-medium text-fg/85 transition-colors hover:bg-fg/[0.06] hover:text-fg short:py-0.5 short:text-sm ${collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'}`}>
       <Icon size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
-      {!collapsed && <span className="flex-1">{label}</span>}
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
       {!collapsed && children}
     </button>
   );
 }
 
-const KBD = 'rounded-md border border-fg/15 bg-fg/[0.04] px-2 py-0.5 font-mono text-[11px] text-fg/75';
+const KBD = 'shrink-0 rounded-md border border-fg/15 bg-fg/[0.04] px-1 py-0.5 font-mono tracking-tight text-[11px] text-fg/75';
 /** The same keycap inside a navigation row: no vertical padding, so a row with a hint is no taller than one without. */
-const NAV_KBD = 'shrink-0 rounded-md border px-1.5 font-mono text-[11px] leading-[17px] font-medium';
+const NAV_KBD = 'shrink-0 rounded-md border px-1 font-mono text-[11px] leading-[17px] font-medium';
 
 /** EN, TL, CEB as a radio group. Shared by the Language row and the compact quick-action bar. */
-function LangSwitch() {
+function LangSwitch({ wide = false }: { wide?: boolean }) {
   const t = useT();
   const lang = useUi((s) => s.lang);
   return (
-    <div role="radiogroup" aria-label={t('side.language')} className="flex gap-1">
+    <div role="radiogroup" aria-label={t('side.language')} className={`flex gap-1 ${wide ? 'min-w-0 flex-1' : ''}`}>
       {LANGS.map((l) => (
         <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} onClick={() => setUi({ lang: l.code })}
-          className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition ${
+          className={`${wide ? 'flex-1' : ''} rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition ${
             lang === l.code ? 'border-accent bg-accent/15 text-accent' : 'border-fg/15 bg-fg/[0.04] text-fg/75 hover:text-fg'
           }`}>
           {l.label}
@@ -135,7 +135,11 @@ export function Sidebar() {
   const t = useT();
   const churchName = useChurchName();
   const ministryName = useMinistryName();
-  const { view, collapsed, shortcuts } = useUi();
+  const { view, shortcuts } = useUi();
+  const saved = useUi((s) => s.collapsed);
+  const railOpen = useUi((s) => s.railOpen);
+  const narrow = useNarrowWindow();
+  const collapsed = narrow ? !railOpen : saved;
   const outputs = useLive((s) => s.state.outputs);
   // Only the pause flag: the projector's state changes on every slide step, and the sidebar need not redraw with it.
   const projectorPaused = useLive((s) => s.state.projector.paused);
@@ -170,7 +174,7 @@ export function Sidebar() {
     >
       {/* Icon row: the menu button collapses the sidebar, the folder opens the library, the gear opens Settings. */}
       <div className={`flex shrink-0 gap-1 ${collapsed ? 'flex-col items-center' : 'items-center px-0.5'}`}>
-        <button type="button" onClick={() => setUi({ collapsed: !collapsed })} className={`${iconButton} ${iconIdle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        <button type="button" onClick={() => setUi(narrow ? { railOpen: collapsed } : { collapsed: !collapsed })} className={`${iconButton} ${iconIdle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={`${collapsed ? 'Expand sidebar' : 'Collapse sidebar'} (Ctrl+B)`} aria-keyshortcuts="Control+B" aria-expanded={!collapsed} data-testid="sidebar-toggle">
           <Menu size={20} strokeWidth={1.7} />
         </button>
@@ -190,7 +194,7 @@ export function Sidebar() {
         <ChurchEmblem alt={churchName || 'APCCMMA'} className={collapsed ? 'size-9' : 'h-12 w-12 short:h-10 short:w-10'} />
         {!collapsed && (
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[26px] leading-none font-extrabold short:text-[24px] tracking-tight text-accent">APCCMMA</span>
+            <span className="truncate text-[24px] leading-none font-extrabold tracking-tight text-accent">APCCMMA</span>
             {/* The parish name from the profile, above the ministry line. Long names wrap to two lines rather than being cut off. */}
             {churchName && (
               <span title={churchName} className="mt-1 line-clamp-2 text-[10px] leading-tight font-bold tracking-wide text-fg/90 uppercase">
@@ -214,7 +218,7 @@ export function Sidebar() {
               <SectionLabel>{t(group.key)}</SectionLabel>
             )}
             {group.items.map((key) => {
-              const { icon: Icon, label, short } = NAV.find((n) => n.key === key)!;
+              const { icon: Icon, label } = NAV.find((n) => n.key === key)!;
               // One current item at most: activeNavKey folds the Whiteboard into Announcements and Praise & Worship into the Planner.
               const active = activeKey === key;
               const combo = navHotkeyCombo(key);
@@ -231,10 +235,10 @@ export function Sidebar() {
                 <button key={key} type="button" onClick={() => goToView(key)}
                   title={[name, hint && `(${hint})`, count > 0 && `· ${countLabel}`].filter(Boolean).join(' ')} data-nav-key={key}
                   disabled={soon} aria-current={active ? 'page' : undefined} aria-keyshortcuts={hint ?? undefined}
-                  className={`relative flex w-full items-center gap-2.5 rounded-lg border-l-[3px] py-1.5 text-base leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${
-                    active ? 'focus-visible:ring-fg' : 'focus-visible:ring-accent/70'
+                  className={`relative flex w-full items-center gap-2 rounded-lg border-l-[3px] py-1.5 text-base leading-tight transition-colors duration-150 short:py-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none ${
+                    active ? 'focus-visible:ring-on-accent' : 'focus-visible:ring-accent/70'
                   } ${
-                    collapsed ? 'justify-center px-0' : 'px-2.5'
+                    collapsed ? 'justify-center px-0' : 'pr-1.5 pl-2.5'
                   } my-px ${
                     soon
                       ? 'cursor-not-allowed border-transparent font-medium text-faint opacity-50'
@@ -244,8 +248,7 @@ export function Sidebar() {
                   }`}>
                   <Icon size={20} strokeWidth={1.6} aria-hidden className="shrink-0" />
                   {/* A long label (Announcements & Whiteboard) wraps onto a second compact line rather than ending in an ellipsis mid-word. */}
-                  {!collapsed && !short && <span data-testid="nav-label" className="line-clamp-2 flex-1 text-left [overflow-wrap:anywhere]">{t(label)}</span>}
-                  {!collapsed && short && <span data-testid="nav-label" className="line-clamp-2 flex-1 text-left [overflow-wrap:anywhere]"><span className="hidden xl:inline">{t(label)}</span><span className="xl:hidden">{t(short)}</span></span>}
+                  {!collapsed && <span data-testid="nav-label" className="line-clamp-2 flex-1 text-left [overflow-wrap:anywhere]">{t(label)}</span>}
                   {!collapsed && onAir && <Activity size={18} aria-hidden className={`shrink-0 animate-pulse ${active ? 'text-on-accent' : 'text-ok'}`} />}
                   {/* The loaded lineup's item count. On the collapsed sidebar it sits on the icon's corner. */}
                   {count > 0 && (
@@ -287,19 +290,18 @@ export function Sidebar() {
             <kbd className={KBD}>Ctrl+K</kbd>
           </QuickRow>
 
+          {/* The three languages fill the row beside their icon: with the word "Language" (longer still in Cebuano) CEB was cut off by the edge. */}
           {/* The language switch needs room for EN, TL and CEB, so the icon rail leaves it out. */}
           {!collapsed && (
             <div className="flex items-center gap-3 rounded-lg px-3 py-1 text-base font-medium text-fg/85 short:py-0.5 short:text-sm">
               <Languages size={18} strokeWidth={1.7} className="shrink-0 text-fg/70" aria-hidden />
-              <span className="flex-1">{t('side.language')}</span>
-              <LangSwitch />
+              <LangSwitch wide />
             </div>
           )}
 
           <QuickRow icon={ArrowDownUp} label={t('side.exportImport')} collapsed={collapsed} onClick={() => setIoOpen((o) => !o)} />
-          <QuickRow icon={Maximize} label={t('side.fullscreen')} collapsed={collapsed} onClick={toggleFullscreen}>
-            <kbd className={KBD}>Ctrl+Shift+F</kbd>
-          </QuickRow>
+          {/* Its keys are in the tooltip: beside them the word itself was cut to "Fullsc…". */}
+          <QuickRow icon={Maximize} label={t('side.fullscreen')} keys="Ctrl+Shift+F" collapsed={collapsed} onClick={toggleFullscreen} />
         </div>
         {ioOpen && !collapsed && (
           <div className="mb-1 ml-10 flex gap-2 short:mt-0.5 short:ml-3">

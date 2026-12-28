@@ -59,7 +59,7 @@ const LABEL = 'text-sm font-semibold text-fg';
 const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 const INPUT = 'rounded-lg border border-line bg-panel text-sm text-fg outline-none focus:border-accent';
 const RESET = `flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wider text-muted uppercase transition-colors hover:text-accent disabled:opacity-40 ${FOCUS}`;
-const ICON_BUTTON = `flex size-8 items-center justify-center rounded-md border border-line bg-panel text-fg/70 transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-30 ${FOCUS}`;
+const ICON_BUTTON = `flex size-9 items-center justify-center rounded-md border border-line bg-panel text-fg/70 transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-30 ${FOCUS}`;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -417,7 +417,7 @@ function CountdownCard({ countdown, onChange }: { countdown: WelcomeCountdown; o
                   if (Number.isFinite(m) && m > 0) onChange({ durationSec: Math.round(m * 60) });
                   else setMinutesText(String(minutes));
                 }}
-                className={`${INPUT} h-8 w-20 px-2 font-mono`}
+                className={`${INPUT} h-9 w-20 px-2 font-mono`}
               />
               <span className={SUB}>min</span>
             </label>
@@ -660,7 +660,7 @@ export function WelcomeScreenSettings() {
                   type="button"
                   disabled={slides.length >= WELCOME_SLIDES_MAX}
                   onClick={() => addSlide(id)}
-                  className={`flex items-center gap-1.5 rounded-lg border border-fg/20 bg-panel px-3 py-2 text-xs font-bold text-fg/90 transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-40 ${FOCUS}`}
+                  className={`min-h-9 flex items-center gap-1.5 rounded-lg border border-fg/20 bg-panel px-3 py-2 text-xs font-bold text-fg/90 transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-40 ${FOCUS}`}
                 >
                   <Plus size={13} aria-hidden /> <Icon size={13} aria-hidden /> {label}
                 </button>

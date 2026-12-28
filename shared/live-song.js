@@ -1,6 +1,7 @@
 // What the projector shows for a song or prayer that is live when it is edited. Plain JS with no React, so the operator console and the
 // tests share the rules. Nothing here changes the style of a live slide: a style change never alters what is on screen. The song's own font
 // size is part of the song, saved with the song form, so a saved change to it does reach the live slide.
+import { stripChords } from './chords.js';
 import { clampFontScale } from './song-filing.js';
 
 /**
@@ -14,6 +15,28 @@ export function stanzaTarget(position, count, newCount) {
   return { position: Math.min(position, newCount - 1), moved: false };
 }
 
+const sung = (text) => stripChords(text).replace(/\s+/g, ' ').trim();
+
+/**
+ * Where a slide on screen goes when the song gained or lost stanzas: to the same words under the same part, when the change only pushed them
+ * along (the Chord Editor added an intro for the band, a verse before this one was deleted). Otherwise as stanzaTarget. `shown` is the
+ * slide's place, part and words; with `partial`, its words may be only some of the stanza's (one page of a long verse).
+ */
+export function followStanza(shown, stanzas, { partial = false } = {}) {
+  const target = stanzaTarget(shown.position, shown.count, stanzas.length);
+  const by = stanzas.length - shown.count;
+  const words = sung(shown.text);
+  if (!target || by === 0 || !words) return target;
+  for (let step = 0; step <= Math.abs(by); step += 1) {
+    const position = shown.position + Math.sign(by) * step;
+    const stanza = stanzas[position];
+    if (!stanza || stanza.stanzaType !== shown.label) continue;
+    const own = sung(stanza.lyricsText);
+    if (partial ? own.includes(words) : own === words) return { position, moved: false };
+  }
+  return target;
+}
+
 /**
  * The live lyrics frame after its song was edited, or null when nothing on screen changes. `frame.song` says which song and stanza
  * position it shows. `hymn` is the song as it is now. A deleted song (or one with no stanzas) also gives null: the slide stays on
@@ -23,7 +46,7 @@ export function stanzaTarget(position, count, newCount) {
 export function lyricsFrameAfterEdit(frame, hymn) {
   if (!frame || frame.kind !== 'lyrics' || !frame.song || !hymn) return null;
   if (hymn.deletedAt || hymn.id !== frame.song.hymnId) return null;
-  const target = stanzaTarget(frame.song.position, frame.song.count, hymn.stanzas.length);
+  const target = followStanza({ position: frame.song.position, count: frame.song.count, label: frame.label, text: frame.text }, hymn.stanzas);
   if (!target) return null;
   const stanza = hymn.stanzas[target.position];
   const { fontScale: before, ...rest } = frame;
@@ -36,7 +59,8 @@ export function lyricsFrameAfterEdit(frame, hymn) {
     text: stanza.lyricsText,
     song: { hymnId: hymn.id, position: target.position, count: hymn.stanzas.length },
   };
-  const changed = next.text !== frame.text || next.title !== frame.title || next.label !== frame.label || fontScale !== clampFontScale(before);
+  const placed = next.song.position !== frame.song.position || next.song.count !== frame.song.count;
+  const changed = next.text !== frame.text || next.title !== frame.title || next.label !== frame.label || fontScale !== clampFontScale(before) || (placed && !target.moved);
   return { frame: next, moved: target.moved, changed };
 }
 

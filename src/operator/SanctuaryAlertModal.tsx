@@ -211,7 +211,7 @@ function AlertDialog() {
             type="button"
             onClick={clearLive}
             disabled={!active}
-            className="rounded-md border-2 border-[#ef4444] px-4 py-2 text-xs font-black tracking-wider text-[#ef4444] uppercase hover:bg-[#ef4444]/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-9 rounded-md border-2 border-[#ef4444] px-4 py-2 text-xs font-black tracking-wider text-[#ef4444] uppercase hover:bg-[#ef4444]/10 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Clear Active Alert
           </button>
@@ -219,7 +219,7 @@ function AlertDialog() {
             type="button"
             onClick={push}
             disabled={!text}
-            className="rounded-md bg-[#f59e0b] px-4 py-2 text-xs font-black tracking-wider text-black uppercase shadow-[0_0_16px_#f59e0b80] hover:bg-[#fbbf24] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+            className="min-h-9 rounded-md bg-[#f59e0b] px-4 py-2 text-xs font-black tracking-wider text-black uppercase shadow-[0_0_16px_#f59e0b80] hover:bg-[#fbbf24] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
           >
             Push Alert Live
           </button>

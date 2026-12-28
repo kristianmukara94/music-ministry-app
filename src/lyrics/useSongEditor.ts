@@ -42,7 +42,7 @@ export type PreviewStanza = LyricSlide;
 
 /** Where this computer keeps the "Auto-split long stanzas" choice. */
 const AUTO_SPLIT_KEY = 'apcc.lyricsAutoSplit';
-function readAutoSplit(): boolean {
+export function readAutoSplit(): boolean {
   try {
     return window.localStorage.getItem(AUTO_SPLIT_KEY) !== 'off';
   } catch {

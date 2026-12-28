@@ -41,8 +41,8 @@ test('P&W Library: songs show LIVE (not GO LIVE NOW) in compact actions, and the
   assert.match(card, /className="flex min-h-11 min-w-0 flex-\[1_1_9rem\] flex-col/);
   assert.match(card, /<span data-row-title className="line-clamp-2 w-full break-words font-semibold leading-snug">\{row\.title\}<\/span>/);
   assert.doesNotMatch(card, /size-11/, 'Show Lyrics and Edit Song are compact');
-  assert.match(card, /const ICON_BTN =\n  'grid size-8 shrink-0/);
-  assert.match(library, /className=\{`grid size-8 shrink-0 place-items-center rounded-md border transition/, 'the Tag button is compact too');
+  assert.match(card, /const ICON_BTN =\n  'grid size-9 shrink-0/);
+  assert.match(library, /className=\{`grid size-9 shrink-0 place-items-center rounded-md border transition/, 'the Tag button is compact too');
 });
 
 test('P&W Library: Prayers and Scripture rows have LIVE too, shown directly without adding to the lineup', () => {

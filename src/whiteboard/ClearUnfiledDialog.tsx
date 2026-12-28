@@ -21,7 +21,7 @@ export function ClearUnfiledDialog({ count, busy, onConfirm, onCancel }: { count
   }, [busy, onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => !busy && onCancel()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => !busy && onCancel()}>
       <div
         role="alertdialog"
         aria-modal="true"
@@ -56,7 +56,7 @@ export function ClearUnfiledDialog({ count, busy, onConfirm, onCancel }: { count
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-lg border border-danger/60 bg-danger/20 px-4 text-xs font-bold tracking-wider text-danger uppercase hover:bg-danger/30 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:opacity-60"
+            className="flex h-10 items-center gap-2 rounded-lg border border-danger/60 bg-danger/20 px-4 text-xs font-bold tracking-wider text-danger uppercase hover:bg-danger/30 focus-visible:ring-2 focus-visible:ring-danger focus-visible:outline-none disabled:opacity-60"
           >
             <Trash2 size={14} aria-hidden /> {busy ? 'Deleting…' : 'Delete All'}
           </button>

@@ -2,6 +2,7 @@
 // drawn at one size, whether the lower third is on or off. The lower third adapts: it takes the room below the last line. A page is split
 // only when even the smallest band does not fit beside it, and the split is the same rule prayers use. Nothing here changes a font size.
 
+import { stripChords } from './chords.js';
 import { LOWER_THIRD_BAND, LOWER_THIRD_MIN, LYRIC_BAND_GAP_PX, LYRIC_PX, STAGE_H, STAGE_W, bandHeightPx, fitBand } from './lower-third-layout.js';
 import { LINEUP_LINE_HEIGHT, prayerFit, prayerPages, prayerTextHeight } from './prayer-fit.js';
 import { PRAYER_MAX_PX, prayerBlockHeightPx } from './prayer-slides.js';
@@ -80,7 +81,8 @@ export function lyricBottomOf(frame) {
   if (slide.kind !== 'lyrics' && slide.kind !== 'prayer') return null;
   if (slide.kind === 'prayer' && slide.placeholder) return null;
   // The text block is centred in the text area, starting at the slide's own top, so the band sits below its real bottom.
-  const height = prayerBlockHeightPx(slide.text, slide.fontPx ?? PRAYER_MAX_PX);
+  // Chords are not drawn on this screen, so they take no height.
+  const height = prayerBlockHeightPx(slide.kind === 'lyrics' ? stripChords(slide.text) : slide.text, slide.fontPx ?? PRAYER_MAX_PX);
   const top = slide.top ?? blockTopShare(height);
   return top + height / STAGE_H;
 }

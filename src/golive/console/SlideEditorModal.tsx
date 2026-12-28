@@ -6,7 +6,7 @@ import { dispatch, useLive } from '../../live/store';
 import { NO_DRAG } from '../../components/appRegion';
 import { SLIDE_FONT_SCALES } from '../../../shared/projector-settings.js';
 import { applyTextCase, type TextCase } from '../../../shared/text-fit.js';
-import { BACKDROP_THEMES, backdropThemeOf, balanceLines, lineStats, pad2, toTitleCase, withBackdropTheme, type BackdropThemeId } from '../../../shared/stage-cue.js';
+import { BACKDROP_THEMES, backdropThemeOf, balanceLines, lineStats, pad2, toTitleCase, toUpperWords, withBackdropTheme, type BackdropThemeId } from '../../../shared/stage-cue.js';
 import { stageWordsBounds, stageWordsBox, stageWordsRows, stageWordsWhiteSpace } from '../../../shared/stage-words-box.js';
 import { loadedPlanAppearance } from '../../../shared/plan-appearance.js';
 import { editorDraftChanged as draftChanged, lookChange, resolveSlideLook, sanitizeSlideLook, stepScale, SLIDE_ALIGNS, type SlideAlign, type SlideLook, type SlideLookKey } from '../../../shared/slide-look.js';
@@ -201,7 +201,7 @@ export function SlideEditorModal({ index, cueAt, title, onIndex, onClose, backdr
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 pt-title-bar backdrop-blur-sm"
       style={NO_DRAG}
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
     >
@@ -220,7 +220,7 @@ export function SlideEditorModal({ index, cueAt, title, onIndex, onClose, backdr
             onClose();
           }
         }}
-        className="flex max-h-[92vh] w-full max-w-[1120px] min-w-0 flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl outline-none"
+        className="flex max-h-dialog w-full max-w-[1120px] min-w-0 flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl outline-none"
       >
         {/* Header: the slide, where it is, and the stepper through the item's slides. One row always: the title side takes what the stepper and
             the close button leave and a long name ends in an ellipsis (the whole name on hover), so the controls never drop to a second row. */}
@@ -372,7 +372,7 @@ export function SlideEditorModal({ index, cueAt, title, onIndex, onClose, backdr
                   <button type="button" style={NO_DRAG} disabled={!editable || busy} onClick={() => edit({ text: balanceLines(draft.text, 3) })} className={`${BTN} ${SM}`}>
                     {t('consoleEd3Lines')}
                   </button>
-                  <button type="button" style={NO_DRAG} disabled={!editable || busy} onClick={() => edit({ text: draft.text.toLocaleUpperCase() })} className={`${BTN} ${SM}`}>
+                  <button type="button" style={NO_DRAG} disabled={!editable || busy} onClick={() => edit({ text: toUpperWords(draft.text) })} className={`${BTN} ${SM}`}>
                     {t('consoleEdUpper')}
                   </button>
                   <button type="button" style={NO_DRAG} disabled={!editable || busy} onClick={() => edit({ text: toTitleCase(draft.text) })} className={`${BTN} ${SM}`}>
@@ -754,7 +754,7 @@ function BandWordsEditor({ value, label, textCase, onChange, onDone }: { value: 
  * inside the box's edges (an inset ring), so a box laid exactly on the words is inside Title Safe with its outline, and never has to be made
  * narrower than the words to keep the outline in (which would re-wrap a line).
  */
-const STAGE_BOX = 'm-0 resize-none overflow-hidden rounded-[2px] border-0 bg-transparent p-0 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-gold)_75%,transparent)] outline-none';
+const STAGE_BOX = 'm-0 resize-none overflow-hidden rounded-[2px] border-0 bg-transparent p-0 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-gold)_75%,transparent)] outline-none own-focus';
 
 /** Escape in a text box on the preview puts the preview back and goes no further: the dialog stays open. */
 function doneKeys(e: KeyboardEvent, onDone: () => void) {

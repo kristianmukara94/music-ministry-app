@@ -24,7 +24,7 @@ export function ProjectorPrompt() {
   const dismiss = () => setUi({ projectorPrompt: null });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={dismiss}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={dismiss}>
       <div
         role="alertdialog"
         aria-modal="true"
@@ -46,7 +46,7 @@ export function ProjectorPrompt() {
             type="button"
             onClick={dismiss}
             aria-label="Close"
-            className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg"
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg"
           >
             <X size={16} aria-hidden />
           </button>

@@ -61,7 +61,7 @@ const PW_SAMPLES: Record<Sample, Shown> = {
 };
 
 const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
-const CHIP = `inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+const CHIP = `inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 const chipClass = (on: boolean) => `${CHIP} ${on ? 'border-accent bg-accent text-on-accent shadow' : 'border-fg/20 bg-surface text-fg hover:border-fg/40'}`;
 // The preview docks (sticky, compact) once the body is scrolled past DOCK_ON, and undocks near the top (DOCK_OFF) so it never flickers.
 const DOCK_ON = 24;
@@ -562,11 +562,11 @@ function ColorRow({
           aria-label={p.label}
           aria-pressed={value === p.hex}
           onClick={() => onChange(p.hex)}
-          className={`size-8 rounded-full border-2 transition ${FOCUS} ${value === p.hex ? 'border-accent ring-2 ring-accent/50' : 'border-fg/30 hover:border-fg/60'}`}
+          className={`size-9 rounded-full border-2 transition ${FOCUS} ${value === p.hex ? 'border-accent ring-2 ring-accent/50' : 'border-fg/30 hover:border-fg/60'}`}
           style={{ backgroundColor: p.hex }}
         />
       ))}
-      <label className={`relative size-8 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-fg/40 ${FOCUS}`} title={customLabel}>
+      <label className={`relative size-9 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-fg/40 ${FOCUS}`} title={customLabel}>
         <span className="sr-only">{customLabel}</span>
         <input type="color" value={value ?? '#000000'} onChange={(e) => onChange(e.target.value.toUpperCase())} className="absolute inset-0 size-full cursor-pointer opacity-0" />
         <span aria-hidden className="absolute inset-0" style={{ background: value ?? 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' }} />
@@ -580,7 +580,7 @@ function ColorRow({
           const hex = normalizeHex(e.target.value);
           if (hex) onChange(hex);
         }}
-        className={`h-8 w-24 rounded-md border border-fg/20 bg-surface px-2 font-mono text-xs text-fg uppercase ${FOCUS}`}
+        className={`h-9 w-24 rounded-md border border-fg/20 bg-surface px-2 font-mono text-xs text-fg uppercase ${FOCUS}`}
       />
     </div>
   );

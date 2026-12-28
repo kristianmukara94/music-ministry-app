@@ -36,6 +36,8 @@ export const SONG_SLIDES_VERSION: number;
 export const MAX_SONG_SLIDES: number;
 export function lyricsHash(stanzas: readonly { stanzaType: string; lyricsText: string }[] | null | undefined): string;
 export function sanitizeSongSlides(value: unknown): SongSlides | null;
+/** The arrangement's slides with the chords of `stanzas`, after only the chords changed. */
+export function rechordSongSlides<S extends { label: string; lines: string[] }>(slides: readonly S[], stanzas: readonly { stanzaType: string; lyricsText: string }[]): S[];
 export function songSlidesFor(stanzas: readonly { stanzaType: string; lyricsText: string }[], slides: readonly Partial<SongSlide>[]): SongSlides | null;
 export function hasCurrentSongSlides(hymn: { stanzas: readonly { stanzaType: string; lyricsText: string }[]; defaultSlides?: unknown } | null | undefined): boolean;
 export function songSlideIds(arrangement: SongSlides | null | undefined): number[];

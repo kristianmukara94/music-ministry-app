@@ -289,7 +289,7 @@ test('a prayer split into slides steps slide by slide in the Holy Mass, with a n
   assert.match(live, /takePrayer\(note, 'MASS_QUEUE', Math\.max\(0, Math\.min\(slide === 'last' \? count - 1 : slide, count - 1\)\), source\?\.slides\);/);
   const view = read('src/golive/MassLiveView.tsx');
   assert.match(view, /const note = useNoteOf\(frame\);/);
-  assert.match(view, /frameAt\(frame, steps\.index \+ 1, hymn, slotNameAt\(live\), note\)/, 'the next-slide preview shows the prayer\'s next slide');
+  assert.match(view, /const nextSlide = steps \? stepWithin\(steps, hymn, 1\) : null;\s+const nextInItem = nextSlide !== null \? frameAt\(frame, nextSlide, hymn, slotNameAt\(live\), note\) : null;/, 'the next-slide preview shows the prayer\'s next slide');
 });
 
 test('the welcome screen over the Holy Mass is an overlay: the queue keeps its place, and a take puts the covered slide back', () => {

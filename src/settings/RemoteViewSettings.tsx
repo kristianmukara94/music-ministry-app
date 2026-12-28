@@ -23,7 +23,7 @@ const PIN_PATTERN = /^\d{4,8}$/;
 const button =
   'flex h-10 items-center gap-2 rounded-md border border-fg/15 px-4 text-xs font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
 const smallButton =
-  'flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
 const field = 'h-10 rounded-md border border-fg/15 bg-panel-2 px-3 font-mono text-sm outline-none focus:border-accent';
 
 /** A random 4-digit PIN from the system's secure random source. */

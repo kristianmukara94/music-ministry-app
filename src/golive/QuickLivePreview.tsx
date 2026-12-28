@@ -116,7 +116,7 @@ export function QuickLivePreview() {
               aria-label={t('quickLiveClose')}
               title={`${t('quickLiveClose')} (Esc)`}
               data-testid="quick-live-close"
-              className={`${CONTROL} grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-fg/80 transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none`}
+              className={`${CONTROL} grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-fg/80 transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none`}
               style={NO_DRAG}
             >
               <X size={16} aria-hidden />

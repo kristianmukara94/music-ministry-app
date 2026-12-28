@@ -6,8 +6,8 @@ import { CheckCircle2 } from 'lucide-react';
 export const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 export const HEADING = 'text-[11px] font-semibold tracking-wider text-fg/70 uppercase';
 export const SUB = 'text-xs text-muted';
-export const SECONDARY = `flex items-center gap-2 rounded-lg border border-fg/20 bg-panel-2 px-3 py-2 text-xs font-bold tracking-wider whitespace-nowrap text-fg/90 uppercase transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
-export const PRIMARY = `flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold tracking-wider whitespace-nowrap text-on-accent uppercase shadow-md shadow-black/40 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${FOCUS}`;
+export const SECONDARY = `min-h-9 flex items-center gap-2 rounded-lg border border-fg/20 bg-panel-2 px-3 py-2 text-xs font-bold tracking-wider whitespace-nowrap text-fg/90 uppercase transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
+export const PRIMARY = `min-h-9 flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold tracking-wider whitespace-nowrap text-on-accent uppercase shadow-md shadow-black/40 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${FOCUS}`;
 
 /** A page title block: the section name, the title, a sentence about the page, and the auto-save note. */
 export function PageHeader({ eyebrow, title, description, autoSave = true }: { eyebrow: string; title: string; description: string; autoSave?: boolean }) {

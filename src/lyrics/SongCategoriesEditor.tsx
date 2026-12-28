@@ -51,7 +51,7 @@ function TargetModeToggle({ t, value, onChange, disabled, idPrefix }: { t: LyT; 
             tabIndex={checked ? 0 : -1}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className={`px-3 text-xs font-bold whitespace-nowrap transition focus-visible:relative focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40 ${
+            className={`px-3 text-xs font-bold whitespace-nowrap transition focus-inset disabled:opacity-40 ${
               i > 0 ? 'border-l border-fg/15' : ''
             } ${checked ? 'bg-accent text-on-accent' : 'hover:bg-fg/10'}`}
           >

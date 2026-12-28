@@ -1,6 +1,6 @@
 import { CONTINUATION, PART_CHOICES } from '../../shared/lyric-slides.js';
 
-/** Which part a slide is, as a colour: verses carry the accent, a chorus is green, a bridge blue, a tag, outro, coda or ending amber. */
+/** Which part a slide is, as a colour: verses carry the accent, a chorus is green, a bridge blue, a tag, outro, coda or ending amber, and the band's own slides grey. */
 export const partTone = (type: string) =>
   /^(Chorus|Refrain|Response)/.test(type)
     ? 'border-ok/50 text-ok'
@@ -8,10 +8,12 @@ export const partTone = (type: string) =>
       ? 'border-info/50 text-info'
       : /^(Tag|Outro|Coda|Ending)/.test(type)
         ? 'border-warn/50 text-warn'
-        : 'border-accent/50 text-accent';
+        : /^(Intro|Interlude|Instrumental)/.test(type)
+          ? 'border-dashed border-line-strong text-muted'
+          : 'border-accent/50 text-accent';
 
 /**
- * A slide card's part: Continuation (no label of its own, it carries on the slide before it), Verse 1–5, Chorus, Bridge, Tag or Outro.
+ * A slide card's part: Continuation (no label of its own, it carries on the slide before it), Verse 1–5, Pre-Chorus, Chorus, Bridge, Tag, Outro or a slide for the band.
  * A slide whose part is not in that list (Verse 6, Chorus 2) keeps it as a choice. The first slide cannot be a continuation.
  */
 export function PartSelect({

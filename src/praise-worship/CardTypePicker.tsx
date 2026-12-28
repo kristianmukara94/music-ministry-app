@@ -30,7 +30,7 @@ export function CardTypePicker({ value, onChange, t, label }: { value: PwType; o
             aria-checked={on}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChange(type)}
-            className={`flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+            className={`flex h-9 items-center gap-1.5 px-2.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
               on ? 'bg-accent text-on-accent' : 'text-fg hover:bg-fg/10'
             }`}
           >

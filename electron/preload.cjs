@@ -73,6 +73,29 @@ contextBridge.exposeInMainWorld('apcc', {
       ipcRenderer.invoke('announcements:createTextSlides', folderId, pages, backgroundName, style),
   },
 
+  /** Find Lyrics: the web browser in the console. Web pages themselves never have this bridge (electron/web-lyrics.js). */
+  webLyrics: {
+    /** Calls `callback(state)` whenever the page, its address or its loading changes. Returns a function that stops listening. */
+    onState: (callback) => {
+      const handler = (_event, state) => callback(state);
+      ipcRenderer.on('weblyrics:state', handler);
+      return () => ipcRenderer.removeListener('weblyrics:state', handler);
+    },
+    open: () => ipcRenderer.invoke('weblyrics:open'),
+    close: () => ipcRenderer.invoke('weblyrics:close'),
+    /** Opens a web address, or searches a source for some words. Resolves to `{ url }` or `{ error }`. */
+    go: (text, source) => ipcRenderer.invoke('weblyrics:go', text, source),
+    /** 'back', 'forward', 'reload' or 'stop'. */
+    run: (action) => ipcRenderer.invoke('weblyrics:run', action),
+    /** Where the web page goes in the window, in CSS pixels, and whether it is shown. */
+    place: (rect, visible) => ipcRenderer.invoke('weblyrics:place', rect, visible),
+    focus: (where) => ipcRenderer.invoke('weblyrics:focus', where),
+    /** Reads the song on the page. Resolves to `{ song, url }` or `{ error }`. */
+    read: () => ipcRenderer.invoke('weblyrics:read'),
+    /** Puts the page's words on the clipboard. Resolves to `{ copied }` (lines) or `{ error }`. */
+    copy: () => ipcRenderer.invoke('weblyrics:copy'),
+  },
+
   lyrics: {
     /** Calls `callback(id)` when a song changes in any window. Returns a function that stops listening. */
     onChanged: (callback) => {
@@ -85,6 +108,12 @@ contextBridge.exposeInMainWorld('apcc', {
     createHymn: (input) => ipcRenderer.invoke('lyrics:createHymn', input),
     /** Saves several songs; one result per song, in order. */
     createHymns: (inputs) => ipcRenderer.invoke('lyrics:createHymns', inputs),
+    /** Songs already in the library with this title or hymnal code: `{ title, code }`. */
+    findSongMatches: (input) => ipcRenderer.invoke('lyrics:findSongMatches', input),
+    /** Saves a song from Find Lyrics, under the import's own title rules. */
+    importHymn: (input) => ipcRenderer.invoke('lyrics:importHymn', input),
+    /** The Chord Editor's save: `{ musicalKey, stanzas }`. */
+    saveChords: (id, input) => ipcRenderer.invoke('lyrics:saveChords', id, input),
     deleteHymn: (id) => ipcRenderer.invoke('lyrics:deleteHymn', id),
     listDeletedHymns: () => ipcRenderer.invoke('lyrics:listDeletedHymns'),
     undoDeleteHymn: (id) => ipcRenderer.invoke('lyrics:undoDeleteHymn', id),

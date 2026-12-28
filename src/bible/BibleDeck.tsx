@@ -146,7 +146,7 @@ const CLEAR =
   'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 text-[11px] font-semibold uppercase tracking-wider text-fg/80 transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 xl:px-2.5';
 /** The one green button: it puts the selection on the live screen. */
 const GO_LIVE =
-  'flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-ok bg-ok px-4 text-[11px] font-extrabold uppercase tracking-wider text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok/60 disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-ok bg-ok px-4 text-[11px] font-extrabold uppercase tracking-wider text-canvas shadow-md transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ok disabled:cursor-not-allowed disabled:opacity-40';
 /** Inputs sit on dark glass so they stay legible over every theme. */
 const FIELD = 'h-9 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs text-fg outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/40';
 const GLASS = 'flex min-h-0 min-w-0 flex-col gap-3 rounded-[10px] border border-line bg-panel p-4';
@@ -956,13 +956,13 @@ export function BibleDeck() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
             aria-label={t('searchPlaceholder')}
-            className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
+            className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
           />
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value as Scope)}
             aria-label={t('scope')}
-            className="h-8 rounded-lg bg-transparent px-2 text-xs text-muted outline-none"
+            className="h-9 rounded-lg bg-transparent px-2 text-xs text-muted outline-none"
           >
             <option value="all">{t('scopeAll')}</option>
             <option value="ot">{t('scopeOt')}</option>
@@ -1051,7 +1051,7 @@ export function BibleDeck() {
                             setTestament(b.testament);
                             chooseBook(b.number);
                           }}
-                          className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${
+                          className={`focus-inset flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${
                             active
                               ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 font-semibold text-accent'
                               : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -1087,7 +1087,7 @@ export function BibleDeck() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => chooseChapter(c.chapter)}
-                        className={`flex aspect-square items-center justify-center rounded-lg border font-mono text-sm tabular-nums transition ${
+                        className={`focus-inset flex aspect-square items-center justify-center rounded-lg border font-mono text-sm tabular-nums transition ${
                           active
                             ? 'border-accent bg-accent font-bold text-on-accent shadow-[0_0_15px_color-mix(in_oklab,var(--color-accent)_40%,transparent)]'
                             : 'border-line bg-fg/[0.02] text-fg/80 hover:border-accent/40 hover:bg-accent/10'
@@ -1275,7 +1275,7 @@ export function BibleDeck() {
                             }
                             projectVerse(v);
                           }}
-                          className={`flex w-full gap-3 rounded-lg border p-4 text-left transition-all duration-300 select-none ${
+                          className={`focus-inset flex w-full gap-3 rounded-lg border p-4 text-left transition-all duration-300 select-none ${
                             isSelected
                               ? 'border-accent bg-accent/[0.06] shadow-[0_0_20px_color-mix(in_oklab,var(--color-accent)_12%,transparent)]'
                               : 'border-fg/10 bg-fg/[0.03] hover:border-accent/30'
@@ -1481,7 +1481,7 @@ function CompareVerseModal({ verse, bookNumber, bookName, chapter, translations,
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${bookName} ${chapter}:${verse.verse}`} className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={`${bookName} ${chapter}:${verse.verse}`} className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-2xl flex-col gap-4 rounded-xl border border-fg/20 bg-surface p-5 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-serif text-2xl text-accent">{bookName} {chapter}:{verse.verse}</h2>
@@ -1522,7 +1522,7 @@ function OperatorListFontStepper({ value, onChange }: { value: number; onChange:
         disabled={value <= OPERATOR_LIST_FONT_MIN}
         aria-label="Smaller verse text"
         title="Smaller verse text"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-fg/15 bg-panel-2 text-fg/80 transition-colors hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-fg/15 bg-panel-2 text-fg/80 transition-colors hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Minus size={14} aria-hidden />
       </button>
@@ -1546,7 +1546,7 @@ function OperatorListFontStepper({ value, onChange }: { value: number; onChange:
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
           aria-label="Verse text size in pixels"
-          className="h-8 w-14 rounded-lg border border-fg/15 bg-panel-2 pr-4 text-center text-sm font-semibold text-accent focus:border-accent focus:outline-none"
+          className="h-9 w-14 rounded-lg border border-fg/15 bg-panel-2 pr-4 text-center text-sm font-semibold text-accent focus:border-accent focus:outline-none"
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-[10px] text-faint">px</span>
       </div>
@@ -1557,7 +1557,7 @@ function OperatorListFontStepper({ value, onChange }: { value: number; onChange:
         disabled={value >= OPERATOR_LIST_FONT_MAX}
         aria-label="Larger verse text"
         title="Larger verse text"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-fg/15 bg-panel-2 text-fg/80 transition-colors hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-fg/15 bg-panel-2 text-fg/80 transition-colors hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Plus size={14} aria-hidden />
       </button>

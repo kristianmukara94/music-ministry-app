@@ -29,7 +29,7 @@ import type { PlannerT } from './strings';
 const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 const LABEL = 'text-xs font-bold tracking-wider text-fg/80 uppercase';
 const chip = (on: boolean) =>
-  `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${FOCUS} ${on ? 'border-accent bg-accent text-on-accent shadow' : 'border-fg/20 bg-surface text-fg hover:border-fg/40'}`;
+  `inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${FOCUS} ${on ? 'border-accent bg-accent text-on-accent shadow' : 'border-fg/20 bg-surface text-fg hover:border-fg/40'}`;
 
 interface Props {
   t: PlannerT;
@@ -108,13 +108,13 @@ export function CardBackgroundPicker({ t, sourceId, name, display, onApply, onCl
   const unit = slides?.kind === 'part' ? 'cardBgStanza' : 'cardBgVerse';
 
   return createPortal(
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/75 p-4" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="card-bg-title" className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl" style={NO_DRAG}>
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/75 p-4 pt-title-bar" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="card-bg-title" className="flex max-h-dialog w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl" style={NO_DRAG}>
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h2 id="card-bg-title" className="text-lg font-bold tracking-tight text-fg">
             {t('cardBgTitle', { reading: name })}
           </h2>
-          <button type="button" onClick={onClose} aria-label={t('cardBgCancel')} className={`grid size-8 place-items-center rounded-full hover:bg-fg/10 ${FOCUS}`}>
+          <button type="button" onClick={onClose} aria-label={t('cardBgCancel')} className={`grid size-9 place-items-center rounded-full hover:bg-fg/10 ${FOCUS}`}>
             <X size={16} aria-hidden />
           </button>
         </header>
@@ -165,7 +165,7 @@ export function CardBackgroundPicker({ t, sourceId, name, display, onApply, onCl
                         // "All verses in reading" means all of them: the verses' own backgrounds go, the reading's stays.
                         if (s === 'all' && draft?.perVerse) setDraft(applyToAllVerses(draft, cardBackgroundForVerse({ ...draft, perVerse: undefined }, null)));
                       }}
-                      className={`h-8 rounded-full text-xs font-bold transition ${FOCUS} ${scope === s ? 'bg-accent text-on-accent shadow' : 'text-fg hover:bg-fg/10'}`}
+                      className={`h-9 rounded-full text-xs font-bold transition ${FOCUS} ${scope === s ? 'bg-accent text-on-accent shadow' : 'text-fg hover:bg-fg/10'}`}
                     >
                       {s === 'all' ? t('cardBgScopeAll') : verse !== null ? `${t('cardBgScopeVerse')} · ${verse}` : t('cardBgScopeVerse')}
                     </button>

@@ -470,7 +470,7 @@ export function RosaryDeck() {
                   role="tab"
                   aria-selected={type === m}
                   onClick={() => changeType(m)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm font-semibold transition short:py-0.5 ${
+                  className={`focus-inset flex items-center justify-between gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm font-semibold transition short:py-0.5 ${
                     type === m
                       ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 text-accent'
                       : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -529,7 +529,7 @@ export function RosaryDeck() {
                       type="button"
                       aria-current={s.active ? 'step' : undefined}
                       onClick={() => goTo(s.start)}
-                      className={`flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm transition short:py-0.5 ${
+                      className={`focus-inset flex w-full items-center gap-2 rounded-lg border-l-[3px] px-3 py-1 text-left text-sm transition short:py-0.5 ${
                         s.active
                           ? 'border-accent bg-gradient-to-r from-accent/20 to-accent/5 font-semibold text-accent'
                           : 'border-transparent text-fg/80 hover:bg-fg/[0.06] hover:text-fg'
@@ -553,7 +553,7 @@ export function RosaryDeck() {
                 aria-label={t('backgroundHeading')}
                 value={bgSelected ? String(bgSelected.id) : ''}
                 onChange={(e) => pickBackground(e.target.value)}
-                className="h-8 w-full rounded-lg border border-fg/15 bg-panel-2 px-2 text-sm text-fg outline-none focus:border-accent focus:ring-1 focus:ring-accent/40"
+                className="h-9 w-full rounded-lg border border-fg/15 bg-panel-2 px-2 text-sm text-fg outline-none focus:border-accent focus:ring-1 focus:ring-accent/40"
               >
                 <option value="">{t('backgroundNone')}</option>
                 {media.map((m) => (

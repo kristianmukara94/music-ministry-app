@@ -122,7 +122,7 @@ export function SplitStanzaDialog() {
   };
 
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/75 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar">
       <div role="dialog" aria-modal="true" aria-labelledby="split-title" className="flex w-full max-w-xl flex-col gap-3 rounded-xl border border-line-strong bg-surface p-5 shadow-2xl">
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -132,7 +132,7 @@ export function SplitStanzaDialog() {
             </h2>
             {hymn && <p className="truncate text-sm text-muted">{hymn.title}</p>}
           </div>
-          <button type="button" onClick={close} aria-label={t('closeDialog')} title={t('closeDialog')} className="grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 text-muted hover:text-fg">
+          <button type="button" onClick={close} aria-label={t('closeDialog')} title={t('closeDialog')} className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 text-muted hover:text-fg">
             <X size={14} aria-hidden />
           </button>
         </header>

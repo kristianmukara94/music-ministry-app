@@ -211,7 +211,7 @@ export function WhiteboardCard({ t, defaultOpen = false }: { t: GoLiveT; default
             onClick={() => toggle(key)}
             aria-expanded={open}
             aria-label={t(open ? 'whiteboardCollapse' : 'whiteboardExpand', { folder: name })}
-            className="flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+            className="flex min-h-9 min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
           >
             {open ? <ChevronDown size={16} className="shrink-0 text-muted" aria-hidden /> : <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />}
             <Icon size={16} className="shrink-0 text-accent" aria-hidden />
@@ -246,7 +246,7 @@ export function WhiteboardCard({ t, defaultOpen = false }: { t: GoLiveT; default
           aria-expanded={drawerOpen}
           aria-controls="whiteboard-card-drawer"
           title={t(drawerOpen ? 'whiteboardDrawerClose' : 'whiteboardDrawerOpen')}
-          className="flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+          className="flex min-h-9 min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
         >
           {drawerOpen ? <ChevronDown size={18} className="shrink-0 text-muted" aria-hidden /> : <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />}
           <span className="truncate">{t('whiteboardHeading')}</span>

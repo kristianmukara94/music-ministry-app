@@ -28,7 +28,7 @@ export function BackgroundEverywhereToggle({ compact = false }: { compact?: bool
             : 'Off: the Live set keeps its own slide background. Click to show the Media Library background behind every slide.'
         }
         className={`inline-flex items-center gap-2 rounded-lg border px-3 font-bold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-          compact ? 'h-8 text-[11px]' : 'h-9 text-xs'
+          compact ? 'h-9 text-[11px]' : 'h-9 text-xs'
         } ${on ? 'border-accent bg-accent/15 text-accent' : 'border-fg/15 bg-panel-2 text-fg/80 hover:border-accent/50 hover:text-fg'}`}
       >
         <Images size={14} aria-hidden />

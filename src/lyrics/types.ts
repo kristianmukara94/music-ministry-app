@@ -185,7 +185,24 @@ export interface SongImportResult {
   kept: number;
 }
 
+/** A song already in the library with the same title, or the same hymnal number, as one being imported. */
+export interface SongMatch {
+  id: number;
+  title: string;
+  composer: string;
+  language: HymnLanguage;
+  songCategory: string;
+  hymnalCode: string;
+  by: 'title' | 'code';
+}
+
 export interface LyricsApi {
+  /** Songs with this title (letter case, accents and punctuation aside), then songs with this hymnal number. */
+  findSongMatches(input: { title: string; code?: string }): Promise<SongMatch[]>;
+  /** Saves a song from Find Lyrics. A number, a chord line or a cue is refused as its title, and it needs words to sing. */
+  importHymn(input: NewHymn): Promise<{ id: number; warnings: string[] }>;
+  /** The Chord Editor's save. Slides keep their ids; one with `id` null is a new slide for the band. */
+  saveChords(id: number, input: { musicalKey: string; stanzas: { id: number | null; stanzaType: string; lyricsText: string }[] }): Promise<{ id: number; stanzaCount: number }>;
   /** Saves the songs in `ids` (null: every song) to a song file. Null when the save dialog is cancelled. */
   exportSongs(ids: number[] | null): Promise<{ count: number; file: string } | null>;
   /** Picks a song file and says what importing it would do. Null when the file dialog is cancelled. */

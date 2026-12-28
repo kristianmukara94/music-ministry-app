@@ -202,7 +202,7 @@ export function SpeakerNotesDrawer({
     saveState === 'saving' ? tr('notesSaving') : saveState === 'saved' ? tr('notesSaved') : saveState === 'error' ? (saveError ?? 'Not saved') : '';
 
   return (
-    <aside aria-label={tr('notesTitle')} style={{ width }} className="relative flex shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-panel p-4">
+    <aside aria-label={tr('notesTitle')} style={{ width: `min(${width}px, 28vw)` }} className="relative flex shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-panel p-4">
       <div
         role="separator"
         aria-orientation="vertical"
@@ -214,7 +214,7 @@ export function SpeakerNotesDrawer({
         tabIndex={0}
         onPointerDown={startResize}
         onKeyDown={nudgeWidth}
-        className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize transition hover:bg-accent/40 focus-visible:bg-accent/60 focus-visible:outline-none"
+        className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize transition hover:bg-accent/40 focus-visible:bg-accent/60 focus-inset"
       />
 
       <div className="flex items-center justify-between gap-2">

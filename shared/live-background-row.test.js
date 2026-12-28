@@ -50,7 +50,7 @@ test('the transport bar wraps on a narrow console instead of scrolling, and its 
   const styles = read('src/golive/console/styles.ts');
   const btn = styles.slice(styles.indexOf('export const BTN ='), styles.indexOf('export const BTN_PRIMARY'));
   assert.match(btn, /shrink-0/, 'the buttons do not shrink into each other');
-  assert.match(btn, /h-8/, 'one compact height');
+  assert.match(btn, /h-9/, 'one height, 36px, easy to hit');
   assert.match(btn, /whitespace-nowrap/, 'no label wraps');
 });
 

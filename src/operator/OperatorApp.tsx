@@ -10,7 +10,7 @@ import { isTextEntryTarget, navHotkeyView } from '../../shared/sidebar-nav.js';
 import { liveStepDelta } from '../../shared/live-step-keys.js';
 import { toggleFullscreen } from './actions';
 import { runShortcut } from './shortcuts';
-import { BibleDeck, GoLiveConsole, LectionaryDeck, MediaView, NotesPrayersView, PlannerView, prefetchViews, RosaryDeck, Settings, SongLyrics, UnifiedDeckView } from './views';
+import { BibleDeck, FindLyrics, GoLiveConsole, LectionaryDeck, MediaView, NotesPrayersView, PlannerView, prefetchViews, RosaryDeck, Settings, SongDialogs, SongLyrics, UnifiedDeckView } from './views';
 import { ViewBoundary, ViewLoading } from '../system/lazyView';
 import { useGoLiveFullscreenSync } from '../golive/fullscreen';
 import { EulaGate } from '../components/EulaModal';
@@ -32,6 +32,7 @@ import { Dashboard } from './Dashboard';
 import { LiveDock } from './LiveDock';
 import { PreviewPanel } from './PreviewPanel';
 import { NAV, Sidebar } from './Sidebar';
+import { isNarrowWindow } from './narrow';
 import { TopBar } from './TopBar';
 import { startLiveSongWatch } from '../live/liveSongs';
 import { LiveNoticeBanner } from '../live/LiveNoticeBanner';
@@ -86,7 +87,9 @@ function useGlobalHotkeys() {
       // Ctrl+Shift+B is the sanctuary failover (electron/hotkeys.js).
       if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key === 'b') {
         e.preventDefault();
-        if (!e.repeat && !document.querySelector('[aria-modal="true"]')) setUi({ collapsed: !ui.collapsed });
+        if (e.repeat || document.querySelector('[aria-modal="true"]')) return;
+        if (isNarrowWindow()) setUi({ railOpen: !ui.railOpen });
+        else setUi({ collapsed: !ui.collapsed });
         return;
       }
       // Alt+1 to Alt+7 open the sidebar's main pages. After the saved shortcuts, so an operator's older binding on one of these keys still
@@ -98,6 +101,8 @@ function useGlobalHotkeys() {
         setUi({ view: page });
         return;
       }
+      // Behind Find Lyrics the console is out of sight, so its own keys rest and only a clicker steps it.
+      if (ui.findLyrics?.view === ui.view && [' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
       // Presentation clickers send PageUp/PageDown. While Praise & Worship or the Holy Mass is on air they step its lineup instead, the same way
       // as the console's Next and Back. On a live console, Down, Up and Space step it too (laptops have no numpad or clicker); a focused
       // button keeps Space for itself. The mapping and its stand-down in text fields: shared/live-step-keys.js.
@@ -137,10 +142,13 @@ function ModulePlaceholder() {
 function EdgeTabs() {
   const t = useT();
   const remoteOpen = useUi((s) => s.remoteOpen);
+  // Find Lyrics fills the page to the window's edge, so its drawer would lie over these. They step aside with the page behind it.
+  const behindFindLyrics = useUi((s) => s.findLyrics !== null && s.findLyrics.view === s.view);
   // Each tab slides a little toward the centre on hover, so the edge reads as a set of buttons.
   const tab = 'group relative flex h-[150px] w-12 flex-col items-center justify-center gap-2.5 rounded-l-xl border border-r-0 border-fg/15 bg-panel-2 transition-transform duration-200 hover:-translate-x-1.5 hover:bg-fg/10';
   const label = 'text-[13px] font-black tracking-[0.2em] uppercase font-display condensed [writing-mode:vertical-rl]';
   const icon = 'text-accent transition-transform duration-200 group-hover:scale-110';
+  if (behindFindLyrics) return null;
   return (
     // Below the top bar, wherever it ends. The bar is one row when the window is wide and two when it is not.
     <div className="fixed top-[calc(var(--topbar-h)+86px)] right-0 z-20 flex flex-col gap-3">
@@ -183,6 +191,8 @@ export function OperatorApp() {
   const view = useUi((s) => s.view);
   const previewOpen = useUi((s) => s.previewOpen);
   const lang = useUi((s) => s.lang);
+  const findLyrics = useUi((s) => s.findLyrics);
+  const songDialog = useUi((s) => s.chordEditor !== null || s.songForm !== null);
   // Go Live Fullscreen Mode: the console fills the window. Only the chrome around it goes; <main> keeps its place, so the console is never
   // remounted and nothing on air is reset. Other views keep the normal layout, and the mode comes back when Go Live opens again.
   const goLiveFullscreen = useUi((s) => s.goLiveFullscreen) && view === 'goLive';
@@ -218,6 +228,9 @@ export function OperatorApp() {
     return () => observer.disconnect();
   }, []);
 
+  // Out of sight is out of reach: no Tab or Space lands on a button of the page behind Find Lyrics.
+  const behindFindLyrics = findLyrics?.view === view ? ({ inert: '' } as Record<string, string>) : {};
+
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-clip bg-canvas text-fg" style={{ '--topbar-h': `${barHeight}px` } as CSSProperties}>
       {/* The top bar spans the full width. The queue drawer, planner tab and command palette are overlays above it. */}
@@ -227,12 +240,18 @@ export function OperatorApp() {
       <LiveNoticeBanner />
       <LicenseBanner />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-row overflow-clip">
-        {!goLiveFullscreen && <Sidebar />}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-row overflow-clip">
+        <div className="contents" {...behindFindLyrics}>
+          {!goLiveFullscreen && <Sidebar />}
+        </div>
         {/* pt-6 keeps headings and the first cards clear of the top bar. pr-16 leaves room for the 48px edge tabs plus a gap, so a page's own scrollbar never touches them (gone in Go Live Fullscreen Mode). */}
         <main
           data-golive-fullscreen={goLiveFullscreen || undefined}
-          className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden ${goLiveFullscreen ? 'pt-1' : 'pt-6 pr-16 short:pt-2'}`}
+          {...behindFindLyrics}
+          className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden ${goLiveFullscreen ? 'pt-1' : 'pt-6 pr-16 short:pt-2'} ${
+            // On a very wide monitor the page keeps to a readable width in the middle, so a row's title and its buttons stay near each other.
+            view === 'goLive' ? '' : '[&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[2300px]'
+          }`}
         >
           {view === 'dashboard' && <Dashboard />}
           {/* One boundary for the pages read on demand. Planner and Praise & Worship share a reset key, as they share a page. */}
@@ -254,6 +273,15 @@ export function OperatorApp() {
           </ViewBoundary>
           {!['dashboard', 'announcements', 'lyrics', 'lectionary', 'bible', 'rosary', 'media', 'notes', 'whiteboard', 'planner', 'praiseWorship', 'goLive', 'settings'].includes(view) && <ModulePlaceholder />}
         </main>
+        {/* Find Lyrics covers the page it was opened on, never the top bar: Blackout, Stop and Go Live stay in reach. It stays mounted while
+            another page is open, so the web page and a song being imported are there on return. */}
+        {findLyrics && (
+          <ViewBoundary resetKey={String(findLyrics.serial)} message={t('view.failed')} reloadLabel={t('view.reload')}>
+            <Suspense fallback={null}>
+              <FindLyrics />
+            </Suspense>
+          </ViewBoundary>
+        )}
       </div>
 
       {!goLiveFullscreen && <EdgeTabs />}
@@ -268,6 +296,11 @@ export function OperatorApp() {
       <QuickLivePreview />
       <ProjectorPrompt />
       <SplitStanzaDialog />
+      {songDialog && (
+        <Suspense fallback={null}>
+          <SongDialogs />
+        </Suspense>
+      )}
       {/* The New Update card, bottom right. Only here, never in the output windows; the EULA gate still covers it. */}
       <UpdateNotificationPanel />
       {/* Above everything else. Shown until the operator accepts the license, then it renders nothing. */}

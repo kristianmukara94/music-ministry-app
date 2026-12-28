@@ -265,7 +265,7 @@ export function RemoteQrPanel({ status, role, onRole, busy, error, network, onEn
             role="radio"
             aria-checked={role === r.role}
             onClick={() => onRole(r.role)}
-            className={`h-8 rounded text-xs font-bold uppercase transition ${role === r.role ? 'bg-accent text-canvas' : 'text-fg/70 hover:bg-fg/10'}`}
+            className={`h-9 rounded text-xs font-bold uppercase transition ${role === r.role ? 'bg-accent text-canvas' : 'text-fg/70 hover:bg-fg/10'}`}
           >
             {r.label}
           </button>
@@ -480,7 +480,7 @@ function OpenRemoteDrawer() {
               type="button"
               onClick={close}
               aria-label="Close remote control"
-              className="grid size-8 place-items-center rounded-md border border-line text-muted transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="grid size-9 place-items-center rounded-md border border-line text-muted transition hover:border-fg/30 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <X size={16} aria-hidden />
             </button>

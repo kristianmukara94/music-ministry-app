@@ -50,8 +50,8 @@ const CARD_TITLE = 'flex items-center gap-2 text-base font-bold tracking-tight t
 const SUB = 'text-xs text-muted';
 const FOCUS = 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 const INPUT = `h-10 rounded-lg border border-line bg-panel px-3 text-sm text-fg outline-none placeholder:text-faint focus:border-accent disabled:opacity-60`;
-const SMALL_BUTTON = `flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-xs font-semibold hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
-const ICON_BUTTON = `grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30 ${FOCUS}`;
+const SMALL_BUTTON = `flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-xs font-semibold hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
+const ICON_BUTTON = `grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30 ${FOCUS}`;
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
 const tidy = (text: string) => text.trim().replace(/\s+/g, ' ');
@@ -381,7 +381,7 @@ function RosterEditor({ rows, onChange, disabled }: { rows: RosterEntry[]; onCha
           type="button"
           disabled={disabled || rows.length >= ROSTER_MAX}
           onClick={() => onChange([...rows, { id: newRowId(), name: '', role: rows.length === 0 ? 'Parish Priest' : '' }])}
-          className={`flex items-center gap-1.5 rounded-lg border border-dashed border-fg/30 px-3 py-2 text-xs font-bold text-fg/85 hover:border-accent hover:text-accent disabled:opacity-40 ${FOCUS}`}
+          className={`flex min-h-9 items-center gap-1.5 rounded-lg border border-dashed border-fg/30 px-3 py-2 text-xs font-bold text-fg/85 hover:border-accent hover:text-accent disabled:opacity-40 ${FOCUS}`}
         >
           <Plus size={13} aria-hidden /> Add person
         </button>
@@ -464,7 +464,7 @@ function MassScheduleEditor({ rows, onChange, disabled }: { rows: MassTime[]; on
           type="button"
           disabled={disabled || rows.length >= MAX_MASS_TIMES}
           onClick={() => onChange([...rows, { day: 0, time: rows.length === 0 ? '08:00' : '10:00', label: '' }])}
-          className={`flex items-center gap-1.5 rounded-lg border border-dashed border-fg/30 px-3 py-2 text-xs font-bold text-fg/85 hover:border-accent hover:text-accent disabled:opacity-40 ${FOCUS}`}
+          className={`flex min-h-9 items-center gap-1.5 rounded-lg border border-dashed border-fg/30 px-3 py-2 text-xs font-bold text-fg/85 hover:border-accent hover:text-accent disabled:opacity-40 ${FOCUS}`}
         >
           <Plus size={13} aria-hidden /> Add Holy Mass time
         </button>

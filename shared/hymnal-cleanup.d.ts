@@ -15,6 +15,8 @@ export interface CleanupSong {
 
 export type JunkReason = 'number' | 'chords';
 
+/** A title as it is compared: letter case, accents and punctuation aside. */
+export function plainKey(title: string): string;
 export function junkReason(title: string): JunkReason | null;
 export function findJunk<S extends CleanupSong>(songs: S[]): { song: S; reason: JunkReason }[];
 export function findDuplicates<S extends CleanupSong>(songs: S[]): { key: string; songs: S[]; sameWords: boolean }[];

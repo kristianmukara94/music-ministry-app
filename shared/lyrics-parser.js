@@ -1,11 +1,13 @@
 // Hymn lyric parsing. Shared by the renderer (live preview while typing) and the
 // main process (the authoritative check when a hymn is saved).
+import { isChordToken } from './chords.js';
+
 export const CATEGORIES = ['Entrance', 'Offertory', 'Communion', 'Recessional', 'General'];
 export const LANGUAGES = ['EN', 'TL', 'CEB'];
 export const MAX_STANZAS = 40;
 
 // A tag sits alone on its line: [V1], [V2], [C], [B], [T], or a spelled-out form like [Verse 2].
-const TAG = /^\s*\[\s*([A-Za-z]+)\s*(\d*)\s*\]\s*$/;
+const TAG = /^\s*\[\s*(pre[-\s]?chorus|[A-Za-z]+)\s*(\d*)\s*\]\s*$/i;
 const TAG_KIND = {
   v: 'Verse', verse: 'Verse',
   c: 'Chorus', ch: 'Chorus', chorus: 'Chorus',
@@ -14,6 +16,11 @@ const TAG_KIND = {
   o: 'Outro', outro: 'Outro',
   refrain: 'Refrain',
   response: 'Response',
+  // Spelled out in brackets only. As a bare word ("Intro") they stay a line of the song, as they always were.
+  prechorus: 'Pre-Chorus', pc: 'Pre-Chorus',
+  intro: 'Intro',
+  interlude: 'Interlude',
+  instrumental: 'Instrumental',
 };
 
 const TAG_FOR_KIND = { Verse: 'V', Chorus: 'C', Bridge: 'B', Tag: 'T', Outro: 'O', Refrain: 'Refrain', Response: 'Response' };
@@ -25,13 +32,16 @@ const WORD_KIND = { verse: 'Verse', chorus: 'Chorus', refrain: 'Chorus', bridge:
 /**
  * The section a line starts, or null for a lyric line. Recognises the bracket tags ([V1], [C], [B], [T], [O]) and the word
  * headers ("Verse 1", "VERSE 1:", "Chorus", "Refrain"). A bracket tag that is not known comes back with kind null, so the
- * parser can report it. Short forms such as "C" are not headers: they stay lyric lines.
+ * parser can report it. Short forms such as "C" are not headers: they stay lyric lines. Neither is a chord alone in brackets ([G], [Am7]),
+ * except [C] and [B], which are the tags of a chorus and a bridge.
  */
 export function sectionHeader(line) {
   const text = String(line ?? '');
   const bracket = text.match(TAG);
   if (bracket) {
-    return { kind: TAG_KIND[bracket[1].toLowerCase()] ?? null, number: bracket[2], tag: `[${bracket[1]}${bracket[2]}]` };
+    const kind = TAG_KIND[bracket[1].toLowerCase().replace(/[-\s]/g, '')] ?? null;
+    if (!kind && isChordToken(bracket[1] + bracket[2])) return null;
+    return { kind, number: bracket[2], tag: `[${bracket[1]}${bracket[2]}]` };
   }
   const word = text.match(WORD_HEADER);
   if (word) return { kind: WORD_KIND[word[1].toLowerCase()], number: word[2], tag: null };

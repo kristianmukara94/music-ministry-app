@@ -24,7 +24,7 @@ export function DetachMonitorButton() {
       onClick={open}
       disabled={busy}
       title={t('detachMonitorHint')}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-fg/15 bg-panel-2 px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
     >
       <ExternalLink size={14} aria-hidden /> {t('detachMonitor')}
     </button>

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasChords, isChordLine, splitCutStanza, stripChords, stripFrameChords } from './chords.js';
+import { CHORD, hasChords, hasSungWords, isBandLine, isBandOnly, isChordLine, mapSungWords, operatorText, splitCutStanza, stripChords, stripFrameChords } from './chords.js';
 import { remoteViewSnapshot } from './remote-view.js';
 import { initialLiveState } from './live.js';
 
@@ -29,6 +29,36 @@ test('chord lines and bracketed chords come out; other brackets and the words st
   assert.equal(stripChords('Sing [x2] to the Lord'), 'Sing [x2] to the Lord');
   assert.equal(stripChords('[G] [C]\nLord'), 'Lord');
   assert.equal(stripChords('Am D G C'), '');
+});
+
+test('every way a chord is written is known, and words that start like one are not chords', () => {
+  for (const chord of ['C', 'F#m7b5', 'Am7(b5)', 'C6/9', 'Cmaj7#11', 'E7#9', 'Bdim7', 'B°7', 'Am(maj7)', 'Gsus4', 'G7sus4', 'C2', 'D/F#', 'Csus2/E', 'Bbmaj7', 'Cadd9', 'Em7add11', 'A7(#9,b13)', 'Eno3', 'C♯m', 'CΔ7']) assert.ok(CHORD.test(chord), chord);
+  for (const word of ['Dad', 'Add', 'Be', 'Amen', 'Ama', 'Bed', 'Face', 'Gabi', 'Ako', 'Ang', 'Dios', 'Emma', 'Go', 'Cebu', 'Eden', 'C/']) assert.equal(CHORD.test(word), false, word);
+});
+
+test('nothing written for the band reaches the congregation: annotations, no-chord marks, cues, labelled chords', () => {
+  assert.equal(stripChords('[N.C.]Oh [*Rit]Lord [A7(#9,b13)]come [G D]now'), 'Oh Lord come now');
+  assert.equal(stripChords('{c: Band only build-up. Drums in the 2nd time.}\nC  G  D\nIntro: G - Dm7\nG / / / | D %\n{key: G}\nLord'), 'Lord');
+  for (const line of ['Bridge: over water', 'Tag: Amen', '{Koro}', 'A - men', 'Intro']) {
+    assert.equal(isBandLine(line), false, line);
+    assert.equal(stripChords(line), line);
+  }
+});
+
+test('an instrumental slide has nothing to sing; its card says so', () => {
+  assert.equal(isBandOnly('{c: Drums in}\n[C]  G'), true);
+  assert.equal(isBandOnly('[C]Lord'), false);
+  assert.equal(isBandOnly('  '), false);
+  assert.equal(hasSungWords('C  G'), false);
+  assert.equal(operatorText('{c: Drums in}\n[C] G'), '♪ Drums in · C  G');
+  assert.equal(operatorText('[C]Lord\nG'), 'Lord');
+  assert.equal(operatorText(undefined), '');
+});
+
+test('capitals never reach a chord, where they would make it a word on the screen', () => {
+  const upper = (text) => mapSungWords(text, (words) => words.toUpperCase());
+  assert.equal(upper('Bb  Asus4\n[Bb]Amaz[Asus4]ing grace\n{c: Drums in}'), 'Bb  Asus4\n[Bb]AMAZ[Asus4]ING GRACE\n{c: Drums in}');
+  assert.equal(mapSungWords('[G]straße', (w) => w.toUpperCase()), '[G]straße', 'a line that changes length keeps its chords in place');
 });
 
 test('a frame is stripped for song words only, and is the same object with no chords', () => {

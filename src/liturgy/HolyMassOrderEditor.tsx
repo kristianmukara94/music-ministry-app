@@ -158,15 +158,15 @@ export function HolyMassOrderEditor({ partId, lang, t, onClose, onNotice }: { pa
   const atStandard = !custom && draft.text.trim() === tabStandard.text.trim() && draft.title.trim() === tabStandard.title.trim();
 
   return (
-    <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="mass-order-editor-title" className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl shadow-black/50">
+    <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" style={NO_DRAG} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="mass-order-editor-title" className="flex max-h-dialog w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl shadow-black/50">
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <p className="text-[11px] font-bold tracking-wider text-accent uppercase">{t('moEditorTitle')}</p>
             <h2 id="mass-order-editor-title" className="truncate text-lg font-bold text-fg">{heading}</h2>
             <p className="mt-0.5 text-xs text-muted">{custom ? t('moParishItem') : isCustomized(partId!, tab, overrides) ? t('moParish') : t('moStandard')}</p>
           </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label={t('cancel')} className="grid size-8 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t('cancel')} className="grid size-9 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>
@@ -198,7 +198,7 @@ export function HolyMassOrderEditor({ partId, lang, t, onClose, onNotice }: { pa
                 aria-selected={tab === l}
                 onClick={() => setTab(l)}
                 disabled={busy}
-                className={`h-8 rounded-md border px-3 text-xs font-semibold ${tab === l ? 'border-accent bg-accent/15 text-accent' : 'border-fg/15 text-fg/75 hover:text-fg'}`}
+                className={`h-9 rounded-md border px-3 text-xs font-semibold ${tab === l ? 'border-accent bg-accent/15 text-accent' : 'border-fg/15 text-fg/75 hover:text-fg'}`}
               >
                 {t(`moLang_${l}`)}
                 {dirty(l) ? <span className="ml-1.5 text-accent" aria-label={t('moUnsaved')}>•</span> : !custom && partId && isCustomized(partId, l, overrides) && <span className="ml-1.5 rounded bg-accent/20 px-1 text-[10px] text-accent">{t('moCustomized')}</span>}

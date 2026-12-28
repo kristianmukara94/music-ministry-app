@@ -25,12 +25,12 @@ export function TextCaseSwitch({
   value: TextCase;
   onChange: (mode: TextCase) => void;
   labels: TextCaseLabels;
-  /** 'sm' is h-8, as the Live Quick Controls; 'md' is h-10, as the planner toolbars; 'xs' is h-8 with narrow buttons, for the Go Live bar. */
+  /** 'sm' is h-9, as the Live Quick Controls; 'md' is h-10, as the planner toolbars; 'xs' is h-9 with narrow buttons, for the Go Live bar. */
   size?: 'xs' | 'sm' | 'md';
   /** A failed save, shown on the group's tooltip and in red. */
   error?: string | null;
 }) {
-  const height = size === 'md' ? 'h-10' : 'h-8';
+  const height = size === 'md' ? 'h-10' : 'h-9';
   return (
     <div
       role="radiogroup"
@@ -48,7 +48,7 @@ export function TextCaseSwitch({
           aria-label={labels[mode]}
           title={labels[mode]}
           onClick={() => onChange(mode)}
-          className={`${size === 'xs' ? 'min-w-7 px-1' : 'min-w-9 px-2'} font-mono text-[11px] font-extrabold tracking-wide normal-case transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none ${
+          className={`${size === 'xs' ? 'min-w-7 px-1' : 'min-w-9 px-2'} font-mono text-[11px] font-extrabold tracking-wide normal-case transition focus-inset ${
             value === mode ? 'bg-accent text-on-accent' : 'text-fg/75 hover:bg-fg/10 hover:text-fg'
           }`}
         >

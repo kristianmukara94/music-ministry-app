@@ -29,6 +29,8 @@ import type { Translation } from '../bible/types';
 import type { Hymn, PrimaryCategory, SongCategory } from '../lyrics/types';
 import { AddSongModal } from '../lyrics/AddSongModal';
 import { songSlotFor } from '../../shared/planner-library.js';
+import { massWithSong, type AddedSong } from '../../shared/song-add.js';
+import { useOpenLists } from '../lyrics/find/addTargets';
 import { PlannerSongDrawer } from './PlannerSongDrawer';
 import { categoryModeLookup, suggestedFor } from '../lyrics/songTaxonomy';
 import { GOSPEL_ACCLAMATION } from '../lectionary/types';
@@ -792,6 +794,26 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
     void persist(placeInSlot(items, slotId, item));
   };
 
+  // Find Lyrics can save a song straight into the open plan. Through the ref, so it goes into the plan as it is then, and this page's own copy
+  // takes it at once and never saves over it. Rejects with the reason, shown beside the saved song.
+  const latestAdd = useRef<(song: AddedSong) => Promise<string>>(async () => '');
+  latestAdd.current = async (song) => {
+    if (planId == null) throw new Error(t('createPlanFirst'));
+    const placed = massWithSong(items, song);
+    await api.save(planId, placed.items);
+    const stored = (await api.get(planId)).items;
+    setItems(stored);
+    syncQueueIfLoaded(planId, stored);
+    return placed.slot ? slotLabel(placed.slot, planLang) : '';
+  };
+  const openPlanName = currentPlan?.name ?? '';
+  useEffect(() => {
+    if (planId == null || !openPlanName) return undefined;
+    const open = { id: planId, name: openPlanName, add: (song: AddedSong) => latestAdd.current(song) };
+    useOpenLists.setState({ mass: open });
+    return () => useOpenLists.setState((s) => (s.mass === open ? { mass: null } : s));
+  }, [planId, openPlanName]);
+
   /** Points the library at a song slot's own category. The psalm and the spoken slots clear the target. */
   const targetSongSlot = (slot: OrderSlot) => {
     const wanted = slot.kind === 'song' && !slot.isReading ? slot.songCategory : undefined;
@@ -964,7 +986,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                             <span className="shrink-0 rounded bg-danger px-1.5 py-0.5 text-[10px] font-extrabold text-canvas uppercase">{t('staleBadge')}</span>
                           )}
                           {step && (
-                            <button type="button" onClick={() => chooseStep(index, step)} className="h-8 shrink-0 rounded-md border border-fg/15 px-3 text-[11px] font-bold uppercase hover:bg-fg/10">
+                            <button type="button" onClick={() => chooseStep(index, step)} className="h-9 shrink-0 rounded-md border border-fg/15 px-3 text-[11px] font-bold uppercase hover:bg-fg/10">
                               {t('choose')}
                             </button>
                           )}
@@ -975,7 +997,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                               disabled={rows[0] === row}
                               aria-label={t('moveUp')}
                               title={t('moveUp')}
-                              className="grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30"
+                              className="focus-inset grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30"
                             >
                               <ArrowUp size={13} aria-hidden />
                             </button>
@@ -985,7 +1007,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                               disabled={rows[rows.length - 1] === row}
                               aria-label={t('moveDown')}
                               title={t('moveDown')}
-                              className="grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30"
+                              className="focus-inset grid size-7 place-items-center rounded text-muted hover:text-fg disabled:opacity-30"
                             >
                               <ArrowDown size={13} aria-hidden />
                             </button>
@@ -1095,7 +1117,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                   role="tab"
                   aria-selected={tab === tb.id}
                   onClick={() => setTab(tb.id)}
-                  className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold tracking-wide uppercase transition ${
+                  className={`min-h-9 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold tracking-wide uppercase transition ${
                     tab === tb.id ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 bg-panel-2 text-fg/75 hover:bg-fg/10 hover:text-fg'
                   }`}
                 >
@@ -1168,7 +1190,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                 id="planner-song-category"
                 value={songFilter}
                 onChange={(e) => (e.target.value ? setSongFilter(e.target.value) : showAllCategories())}
-                className="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface-2 px-2 text-sm text-fg outline-none focus:border-accent"
+                className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-surface-2 px-2 text-sm text-fg outline-none focus:border-accent"
               >
                 <option value="">{t('songCategoryAll')}</option>
                 {/* Only the categories for the scope tab chosen above (Holy Mass, Praise & Worship or All), plus the one in use. */}
@@ -1184,7 +1206,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                   onClick={showAllCategories}
                   aria-label={t('songCategoryClear')}
                   title={t('songCategoryClear')}
-                  className="grid size-8 shrink-0 place-items-center rounded-md border border-line-strong bg-surface-2 text-muted transition hover:border-accent hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+                  className="grid size-9 shrink-0 place-items-center rounded-md border border-line-strong bg-surface-2 text-muted transition hover:border-accent hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
                 >
                   <X size={14} aria-hidden />
                 </button>
@@ -1404,7 +1426,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                     onClick={() => void changeLanguage(code)}
                     aria-pressed={currentPlan.language === code}
                     title={t(`lang_${code}`)}
-                    className={`min-w-11 px-2.5 @max-4xl/toolbar:min-w-8 @max-4xl/toolbar:px-1 text-xs font-extrabold tracking-wider transition ${currentPlan.language === code ? 'bg-accent text-on-accent' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'}`}
+                    className={`focus-inset min-w-11 px-2.5 @max-4xl/toolbar:min-w-8 @max-4xl/toolbar:px-1 text-xs font-extrabold tracking-wider transition ${currentPlan.language === code ? 'bg-accent text-on-accent' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'}`}
                   >
                     {code}
                   </button>
@@ -1460,7 +1482,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
                   onChange={(e) => void changeSlotTitle(e.target.value === 'follow' ? null : e.target.value === 'show')}
                   aria-label={t('slotTitle')}
                   title={t('slotTitleTip')}
-                  className="h-8 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg/85 outline-none focus:border-accent"
+                  className="h-9 shrink-0 rounded-md border border-fg/15 bg-panel-2 px-2 text-xs font-semibold text-fg/85 outline-none focus:border-accent"
                 >
                   <option value="follow">{t('slotTitleFollow')}</option>
                   <option value="show">{t('slotTitleShow')}</option>

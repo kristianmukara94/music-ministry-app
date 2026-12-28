@@ -92,7 +92,7 @@ const LABEL = 'text-[11px] font-semibold tracking-wider text-muted uppercase';
 const PILL =
   'flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-semibold tracking-wide text-fg/85 uppercase transition hover:bg-fg/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
 const ICON =
-  'grid size-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 text-fg/80 transition hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40';
 // The Hub's own gold, fixed so the add button reads the same on every theme.
 const ADD_BUTTON =
   'flex h-10 shrink-0 items-center gap-2 rounded-md border border-[#ecc98a] bg-[#ecc98a] px-4 text-xs font-extrabold tracking-wider text-[#1a1408] uppercase shadow-md shadow-black/20 transition hover:brightness-110';
@@ -706,7 +706,7 @@ export function NotesPrayersView() {
                               type="button"
                               onClick={() => goTo(i)}
                               aria-current={i === shown ? 'true' : undefined}
-                              className={`grid size-8 place-items-center rounded-md border font-mono text-xs font-bold tabular-nums transition ${
+                              className={`grid size-9 place-items-center rounded-md border font-mono text-xs font-bold tabular-nums transition ${
                                 i === shown ? 'border-accent bg-accent text-on-accent' : 'border-fg/15 bg-panel-2 text-fg/75 hover:border-accent/50 hover:text-accent'
                               }`}
                             >

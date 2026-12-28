@@ -142,7 +142,7 @@ export function MediaContextMenu({
                 onClose();
                 item.run();
               }}
-              className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold transition outline-none disabled:cursor-not-allowed disabled:opacity-35 ${
+              className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold transition focus-inset disabled:cursor-not-allowed disabled:opacity-35 ${
                 item.danger ? 'text-danger hover:bg-danger/10 focus:bg-danger/10' : 'text-fg/90 hover:bg-fg/10 focus:bg-fg/10'
               }`}
             >

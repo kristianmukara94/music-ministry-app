@@ -116,7 +116,7 @@ function NewSessionForm({ onDone }: { onDone?: () => void }) {
   );
 }
 
-const PILL = 'inline-flex h-8 items-center rounded-full border px-3 text-xs font-bold tabular-nums transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+const PILL = 'inline-flex h-9 items-center rounded-full border px-3 text-xs font-bold tabular-nums transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 const PILL_ON = 'border-accent bg-accent text-on-accent';
 const PILL_OFF = 'border-fg/15 bg-panel-2 text-fg/80 hover:border-accent/60 hover:text-fg';
 

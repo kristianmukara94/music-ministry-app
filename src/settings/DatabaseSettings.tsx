@@ -179,7 +179,7 @@ export function DatabaseSettings({ onBackupSaved }: { onBackupSaved?: () => void
       )}
 
       {confirming && copy && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={() => setConfirming(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={() => setConfirming(null)}>
           <div
             role="alertdialog"
             aria-modal="true"

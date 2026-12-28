@@ -68,7 +68,7 @@ const emptySetup: NewChurchAdmin = { setupKey: '', churchName: '', username: '',
 const button =
   'flex h-10 items-center gap-2 rounded-md border border-line-strong px-4 text-xs font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
 const small =
-  'flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-3 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
+  'flex h-9 items-center gap-1.5 rounded-md border border-line-strong px-3 text-[11px] font-bold uppercase hover:bg-fg/10 disabled:opacity-40';
 const primary =
   'flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-xs font-bold uppercase text-on-accent shadow-md hover:brightness-110 disabled:opacity-40';
 const danger =

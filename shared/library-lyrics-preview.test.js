@@ -44,7 +44,7 @@ test('the preview shows every stanza under its section badge, with the search ma
   const preview = read('src/praise-worship/SongLyricsPreview.tsx');
   assert.match(preview, /hymn\.stanzas\.map\(\(s\) =>/);
   assert.match(preview, /\{s\.stanzaType\}<\/span>/);
-  assert.match(preview, /<Marked text=\{s\.lyricsText\} query=\{query\} \/>/);
+  assert.match(preview, /<Marked text=\{operatorText\(s\.lyricsText\)\} query=\{query\} \/>/);
   assert.match(preview, /max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface-2 p-3/);
   assert.match(preview, /onClick=\{onEdit\}[^>]*>\s+<PenLine[^>]*\/>\s+\{t\('editSong'\)\}/);
   assert.match(preview, /onClick=\{onAdd\} disabled=\{!canAdd\}[^>]*>\s+<Plus[^>]*\/>\s+\{t\('addToSegment'\)\}/);

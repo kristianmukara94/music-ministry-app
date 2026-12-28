@@ -32,7 +32,7 @@ export function RecentlyDeleted({ onRestored }: { onRestored: () => void }) {
 
   return (
     <section aria-label={t('recentlyDeletedTitle')} className="mt-2 border-t border-line pt-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="w-full px-2 py-2 text-left text-xs font-bold uppercase text-muted hover:text-accent">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="focus-inset min-h-9 w-full px-2 py-2 text-left text-xs font-bold uppercase text-muted hover:text-accent">
         {t('recentlyDeletedTitle')}
       </button>
       {open && (

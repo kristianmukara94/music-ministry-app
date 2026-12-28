@@ -37,7 +37,7 @@ export interface QuickLiveView {
 }
 
 // Compact actions: small padding and gaps, so the song title keeps the row's width.
-const ADD = 'grid h-8 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 px-2 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
+const ADD = 'grid h-9 shrink-0 place-items-center rounded-md border border-fg/15 bg-panel-2 px-2 text-[11px] font-bold tracking-wide uppercase text-fg/85 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
 
 interface Props {
   row: LibraryRow;
@@ -74,7 +74,7 @@ interface Props {
  * projector now). The song on the projector wears a pulsing badge and a glow, so the operator sees what the congregation sees.
  */
 const ICON_BTN =
-  'grid size-8 shrink-0 place-items-center rounded-lg border transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
+  'grid size-9 shrink-0 place-items-center rounded-lg border transition focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none';
 
 export function SongSearchResultCard({ row, selected, activeCategory = '', dragging, addLabel, addAria, canAdd, quick, buttonRef, onActivate, onCardClick, onDragStart, onDragEnd, onRowKey, onGoLive, labels, lyrics, direct = null }: Props) {
   const isLive = quick?.isLive ?? false;

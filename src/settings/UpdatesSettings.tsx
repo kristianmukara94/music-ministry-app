@@ -10,7 +10,8 @@ import { confirmDialog } from '../components/AppDialog';
 const api = bridge.updates;
 
 // The Updates page uses its own dark palette, as specified for this panel. It does not follow the app's theme switcher.
-const CARD = 'rounded-xl border border-[#27272a] bg-[#18181b] p-5 text-[#e4e4e7]';
+/** Dark in every theme, so its focus rings are gold in every theme: the light themes' accent does not show on it. */
+const CARD = 'rounded-xl border border-[#27272a] bg-[#18181b] p-5 text-[#e4e4e7] [&_*:focus-visible]:outline-[#D4AF37]';
 const MUTED = 'text-[#a1a1aa]';
 const GOLD = 'text-[#D4AF37]';
 const ghostButton =

@@ -128,11 +128,11 @@ export function AddBibleVerseModal({ onAdd, onClose }: {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Add Bible Verse" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Add Bible Verse" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pt-title-bar" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className={CARD}>
         <header className="flex items-center justify-between gap-4">
           <h2 className="text-lg font-bold tracking-tight text-fg">Add Bible Verse</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-md border border-fg/20 text-muted hover:text-fg">
             <X size={16} aria-hidden />
           </button>
         </header>
@@ -223,14 +223,14 @@ export function AddBibleVerseModal({ onAdd, onClose }: {
         </label>
 
         <footer className="flex items-center justify-end gap-3 border-t border-line pt-4">
-          <button type="button" onClick={onClose} className="rounded-lg border border-fg/20 bg-fg/10 px-4 py-2 text-xs font-bold tracking-wider text-fg/90 uppercase hover:bg-fg/20">
+          <button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-fg/20 bg-fg/10 px-4 py-2 text-xs font-bold tracking-wider text-fg/90 uppercase hover:bg-fg/20">
             Cancel
           </button>
           <button
             type="button"
             onClick={addVerse}
             disabled={busy || !book}
-            className="rounded-lg bg-accent px-5 py-2 text-xs font-extrabold tracking-wider text-on-accent uppercase shadow-md shadow-black/40 hover:brightness-110 disabled:opacity-40"
+            className="min-h-9 rounded-lg bg-accent px-5 py-2 text-xs font-extrabold tracking-wider text-on-accent uppercase shadow-md shadow-black/40 hover:brightness-110 disabled:opacity-40"
           >
             {busy ? 'Reading…' : 'Add Verse'}
           </button>

@@ -198,7 +198,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
                       onClick={() => onFill(slot.id, choice)}
                       title={choice.label}
                       aria-label={t('quickAdd', { item: choice.label, slot: name })}
-                      className={`inline-flex h-7 ${slot.id === 'psalm' && choice.module === 'lectionary' ? 'max-w-full' : 'max-w-[14rem]'} items-center gap-1.5 rounded-full border border-fg/20 bg-panel px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:bg-accent/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none`}
+                      className={`inline-flex h-7 ${slot.id === 'psalm' && choice.module === 'lectionary' ? 'max-w-full' : 'max-w-[min(14rem,100%)]'} items-center gap-1.5 rounded-full border border-fg/20 bg-panel px-2.5 text-xs font-semibold text-fg/85 transition hover:border-accent hover:bg-accent/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none`}
                     >
                       {choice.icon === 'song' ? <Music size={12} className="shrink-0 text-ok" aria-hidden /> : <FileText size={12} className="shrink-0 text-muted" aria-hidden />}
                       <span className="truncate">{choice.label}</span>
@@ -257,7 +257,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
               }}
               aria-expanded={open}
               aria-label={`${t(addKey)}: ${name}`}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:border-accent hover:text-accent"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wide text-fg/85 uppercase transition hover:border-accent hover:text-accent"
             >
               <Plus size={13} aria-hidden />
               {t(addKey).replace(/^\+\s*/, '')}
@@ -290,7 +290,7 @@ export function HolyMassPlan({ t, lang, date, items, onFill, onClear, onDropOnSl
         <button
           type="button"
           onClick={() => setClosed(allClosed ? [] : MASS_SECTIONS.map((s) => s.block))}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-[11px] font-bold tracking-wide text-fg/80 uppercase transition hover:border-accent hover:text-accent"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-fg/15 px-2.5 text-[11px] font-bold tracking-wide text-fg/80 uppercase transition hover:border-accent hover:text-accent"
         >
           {allClosed ? <ChevronsUpDown size={13} aria-hidden /> : <ChevronsDownUp size={13} aria-hidden />}
           {allClosed ? t('sectionsExpandAll') : t('sectionsCollapseAll')}

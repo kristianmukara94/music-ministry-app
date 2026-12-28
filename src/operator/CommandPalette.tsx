@@ -8,6 +8,8 @@ import { dispatch } from '../live/store';
 import { bridge } from '../live/bridge';
 import { READING_TYPES } from '../lectionary/types';
 import type { HymnSummary } from '../lyrics/types';
+import { openFindLyrics } from '../lyrics/find/open';
+import { useLyT } from '../lyrics/strings';
 import { projectMassPart } from './actions';
 import { NAV } from './Sidebar';
 import { useChurchName, useMinistryName } from '../context/ChurchProfileContext';
@@ -37,6 +39,7 @@ interface Command {
 
 export function CommandPalette() {
   const t = useT();
+  const tLyrics = useLyT();
   const { paletteOpen, lang } = useUi();
   const churchName = useChurchName();
   const ministryName = useMinistryName();
@@ -53,6 +56,7 @@ export function CommandPalette() {
 
   const commands = useMemo<Command[]>(() => [
     ...NAV.map((n) => ({ id: `nav-${n.key}`, group: t('palette.go'), label: t(n.label), run: () => goToView(n.key) })),
+    { id: 'find-lyrics', group: t('palette.go'), label: tLyrics('flOption'), run: () => openFindLyrics() },
     ...allMassParts().map((p) => ({ id: `mass-${p.id}`, group: t('palette.project'), label: massPartName(p, lang), run: () => projectMassPart(p.id) })),
     // Each reading slot of the day the Lectionary shows. Quick Jump opens it there.
     ...READING_TYPES.map((type) => ({
@@ -108,9 +112,9 @@ export function CommandPalette() {
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/75 backdrop-blur-sm pt-[14vh]" onClick={close}>
-      <div role="dialog" aria-label={t('side.search')} className="w-[560px] overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-line px-4">
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-black/75 backdrop-blur-sm p-4 pt-[14vh]" onClick={close}>
+      <div role="dialog" aria-label={t('side.search')} className="flex max-h-full w-[min(600px,100%)] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-center gap-3 border-b border-line px-4">
           <Search size={16} className="text-muted" aria-hidden />
           <input
             autoFocus
@@ -123,18 +127,18 @@ export function CommandPalette() {
               if (e.key === 'Enter') run(results[cursor]);
             }}
             placeholder={t('palette.placeholder')}
-            className="h-12 flex-1 bg-transparent text-md outline-none placeholder:text-faint"
+            className="h-12 min-w-0 flex-1 bg-transparent text-md outline-none placeholder:text-faint"
           />
           <span className="kbd">Esc</span>
         </div>
-        <ul className="max-h-[50vh] overflow-y-auto p-2" role="listbox">
+        <ul className="max-h-[56vh] min-h-0 overflow-y-auto p-2" role="listbox">
           {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{t('palette.empty')}</li>}
           {results.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === cursor}>
               <button type="button" onMouseEnter={() => setCursor(i)} onClick={() => run(c)}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${i === cursor ? 'bg-panel-2' : ''}`}>
+                className={`flex min-h-9 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${i === cursor ? 'bg-panel-2' : ''}`}>
                 <span className="w-20 shrink-0 text-[11px] font-bold tracking-wider text-faint uppercase">{c.group}</span>
-                <span className="flex-1 font-semibold">{c.label}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold" title={c.label}>{c.label}</span>
                 {i === cursor && <CornerDownLeft size={14} className="text-muted" aria-hidden />}
               </button>
             </li>

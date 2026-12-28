@@ -1,3 +1,4 @@
+import { stripChords } from '../../shared/chords.js';
 import type { PwSlide, PwType } from '../../shared/pw.js';
 import { PwSlideFace } from './PwSlideFace';
 import { usePwT } from './strings';
@@ -16,7 +17,7 @@ export function SlideThumb({ slide, index, total, segmentName, type }: { slide: 
     <figure className="flex min-w-0 flex-col gap-1.5">
       <figcaption className="eyebrow !text-accent">{t('slideN', { n: index + 1 })}</figcaption>
       <div className="slide-face relative aspect-video w-full overflow-hidden rounded-lg border border-line [container-type:size]">
-        <PwSlideFace slide={slide} segmentName={segmentName} type={type} index={index} total={total} footer={slideFooter(slide, t('prayTogether'))} />
+        <PwSlideFace slide={slide.kind === 'lyrics' ? { ...slide, text: stripChords(slide.text) } : slide} segmentName={segmentName} type={type} index={index} total={total} footer={slideFooter(slide, t('prayTogether'))} />
       </div>
     </figure>
   );

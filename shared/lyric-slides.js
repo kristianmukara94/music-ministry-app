@@ -4,6 +4,7 @@
 // The text in the lyrics box and the slide list always agree: a part chosen on a slide card is written back into the text as a tag on its
 // own line, and a continuation is a slide with no tag after a blank line. What is saved is the slides themselves, as fully tagged lyrics
 // (a continuation repeats the part it continues), so the main process's parseLyrics reads back exactly the slides shown.
+import { isBandLine, stripChords } from './chords.js';
 import { MAX_STANZAS, sectionHeader, toTaggedLyrics } from './lyrics-parser.js';
 
 /** The most lines an automatically split slide gets. */
@@ -13,19 +14,37 @@ export const SLIDE_WRAP_CHARS = 45;
 /** The part value of a continuation slide: no tag of its own, it carries on the part before it. */
 export const CONTINUATION = '';
 /** The parts a slide card offers, after Continuation. A slide with another part (Verse 6, Chorus 2) keeps it as an extra choice. */
-export const PART_CHOICES = ['Verse 1', 'Verse 2', 'Verse 3', 'Verse 4', 'Verse 5', 'Chorus', 'Refrain', 'Response', 'Bridge', 'Tag', 'Outro'];
+export const PART_CHOICES = ['Verse 1', 'Verse 2', 'Verse 3', 'Verse 4', 'Verse 5', 'Pre-Chorus', 'Chorus', 'Refrain', 'Response', 'Bridge', 'Tag', 'Intro', 'Interlude', 'Instrumental', 'Outro'];
 
-const weight = (line, wrapChars) => Math.max(1, Math.ceil(String(line).trim().length / wrapChars));
+// Measured as it is sung: the chords in a line take no room on the projector.
+const weight = (line, wrapChars) => Math.max(1, Math.ceil(stripChords(line).trim().length / wrapChars));
+
+/** The lines grouped for cutting: each sung line with the chord lines and band cues above it. The last also takes those below it. */
+function sungUnits(lines) {
+  const units = [];
+  let band = [];
+  for (const line of lines) {
+    if (isBandLine(line)) band.push(line);
+    else {
+      units.push([...band, line]);
+      band = [];
+    }
+  }
+  if (units.length) units.at(-1).push(...band);
+  return units;
+}
 
 /**
  * A stanza's lines cut into slides of up to `maxLines` projected lines, as evenly as they go: 12 lines make three slides of 4, and 5 lines
- * make 3 + 2 rather than 4 + 1. A line longer than `wrapChars` counts as the lines it wraps to. A stanza that fits stays one slide.
+ * make 3 + 2 rather than 4 + 1. A line longer than `wrapChars` counts as the lines it wraps to. A stanza that fits stays one slide. Chord
+ * lines and band cues are not counted, and stay with the words below them.
  */
 export function splitStanza(lines, { maxLines = SLIDE_LINES, wrapChars = SLIDE_WRAP_CHARS } = {}) {
-  const list = [...(lines ?? [])];
-  const w = list.map((l) => weight(l, wrapChars));
+  const all = [...(lines ?? [])];
+  const list = sungUnits(all);
+  const w = list.map((unit) => unit.reduce((sum, l) => sum + (isBandLine(l) ? 0 : weight(l, wrapChars)), 0));
   const total = w.reduce((a, b) => a + b, 0);
-  if (list.length <= 1 || total <= maxLines) return list.length ? [list] : [];
+  if (list.length <= 1 || total <= maxLines) return all.length ? [all] : [];
   const target = total / Math.ceil(total / maxLines);
   const n = list.length;
   // best[j]: the cheapest way to cut the first j lines; fewer slides first, then slides closest to the even size.
@@ -45,7 +64,7 @@ export function splitStanza(lines, { maxLines = SLIDE_LINES, wrapChars = SLIDE_W
     }
   }
   const slides = [];
-  for (let j = n; j > 0; j = from[j]) slides.unshift(list.slice(from[j], j));
+  for (let j = n; j > 0; j = from[j]) slides.unshift(list.slice(from[j], j).flat());
   return slides;
 }
 

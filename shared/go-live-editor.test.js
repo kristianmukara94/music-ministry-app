@@ -107,7 +107,7 @@ test('the editor: header stepper, preview modes, safe guides, inline editing, he
   assert.match(modal, /<BandWordsEditor value=\{draft\.text\}/, 'and on the lower-third band');
   assert.match(modal, /edit\(\{ text: balanceLines\(draft\.text, 2\) \}\)/);
   assert.match(modal, /edit\(\{ text: balanceLines\(draft\.text, 3\) \}\)/);
-  assert.match(modal, /edit\(\{ text: draft\.text\.toLocaleUpperCase\(\) \}\)/);
+  assert.match(modal, /edit\(\{ text: toUpperWords\(draft\.text\) \}\)/, 'capitals for the words, never for the chords');
   assert.match(modal, /edit\(\{ text: toTitleCase\(draft\.text\) \}\)/);
   assert.match(modal, /const change = lookChange\(draft\.look, key, value, scope\);/, 'This Slide or All Slides');
   assert.match(modal, /\{resolved\.hasOverride && \(/, 'Reset Override only while the slide has its own look');

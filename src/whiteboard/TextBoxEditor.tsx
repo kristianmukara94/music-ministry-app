@@ -473,7 +473,7 @@ export function TextBoxEditor({
                     }}
                     onPointerDown={(e) => e.stopPropagation()}
                     aria-label="Text"
-                    className="h-full w-full resize-none border-0 bg-black/20 p-0 outline-none"
+                    className="own-focus h-full w-full resize-none border-0 bg-black/20 p-0 outline-none"
                     style={{ ...textBoxStyle(b), caretColor: 'rgb(245 158 11)' }}
                   />
                 )}

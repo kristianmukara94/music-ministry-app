@@ -115,6 +115,35 @@
 @utility app-drag {
   -webkit-app-region: drag;
 }
+/*
+ * Dialogs and the window buttons. The minimise, maximise and close buttons are drawn by Windows over the top-right corner, above every
+ * element of the page, so a dialog that reaches the corner would have its own Close or Save under them. A dialog's backdrop takes
+ * pt-title-bar, which keeps the dialog below that strip at every size and scaling; max-h-dialog is the height left for it there (its body
+ * scrolls, its header and footer stay). The strip's height comes from Windows where it says it, and is the top bar's 46px otherwise.
+ */
+@utility pt-title-bar {
+  padding-top: calc(env(titlebar-area-height, 46px) + 8px);
+}
+@utility pr-window-buttons {
+  padding-right: calc(100vw - env(titlebar-area-width, calc(100vw - 136px)) + 4px);
+}
+@utility max-h-dialog {
+  max-height: calc(100dvh - env(titlebar-area-height, 46px) - 24px);
+}
+/* The focus ring drawn inside the control, for one that fills a box which hides what overflows it (a segment of a switch, a row of a list). It takes
+   the control's own text colour, which stands out on the chosen, filled segment as well as on the others. */
+@utility focus-inset {
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+/* A field with the caret in it always has the ring, whatever its own classes say: many used to change only the colour of a thin border. Outside the
+   layers, so `outline-none` on a field does not switch it off. `own-focus`: a text box on a slide, which draws its own frame. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea):not(.own-focus):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
 @layer base {
   [aria-modal="true"],
   [aria-modal="true"] :is(button, a, input, select, textarea, label, summary, [role="button"], [role="radio"], [role="tab"], [role="switch"]) {

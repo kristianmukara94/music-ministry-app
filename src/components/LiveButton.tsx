@@ -2,7 +2,7 @@ import { Radio, Zap } from 'lucide-react';
 
 /** The compact LIVE button's look: red, small padding, so the row's title keeps its width. */
 export const LIVE_BTN =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-extrabold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-extrabold tracking-wide uppercase transition focus-visible:ring-2 focus-visible:ring-fg focus-visible:outline-none disabled:cursor-wait disabled:opacity-60';
 
 export interface LiveButtonLabels {
   /** The short label: LIVE. */

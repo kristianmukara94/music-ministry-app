@@ -53,7 +53,7 @@ export function MoveMenu({
         role="menuitem"
         disabled={here}
         onClick={() => onPick(id)}
-        className="flex min-h-9 w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none disabled:cursor-default disabled:text-fg/45 disabled:hover:bg-transparent"
+        className="flex min-h-9 w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-inset disabled:cursor-default disabled:text-fg/45 disabled:hover:bg-transparent"
       >
         <Icon size={14} className="shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -81,7 +81,7 @@ export function MoveMenu({
               type="button"
               role="menuitem"
               onClick={() => extra.onPick(f.id)}
-              className="flex min-h-9 w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-visible:bg-fg/10 focus-visible:outline-none"
+              className="flex min-h-9 w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-fg/90 transition hover:bg-fg/10 focus-inset"
             >
               <Folder size={14} className="shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>

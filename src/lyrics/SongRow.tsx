@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { Check, Loader2, Music, Pencil, Plus, Trash2, Zap } from 'lucide-react';
+import { Check, Guitar, Loader2, Music, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useLyT } from './strings';
 import type { HymnSummary } from './types';
 
@@ -14,6 +14,8 @@ export interface SongRowActions {
   add: (hymnId: number) => void;
   togglePick: (hymnId: number) => void;
   edit: (summary: HymnSummary) => void;
+  /** Opens the song in the Chord Editor. */
+  chords: (hymnId: number) => void;
   remove: (summary: HymnSummary) => void;
   goLiveNow: (summary: HymnSummary, force: boolean) => void;
 }
@@ -93,52 +95,65 @@ export const SongRow = memo(function SongRow({
       />
       <Music size={14} className="mt-1 shrink-0 cursor-grab text-faint" aria-hidden />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-bold text-fg">{h.title}</span>
+        {/* The title has the row to itself and may take two lines: beside the buttons, a narrow column cut two songs of one name to the same
+            few letters. */}
+        <div className="flex items-start gap-1.5">
+          <span title={h.title} className="line-clamp-2 min-w-0 text-sm font-bold break-words text-fg">{h.title}</span>
           {badge && (
             <span
               title={t('hymnalCodeBadge', { code: h.hymnalCode?.trim() ?? '' })}
               aria-label={t('hymnalCodeBadge', { code: h.hymnalCode?.trim() ?? '' })}
-              className="shrink-0 rounded border border-fg/20 px-1 py-px font-mono text-[10px] font-bold text-fg/80 tabular-nums"
+              className="mt-px shrink-0 rounded border border-fg/20 px-1 py-px font-mono text-[10px] font-bold text-fg/80 tabular-nums"
             >
               {badge}
             </span>
           )}
-          {inSetlist && <Check size={13} className="shrink-0 text-ok" aria-label={t('inSetlist')} />}
-          {live && <span aria-label={t('live')} title={t('live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" />}
+          {inSetlist && <Check size={13} className="mt-0.5 shrink-0 text-ok" aria-label={t('inSetlist')} />}
+          {live && <span aria-label={t('live')} title={t('live')} className="mt-1.5 size-2 shrink-0 animate-pulse rounded-full bg-danger" />}
         </div>
         {h.composer && <div className="truncate text-[11px] text-muted">{h.composer}</div>}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-          {h.musicalKey && <span className="font-mono font-bold text-accent">{t('keyMeta', { key: h.musicalKey })}</span>}
-          <span>{t(`lang_${h.language}`)}</span>
-          {/* Every category the song is filed under, so a song in several shows each of them. */}
-          {(h.categories?.length ? h.categories : [h.songCategory || t(`cat_${h.category}`)]).map((name) => (
-            <span key={name} className="rounded border border-fg/15 bg-fg/[0.06] px-1.5 py-px text-[10px] font-semibold text-fg/80">
-              {name}
-            </span>
-          ))}
-          <span className="tabular-nums">{t('stanzaCount', { n: h.stanzaCount })}</span>
+        <div className="mt-1 flex items-end gap-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+            {h.musicalKey && <span className="font-mono font-bold text-accent">{t('keyMeta', { key: h.musicalKey })}</span>}
+            <span>{t(`lang_${h.language}`)}</span>
+            {/* Every category the song is filed under, so a song in several shows each of them. */}
+            {(h.categories?.length ? h.categories : [h.songCategory || t(`cat_${h.category}`)]).map((name) => (
+              <span key={name} className="rounded border border-fg/15 bg-fg/[0.06] px-1.5 py-px text-[10px] font-semibold text-fg/80">
+                {name}
+              </span>
+            ))}
+            <span className="tabular-nums">{t('stanzaCount', { n: h.stanzaCount })}</span>
+          </div>
+          <div className="-my-2 -mr-1.5 ml-auto flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={() => actions.chords(h.id)}
+              aria-label={t('ceOpen', { title: h.title })}
+              title={t('ceTitle')}
+              className="grid size-9 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-accent"
+            >
+              <Guitar size={14} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => actions.edit(h)}
+              aria-label={`${t('editHymnAction')}: ${h.title}`}
+              title={t('editHymnAction')}
+              className="grid size-9 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-accent"
+            >
+              <Pencil size={14} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => actions.remove(h)}
+              aria-label={`${t('deleteHymnAction')}: ${h.title}`}
+              title={t('deleteHymnAction')}
+              className="grid size-9 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-danger"
+            >
+              <Trash2 size={13} aria-hidden />
+            </button>
+          </div>
         </div>
-      </div>
-      <div className="flex shrink-0 items-center">
-        <button
-          type="button"
-          onClick={() => actions.edit(h)}
-          aria-label={`${t('editHymnAction')}: ${h.title}`}
-          title={t('editHymnAction')}
-          className="grid size-7 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-accent"
-        >
-          <Pencil size={13} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={() => actions.remove(h)}
-          aria-label={`${t('deleteHymnAction')}: ${h.title}`}
-          title={t('deleteHymnAction')}
-          className="grid size-7 place-items-center rounded text-fg/75 hover:bg-canvas hover:text-danger"
-        >
-          <Trash2 size={13} aria-hidden />
-        </button>
       </div>
       </div>
       {/* The action pair: + ADD puts the song at the end of the open setlist; GO LIVE NOW projects it at once, no setlist needed. */}
@@ -149,7 +164,7 @@ export const SongRow = memo(function SongRow({
           disabled={!setlistOpen}
           aria-label={`${t('addToSetlist')}: ${h.title}`}
           title={t('addToSetlist')}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wider text-fg/85 uppercase transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
+          className="flex h-9 shrink-0 items-center gap-1 rounded-md border border-fg/20 bg-panel px-3 text-[11px] font-bold tracking-wider text-fg/85 uppercase transition hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
         >
           <Plus size={13} strokeWidth={2.5} aria-hidden /> {t('addShort')}
         </button>
@@ -161,7 +176,7 @@ export const SongRow = memo(function SongRow({
           aria-label={`${armed ? t('goLiveNowConfirm') : t('goLiveNow')}: ${h.title}`}
           title={armed ? t('goLiveNowConfirmHint') : t('goLiveNowHint')}
           data-go-live-now
-          className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[11px] font-extrabold tracking-wider whitespace-nowrap uppercase shadow-md transition-all focus-visible:ring-2 focus-visible:ring-danger/70 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[11px] font-extrabold tracking-wider whitespace-nowrap uppercase shadow-md transition-all focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-1 focus-visible:ring-offset-canvas focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
             armed ? 'animate-pulse border-warn bg-warn text-black' : 'border-danger/60 bg-crimson/95 text-white hover:bg-crimson hover:brightness-125 active:scale-[0.98]'
           }`}
         >

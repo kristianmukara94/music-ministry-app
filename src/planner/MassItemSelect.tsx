@@ -371,7 +371,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
               tabIndex={tab === id ? 0 : -1}
               onClick={() => setTab(id)}
               onKeyDown={onTabKey}
-              className={`-mb-px inline-flex h-8 shrink-0 items-center gap-1.5 rounded-t-md border-b-2 px-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+              className={`-mb-px inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-b-2 px-2.5 text-[11px] font-bold whitespace-nowrap transition ${
                 tab === id ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'
               }`}
             >
@@ -435,7 +435,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
                 disabled={!canFormat}
                 onClick={autoFormat}
                 title={canFormat ? t('pickerCustomFormatTip') : t('pickerCustomFitsAlready')}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-accent/60 px-3 text-[11px] font-bold tracking-wide text-accent uppercase transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-accent/60 px-3 text-[11px] font-bold tracking-wide text-accent uppercase transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t('pickerCustomFormat')}
               </button>
@@ -445,7 +445,7 @@ export function MassItemSelect({ slot, lang, date, t, onPick, onClose }: Props) 
               <button
                 type="submit"
                 disabled={!custom}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[11px] font-bold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[11px] font-bold tracking-wide text-on-accent uppercase transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t('pickerCustomAttach')}
               </button>

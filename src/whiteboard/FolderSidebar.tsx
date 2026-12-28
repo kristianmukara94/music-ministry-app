@@ -346,11 +346,11 @@ export function FolderSidebar({
   };
 
   return (
-    <aside aria-label="Deck folders" className="flex max-h-full w-64 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line p-4">
+    <aside aria-label="Deck folders" className="flex max-h-full w-64 max-[1099px]:w-48 max-[1099px]:p-3 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line p-4">
       <button
         type="button"
         onClick={() => startCreate(section)}
-        className="mb-2 flex h-10 items-center justify-center gap-2 rounded-md border border-fg/15 text-xs font-extrabold tracking-wider uppercase transition hover:border-accent/40 hover:bg-fg/[0.06] hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
+        className="mb-2 flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-fg/15 text-xs font-extrabold tracking-wider uppercase transition hover:border-accent/40 hover:bg-fg/[0.06] hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:outline-none"
       >
         <FolderPlus size={15} aria-hidden /> New folder
       </button>
@@ -419,7 +419,7 @@ export function FolderSidebar({
             type="button"
             onClick={onClearUnfiled}
             title="Delete every Whiteboard slide that is not in a folder"
-            className="mt-1 ml-3 flex h-8 w-fit items-center gap-1.5 rounded-md border border-danger/60 bg-danger/10 px-3 text-[11px] font-bold tracking-wider text-danger uppercase transition hover:bg-danger/20 focus-visible:ring-2 focus-visible:ring-danger/60 focus-visible:outline-none"
+            className="mt-1 ml-3 flex h-9 w-fit items-center gap-1.5 rounded-md border border-danger/60 bg-danger/10 px-3 text-[11px] font-bold tracking-wider text-danger uppercase transition hover:bg-danger/20 focus-visible:ring-2 focus-visible:ring-danger focus-visible:outline-none"
           >
             <Trash2 size={12} aria-hidden /> Clear Unfiled
           </button>
