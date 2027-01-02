@@ -1,4 +1,7 @@
-export type LanKey = 'phoneLabel' | 'phoneHint' | 'tvLabel' | 'tvHint' | 'tvOff' | 'copy' | 'copied' | 'copyPhone' | 'copyTv';
+export type LanKey =
+  | 'phoneLabel' | 'phoneHint' | 'tvLabel' | 'tvHint' | 'tvOff' | 'copy' | 'copied' | 'copyPhone' | 'copyTv'
+  | 'musTab' | 'musHelp' | 'musOn' | 'musOff' | 'musTurnOn' | 'musStarting' | 'musScan' | 'musLink' | 'musLinkHint' | 'musCopy'
+  | 'musCode' | 'musCodeHint' | 'musNewCode' | 'musNewCodeAsk' | 'musKeepCode' | 'musOpenPrimary' | 'musSetPin';
 
 export function lanT(lang: string, key: LanKey): string;
 export const LAN_KEYS: LanKey[];

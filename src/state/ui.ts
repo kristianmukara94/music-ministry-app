@@ -73,6 +73,8 @@ interface UiState {
   paletteOpen: boolean;
   /** The right-side Remote Control drawer is open. */
   remoteOpen: boolean;
+  /** Set with `remoteOpen` to open the drawer on its Musicians View. The drawer takes it and clears it, so it fires once. Not persisted. */
+  remoteTab: 'musician' | null;
   /** The floating live preview is on screen. Toggled by the Preview button in the top bar. */
   previewOpen: boolean;
   /** A row was just staged from the planner: the operator's preview shows the staged frame until something else goes live. */
@@ -185,6 +187,7 @@ export const useUi = create<UiState>()(
       liveDockHidden: false,
       paletteOpen: false,
       remoteOpen: false,
+      remoteTab: null,
       previewOpen: false,
       stagePeek: false,
       previewMode: 'auto',

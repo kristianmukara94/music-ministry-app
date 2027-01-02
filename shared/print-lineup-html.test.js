@@ -62,7 +62,7 @@ test('B&W: the paper is strictly black and white, every colour a grey, with blac
   assert.doesNotMatch(html, /data-kind="song"\] > \.icon/, 'no colour-coded icon boxes');
 });
 
-test('Color (the default): white paper, a tinted section band, colour-coded icons and key pills, all kept in colour when printed', () => {
+test('Color (the default): white paper, a tinted section band, colour-coded icons and song keys, all kept in colour when printed', () => {
   const html = doc();
   assert.equal(html, doc({ colorMode: 'color' }), 'colour is the default');
   assert.equal(doc({ colorMode: 'sepia' }), html, 'an unknown mode prints in colour');
@@ -75,12 +75,12 @@ test('Color (the default): white paper, a tinted section band, colour-coded icon
   assert.match(html, /\.row\[data-kind="prayer"\] > \.icon \{ border-color: #4338ca; background: #eef2ff; \}/);
   assert.match(html, /\.row\[data-kind="reading"\] > \.icon \{ border-color: #047857; background: #ecfdf5; \}/);
   assert.match(html, /\.row\[data-kind="song"\] > \.icon svg, \.subcard\[data-kind="song"\] svg \{ stroke: #b45309; \}/, 'the notes in a multi-song card are amber too');
-  assert.match(html, /\.key \{ background: #eff6ff; border: 1px solid #1d4ed8; color: #1e3a8a; font-weight: 700; \}/);
-  assert.match(html, /\.badge, \.icon, \.icon svg, \.subcard svg, \.key \{ -webkit-print-color-adjust: exact; print-color-adjust: exact; \}/);
+  assert.match(html, /\.chords strong \{ color: #1e3a8a; \}/, 'a song key is dark navy');
+  assert.match(html, /\.badge, \.icon, \.icon svg, \.subcard svg, \.chords \{ -webkit-print-color-adjust: exact; print-color-adjust: exact; \}/);
   assert.ok(coloursOf(html).some((c) => !isGrey(c)), 'colour mode carries colour');
-  // The key pill still prints only a real key, in its own case.
-  assert.match(rowOf(html, 'Sample Song 1'), /<small>Key<\/small>Bb<\/span>/);
-  assert.doesNotMatch(rowOf(html, 'Sample Song 3'), /<small>Key<\/small>None/);
+  // Only a real key prints, in its own case.
+  assert.match(rowOf(html, 'Sample Song 1'), /Key: <strong>Bb<\/strong><\/span>/);
+  assert.doesNotMatch(rowOf(html, 'Sample Song 3'), /<strong>None/);
 });
 
 test('both modes: songs extra-bold black, slot labels and title cards normal-weight black', () => {
@@ -153,24 +153,24 @@ test('a card with several songs lists each as an indented sub-card with its own 
   const row = rowOf(doc(), 'Sample Chained Segment');
   assert.match(row, /data-chained/);
   assert.match(row, /<span class="role segment">Sample Chained Segment<\/span><span class="count">2 items<\/span>/);
-  assert.match(row, /<ol class="subs"><li class="subcard" data-kind="song"><span class="n mono">1<\/span><svg[^]*?<span class="song">Sample Song 2<\/span><span class="key" data-song-key><small>Key<\/small>F#m<\/span><\/li><li class="subcard" data-kind="song"><span class="n mono">2<\/span><svg[^]*?<span class="song">Sample Song 3<\/span><\/li><\/ol>/);
+  assert.match(row, /<ol class="subs"><li class="subcard" data-kind="song"><span class="n mono">1<\/span><svg[^]*?<div class="body"><span class="song">Sample Song 2<\/span><span class="chords" data-song-chords><span class="k" data-song-key>Key: <strong>F#m<\/strong><\/span><\/span><\/div><\/li><li class="subcard" data-kind="song"><span class="n mono">2<\/span><svg[^]*?<span class="song">Sample Song 3<\/span><\/li><\/ol>/);
   assert.match(doc(), /\.subs \{\n  grid-column: 2 \/ -1; margin: [^;]+; padding-left: 2\.6mm;\n  border-left: 1\.5px solid var\(--rule\);/);
 });
 
 test('a song key prints only when set, and keeps its musical case whatever the text case', () => {
   const html = doc();
-  assert.match(rowOf(html, 'Sample Song 1'), /<span class="key" data-song-key><small>Key<\/small>Bb<\/span>/);
+  assert.match(rowOf(html, 'Sample Song 1'), /<span class="title">Sample Song 1<\/span><span class="chords" data-song-chords><span class="k" data-song-key>Key: <strong>Bb<\/strong><\/span><\/span>/);
   assert.match(html, /<span class="song">Sample Song 3<\/span><\/li>/, '"None" prints no key');
   assert.doesNotMatch(html, />None</);
   assert.doesNotMatch(rowOf(html, 'Sample Prayer'), /data-song-key/);
   for (const mode of ['uppercase', 'lowercase']) {
     const cased = doc({ mode });
-    assert.match(cased, /<small>Key<\/small>Bb<\/span>/, `${mode}: Bb stays Bb`);
-    assert.match(cased, /<small>Key<\/small>F#m<\/span>/, `${mode}: F#m stays F#m`);
+    assert.match(cased, /Key: <strong>Bb<\/strong>/, `${mode}: Bb stays Bb`);
+    assert.match(cased, /Key: <strong>F#m<\/strong>/, `${mode}: F#m stays F#m`);
   }
   assert.match(doc({ mode: 'uppercase' }), /<span class="title">SAMPLE SONG 1<\/span>/);
   assert.match(doc({ mode: 'lowercase' }), /<span class="title">sample song 1<\/span>/);
-  assert.match(doc(), /\.key \{[^}]*text-transform: none;/);
+  assert.match(doc(), /\.chords \{[^}]*text-transform: none;/);
 });
 
 test('an empty song slot prints its name and a write-in line', () => {
@@ -277,6 +277,8 @@ test('a print job from the window is checked: known layout, case and language; a
   assert.equal(job.paper, 'A4', 'no paper prints on A4');
   assert.equal(job.pageSize, 'A4');
   assert.equal(job.colorMode, 'color', 'no ink prints in colour');
+  assert.equal(job.showChords, true, 'the key and intro print unless the operator turned them off');
+  assert.equal(checkPrintJob({ lineup, showChords: false }).showChords, false);
   assert.equal(checkPrintJob({ lineup, colorMode: 'bw' }).colorMode, 'bw');
   assert.equal(checkPrintJob({ lineup, colorMode: 'rainbow' }).colorMode, 'color');
   assert.deepEqual(job.lineup, lineup, 'a good lineup passes through unchanged');
@@ -303,8 +305,8 @@ test('a saved PDF is offered as <Service-Title>-Lineup.pdf, safe as a Windows fi
 
 test('the preview shows this same document, in a frame that runs no script', () => {
   const dialog = read('src/planner/PrintLineup.tsx');
-  assert.match(dialog, /const html = useMemo\(\(\) => lineupDocument\(lineup, \{ layout, mode, lang, church, paper, colorMode \}\)/);
-  assert.match(dialog, /const job: LineupPrintJob = useMemo\(\(\) => \(\{ lineup, layout, mode, lang, church, paper, colorMode \}\)/, 'Print and the PDFs get the same ink');
+  assert.match(dialog, /const html = useMemo\(\(\) => lineupDocument\(lineup, \{ layout, mode, lang, church, paper, colorMode, showChords \}\)/);
+  assert.match(dialog, /const job: LineupPrintJob = useMemo\(\(\) => \(\{ lineup, layout, mode, lang, church, paper, colorMode, showChords \}\)/, 'Print and the PDFs get the same ink');
   assert.match(dialog, /readStored\(COLOR_KEY, colorModeOf, 'color'\)/, 'the ink is remembered, colour by default');
   assert.match(dialog, /srcDoc=\{html\}/);
   assert.match(dialog, /sandbox="allow-same-origin allow-modals"/);

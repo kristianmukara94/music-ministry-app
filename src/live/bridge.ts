@@ -156,7 +156,25 @@ export interface RemoteActivity {
   error: string | null;
 }
 
+/** The read-only Musicians View: its own port and its own access code, apart from the operator's two viewers. */
+export interface MusicianViewStatus {
+  enabled: boolean;
+  port: number;
+  running: boolean;
+  /** The page's address without the code, for typing by hand. Null when it is not running. */
+  page: string | null;
+  /** The address with the access code in it, for the QR code. Null when it is not running. */
+  url: string | null;
+  /** The access code. Null until the view is turned on for the first time. */
+  code: string | null;
+  devices: number;
+  deviceLimit: number;
+  clients: RemoteClient[];
+  error: string | null;
+}
+
 export interface RemoteViewStatus {
+  musician: MusicianViewStatus;
   primary: RemoteRoleStatus;
   secondary: RemoteRoleStatus;
   /** Phones across both viewers. */
@@ -186,10 +204,12 @@ export interface RemoteViewPatch {
 export interface RemoteViewApi {
   get(): Promise<RemoteViewStatus>;
   save(patch: RemoteViewPatch): Promise<RemoteViewStatus>;
+  /** Turns the Musicians View on or off, moves it to another port, or gives it a new access code (every device then needs the new one). */
+  saveMusician(patch: { enabled?: boolean; port?: number; newCode?: true }): Promise<RemoteViewStatus>;
   /** The WiFi name, address and port one viewer is served on. Reads the system, so call it on open, not on every poll. */
-  getNetworkInfo(role: RemoteRole): Promise<RemoteNetworkInfo>;
+  getNetworkInfo(role: RemoteRole | 'musician'): Promise<RemoteNetworkInfo>;
   /** Drops the phone at `ip` from a viewer; it is refused until that viewer restarts. */
-  disconnect(role: RemoteRole, ip: string): Promise<RemoteViewStatus>;
+  disconnect(role: RemoteRole | 'musician', ip: string): Promise<RemoteViewStatus>;
   /** Drops every phone and TV from both viewers. */
   disconnectAll(): Promise<RemoteViewStatus>;
   /** Serves the viewers on this adapter (null: automatic). Both restart on the new address. */
@@ -770,6 +790,8 @@ export interface LineupPrintJob {
   paper: import('../../shared/print-lineup.js').PaperSize;
   /** Coloured accents or black and white only; the paper is white either way. */
   colorMode: import('../../shared/print-lineup.js').ColorMode;
+  /** Each song's key and intro chords under its title. */
+  showChords: boolean;
 }
 
 export interface LineupPrintApi {
@@ -996,8 +1018,10 @@ const offlineLicense: LicenseApi = {
   onChanged: () => () => undefined,
 };
 
+const offlineMusician: MusicianViewStatus = { enabled: false, port: 8789, running: false, page: null, url: null, code: null, devices: 0, deviceLimit: 40, clients: [], error: null };
 const offlineRemoteView: RemoteViewApi = {
-  get: async () => ({ primary: offlineRole, secondary: offlineRole, devices: 0, deviceLimit: 20, hotspot: false, hotspotWarnAbove: 8, activity: [], adapters: [], adapter: null, address: null }),
+  saveMusician: async () => offlineError(),
+  get: async () => ({ musician: offlineMusician, primary: offlineRole, secondary: offlineRole, devices: 0, deviceLimit: 20, hotspot: false, hotspotWarnAbove: 8, activity: [], adapters: [], adapter: null, address: null }),
   save: async () => offlineError(),
   getNetworkInfo: async () => ({ kind: 'none', ssid: null, ip: null, port: null }),
   disconnect: async () => offlineError(),

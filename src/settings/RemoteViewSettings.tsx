@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Copy, ExternalLink, Eye, EyeOff, KeyRound, Shuffle, Smartphone, Tv, WifiOff, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, ExternalLink, Eye, EyeOff, KeyRound, Music, Shuffle, Smartphone, Tv, WifiOff, X } from 'lucide-react';
 import { qrDataUrl } from '../remote/qr';
 import { NO_DRAG } from '../components/appRegion';
+import { setUi } from '../state/ui';
 import { TvCastSettings } from './TvCastSettings';
 import {
   bridge,
@@ -76,7 +77,7 @@ function connectedFor(since: number, now: number): string {
   return `${Math.floor(minutes / 60)} h`;
 }
 
-function ServerPill({ name, status }: { name: string; status: RemoteRoleStatus }) {
+function ServerPill({ name, status }: { name: string; status: Pick<RemoteRoleStatus, 'running' | 'enabled' | 'port'> }) {
   const state = status.running ? 'Listening' : status.enabled ? 'Not running' : 'Off';
   const tone = status.running
     ? 'border-ok/50 bg-ok/15 text-ok'
@@ -127,6 +128,7 @@ function ConnectionsHub({ status, busy, error, warnHotspot, onChange, onError, o
         <div className="flex flex-wrap items-center gap-2">
           <ServerPill name="Primary" status={status.primary} />
           <ServerPill name="Secondary" status={status.secondary} />
+          <ServerPill name="Musicians" status={status.musician} />
         </div>
       </div>
 
@@ -148,7 +150,7 @@ function ConnectionsHub({ status, busy, error, warnHotspot, onChange, onError, o
             ))}
           </select>
           <span className="text-xs text-muted">
-            {status.address ? `Phones use ${status.address}. ` : 'No network found. '}Changing this restarts both viewers, so the addresses and QR
+            {status.address ? `Phones use ${status.address}. ` : 'No network found. '}Changing this restarts every viewer, so the addresses and QR
             codes update.
           </span>
         </label>
@@ -448,6 +450,62 @@ function ViewerCard({ role, status, busy, otherPort, otherName, onSave }: Viewer
   );
 }
 
+/** The Musicians View: on or off, and its port. Its QR code and access code are in the Remote Control drawer, where the operator hands them out. */
+function MusicianCard({ status, busy, onSave }: { status: RemoteViewStatus; busy: boolean; onSave: (patch: { enabled?: boolean; port?: number }) => void }) {
+  const viewer = status.musician;
+  const [portDraft, setPortDraft] = useState(String(viewer.port));
+  useEffect(() => setPortDraft(String(viewer.port)), [viewer.port]);
+  const port = Number(portDraft);
+  const problem = portProblem(portDraft, status.primary.port, 'Primary') ?? portProblem(portDraft, status.secondary.port, 'Secondary');
+
+  return (
+    <Card title="Musicians View (Read-Only)">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-sm text-muted">
+          For the choir and the band: the live lyrics with chords, the whole song, and the songs of the plan, on their own phones and tablets. It has no
+          controls. Each device sets its own key, capo and text size.
+        </p>
+        <Switch label="Musicians View" on={viewer.enabled} disabled={busy} onChange={(enabled) => onSave({ enabled })} />
+      </div>
+      {viewer.error && (
+        <p role="alert" className="text-sm text-danger">
+          {viewer.error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <span className="eyebrow">Port</span>
+          <div className="flex items-center gap-3">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={PORT_MIN}
+              max={PORT_MAX}
+              value={portDraft}
+              onChange={(e) => setPortDraft(e.target.value)}
+              aria-label="Musicians View port"
+              aria-invalid={!!problem}
+              style={NO_DRAG}
+              className={`${field} w-32 ${problem ? 'border-danger' : ''}`}
+            />
+            <button type="button" style={NO_DRAG} onClick={() => onSave({ port })} disabled={busy || !!problem || port === viewer.port} className={button}>
+              Save port
+            </button>
+          </div>
+          {problem && (
+            <p role="alert" className="text-xs text-danger">
+              {problem}
+            </p>
+          )}
+        </div>
+        <button type="button" style={NO_DRAG} onClick={() => setUi({ remoteOpen: true, remoteTab: 'musician' })} className={button}>
+          <Music size={14} aria-hidden /> Show QR code
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 /** Check LAN & Firewall: probes the running viewers on the selected address and explains what it found. */
 function LanCheck() {
   const [checking, setChecking] = useState(false);
@@ -514,6 +572,16 @@ export function RemoteViewSettings() {
       .finally(() => setBusy(false));
   };
 
+  const saveMusician = (patch: { enabled?: boolean; port?: number }) => {
+    setBusy(true);
+    setError(null);
+    bridge.remoteView
+      .saveMusician(patch)
+      .then(setStatus)
+      .catch((err) => setError(errorText(err)))
+      .finally(() => setBusy(false));
+  };
+
   const setAdapter = (name: string | null) => {
     setBusy(true);
     setError(null);
@@ -551,6 +619,8 @@ export function RemoteViewSettings() {
         />
       </div>
 
+      <MusicianCard status={status} busy={busy} onSave={saveMusician} />
+
       <TvCastSettings />
 
       <Card title="Who can see it">
@@ -560,6 +630,7 @@ export function RemoteViewSettings() {
           <li>Each viewer is served only on this laptop's local network address. Nothing is sent to the internet.</li>
           <li>Only the Primary viewer can change the slide (and only while the projector is not paused), or switch the Welcome Screen or Blackout on or off. The Secondary viewer has no controls.</li>
           <li>Only the live text, the item titles, and the next item are shared. The rest of the app is not.</li>
+          <li>The Musicians View needs the access code in its QR link, and has no controls. It is sent the songs of the loaded plan and the coming setlists, never the titles or words of readings, prayers and intentions.</li>
           <li>PINs are saved on this laptop in plain text. They stop casual viewing, not someone who can open the laptop's files.</li>
         </ul>
       </Card>

@@ -365,7 +365,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
   // Bumped when a song changes in Song Lyrics; the library search and the plan's song rows read the song again.
   const [lyricsRevision, setLyricsRevision] = useState(0);
   // The current title and deleted state of each song in the plan, from the library.
-  const [hymnNow, setHymnNow] = useState<Record<number, { title?: string; deleted: boolean; musicalKey?: string }>>({});
+  const [hymnNow, setHymnNow] = useState<Record<number, { title?: string; deleted: boolean; musicalKey?: string; stanzas?: Hymn['stanzas'] }>>({});
   // The Print Lineup preview, open or closed.
   const [printing, setPrinting] = useState(false);
   // The schedule form open over the editor: Edit time & language of the open plan, or Add Another Holy Mass Schedule on its day.
@@ -591,7 +591,7 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       ids.map(async (id) => {
         try {
           const hymn = await bridge.lyrics.getHymn(id);
-          return [id, hymn ? { title: hymn.title, deleted: Boolean(hymn.deletedAt), musicalKey: hymn.musicalKey } : { deleted: true }] as const;
+          return [id, hymn ? { title: hymn.title, deleted: Boolean(hymn.deletedAt), musicalKey: hymn.musicalKey, stanzas: hymn.stanzas } : { deleted: true }] as const;
         } catch {
           return null;
         }
@@ -1544,13 +1544,13 @@ export function MassPlanner({ planId, onPlanChange, onShowCalendar, onAddSchedul
       {printing && currentPlan && (
         <PrintLineupDialog
           onClose={() => setPrinting(false)}
-          // Exactly the plan as shown: its parts, filled slots in slot order and additional items in their order, with each song's key when set.
+          // Exactly the plan as shown: its parts, filled slots in slot order and additional items in their order, with each song's key and intro chords when it has them.
           lineup={massPrintLineup(shown, {
             title: currentPlan.name,
             // The day, then the Holy Mass time and language when set: "Sunday, 6 December 2026 · 6:00 AM · English".
             subtitle: [formatIsoDay(currentPlan.liturgicalDate, region), scheduleText(t, currentPlan)].filter(Boolean).join(' · '),
             lang: planLang,
-            songKey: (row) => (row.module === 'lyrics' ? hymnNow[Number(row.sourceId)]?.musicalKey : null),
+            songOf: (row) => (row.module === 'lyrics' ? hymnNow[Number(row.sourceId)] : null),
           })}
         />
       )}

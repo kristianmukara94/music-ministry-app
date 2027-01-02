@@ -358,7 +358,8 @@ function wordsOfSegments(segments) {
   const words = [[]];
   for (const { chord, text } of segments) {
     let first = true;
-    for (const part of text.split(/(?<=\s)(?=\S)/)) {
+    // Each word with the space after it. No lookbehind: the Musicians View runs this on tablets whose Safari (before 16.4) cannot read one.
+    for (const part of text.match(/\S+\s*|^\s+/g) ?? ['']) {
       words.at(-1).push({ chord: first ? chord : null, text: part });
       first = false;
       if (/\s$/.test(part)) words.push([]);

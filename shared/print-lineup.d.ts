@@ -1,4 +1,7 @@
+import type { ChordSong } from './lineup-chords.js';
 import type { TextCase } from './text-fit.js';
+
+export { songKeyLabel } from './lineup-chords.js';
 
 export type PrintLayout = 'double' | 'single';
 export const PRINT_LAYOUTS: readonly PrintLayout[];
@@ -17,14 +20,13 @@ export const COLOR_MODES: readonly ColorMode[];
 export const DEFAULT_COLOR_MODE: ColorMode;
 export function colorModeOf(value: unknown): ColorMode;
 
-/** The song's key as it prints, or null when none was set (null, "", "None", "-", "N/A" …). */
-export function songKeyLabel(key: unknown): string | null;
-
 export interface PrintItem {
   kind: 'song' | 'prayer' | 'reading' | 'other';
   title: string;
-  /** Songs only, and only when a key was set. */
+  /** Songs only: the saved key, or the likely one of a song with chords and no key. */
   key: string | null;
+  /** Songs only, and only when the song has intro chords: "G – D – Em – C". */
+  intro?: string;
 }
 
 export interface PrintEntry {
@@ -48,7 +50,7 @@ export interface PrintSection {
 }
 
 export interface PrintLineup {
-  type: 'mass' | 'pw';
+  type: 'mass' | 'pw' | 'setlist';
   title: string;
   subtitle: string;
   /** The whole lineup's runtime in minutes, or null when it has none. */
@@ -58,7 +60,7 @@ export interface PrintLineup {
 
 export function massPrintLineup(
   items: readonly { block: string; module: string; sourceId: string; label: string; slot?: string | null }[],
-  options?: { title?: string; subtitle?: string; lang?: string; songKey?: (item: { module: string; sourceId: string }) => unknown },
+  options?: { title?: string; subtitle?: string; lang?: string; songOf?: (item: { module: string; sourceId: string }) => ChordSong | null | undefined },
 ): PrintLineup;
 
 export function pwPrintLineup(
@@ -66,9 +68,20 @@ export function pwPrintLineup(
   options?: {
     title?: string;
     subtitle?: string;
-    hymns?: Readonly<Record<number, { title: string; musicalKey?: string | null; key?: string | null } | undefined>>;
+    hymns?: Readonly<Record<number, ({ title: string } & ChordSong) | undefined>>;
     noteTitle?: (id: number) => string | null | undefined;
     labels?: { pictures?: string; prayer?: string };
+  },
+): PrintLineup;
+
+export function setlistPrintLineup(
+  entries: readonly { hymnId: number; title: string; musicalKey?: string | null; deleted?: boolean | number }[],
+  options?: {
+    title?: string;
+    subtitle?: string;
+    songs?: Readonly<Record<number, ({ title: string } & ChordSong) | undefined>>;
+    /** How far the setlist's key stepper has moved a song, in semitones. */
+    semitonesOf?: (hymnId: number) => number;
   },
 ): PrintLineup;
 

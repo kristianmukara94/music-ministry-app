@@ -2,7 +2,8 @@
 // icon box, section headings with their minutes, a song card's songs as indented sub-cards). The same document is shown in the Print Lineup
 // preview (an <iframe srcdoc>), printed from a hidden window with the system Print dialog, and saved as a PDF (electron/print-lineup.js), so
 // the preview, the paper and the PDF match. It carries no script, and every word in it is escaped. Pure: the tests run it under Node.
-import { PAPER_MM, casePrintLineup, colorModeOf, copiesFor, paperSizeOf, printLayoutOf, songKeyLabel } from './print-lineup.js';
+import { PAPER_MM, casePrintLineup, colorModeOf, copiesFor, paperSizeOf, printLayoutOf } from './print-lineup.js';
+import { songKeyLabel } from './lineup-chords.js';
 import { PLANNER_LANGS, plannerT } from './planner-i18n.js';
 import { textCaseOf } from './text-fit.js';
 
@@ -92,13 +93,25 @@ function linesOf(text, size, widthPt) {
   return Math.max(1, Math.ceil(String(text ?? '').length / chars));
 }
 
+/** The size (pt) of the "Key: G · Intro: G – D" line under a song: never under 7 pt, so it reads on paper at arm's length. */
+const chordSize = (s) => Math.max(7, s.sub - 1.5);
+
+/** A song's key and intro as one line of plain text: either alone has no separator, and a song with neither has no line. */
+const chordLineOf = (item, t) =>
+  item.kind !== 'song' ? '' : [songKeyLabel(item.key) && `${t('printKey')}: ${songKeyLabel(item.key)}`, item.intro && `${t('printIntro')}: ${item.intro}`].filter(Boolean).join(' · ');
+
 /** About how tall (pt) one copy of the lineup stands at the sizes `s`, wrapping long titles. */
-function estimateHeight(lineup, layout, s, sheet) {
+function estimateHeight(lineup, layout, s, sheet, showChords) {
   const column = copyWidth(sheet, layout) * PT_PER_MM;
-  // The text beside the number, the icon box and the minutes or key.
+  // The text beside the number, the icon box and the minutes.
   const text = column - (1.55 * s.num + s.icon + 2 * 2.4 * PT_PER_MM + 46);
   const subText = text - (s.icon / 2 + 2.6 * PT_PER_MM + s.icon * 0.6 + 8 * PT_PER_MM);
   const role = s.role * 1.25;
+  // The key and intro line under a song, which wraps between chords.
+  const chords = (item, width) => {
+    const line = showChords ? chordLineOf(item, (key) => plannerT('en', key)) : '';
+    return line ? linesOf(line, chordSize(s), width) * chordSize(s) * 1.25 + 0.75 : 0;
+  };
   let h = (s.meta + 0.5) * 1.3 + 4 + linesOf(lineup.title, s.h1, column) * s.h1 * 1.12 + (s.meta * 1.25 + 3) + 24;
   if (lineup.sections.length === 0) h += s.sub * 1.3;
   for (const section of lineup.sections) {
@@ -111,10 +124,10 @@ function estimateHeight(lineup, layout, s, sheet) {
       else if (items.length === 1) {
         const size = items[0].kind === 'song' ? s.title : s.sub;
         const named = entry.name && !same(entry.name, items[0].title);
-        row = Math.max((named ? role : 0) + linesOf(items[0].title, size, text) * size * 1.17, s.icon, items[0].key ? 24 : 0);
+        row = Math.max((named ? role : 0) + linesOf(items[0].title, size, text) * size * 1.17 + chords(items[0], text), s.icon);
       } else {
         row = linesOf(entry.name, s.role, text) * role + role + 4.5;
-        for (const item of items) row += Math.max(linesOf(item.title, s.sub, subText) * s.sub * 1.17, s.icon * 0.6) + 2 * Math.max(1, s.pad * 0.6) + 2 + 2.6;
+        for (const item of items) row += Math.max(linesOf(item.title, s.sub, subText) * s.sub * 1.17 + chords(item, subText), s.icon * 0.6) + 2 * Math.max(1, s.pad * 0.6) + 2 + 2.6;
       }
       h += row + 2 * s.pad + 1;
     }
@@ -135,11 +148,11 @@ export const DENSITIES = ['roomy', 'normal', 'compact', 'dense', 'tight'];
  */
 const ROOMY_ALLOWANCE = { double: 1.1, single: 0.96 };
 
-export function fitDensity(lineup, layout, paper = 'A4') {
+export function fitDensity(lineup, layout, paper = 'A4', { showChords = true } = {}) {
   const l = printLayoutOf(layout);
   const sheet = sheetOf(l, paper);
   const room = (sheet.fill - (copiesFor(l) > 1 ? 2 * CUT_STRIP + FOOT : 0)) * PT_PER_MM * 0.98;
-  return DENSITIES.find((d) => estimateHeight(lineup, l, SIZES[l][d], sheet) <= room * (d === 'roomy' ? ROOMY_ALLOWANCE[l] : 1)) ?? 'tight';
+  return DENSITIES.find((d) => estimateHeight(lineup, l, SIZES[l][d], sheet, showChords) <= room * (d === 'roomy' ? ROOMY_ALLOWANCE[l] : 1)) ?? 'tight';
 }
 
 function styles(layout, density, mode, paper, paged, colorMode) {
@@ -249,18 +262,19 @@ ol { list-style: none; margin: 0; padding: 0; }
 .writein { display: block; height: ${s.title * 1.2}pt; border-bottom: 1px solid var(--ink); margin-right: 2mm; }
 .aside { display: flex; flex-direction: column; align-items: flex-end; gap: 0.6mm; }
 .min { font-size: ${s.role}pt; color: var(--muted); white-space: nowrap; }
-.key {
-  border: 1px solid var(--ink-2); border-radius: 4px; padding: 0.6pt 4.5pt; white-space: nowrap;
-  font-size: ${Math.max(6.5, Math.min(8.5, s.sub - 2))}pt; font-weight: 700; color: var(--ink); text-transform: none;
-}
-.key small { font-size: 0.82em; font-weight: 600; color: var(--muted); margin-right: 1.5pt; }
+/* A song's key and intro chords, under its title. Solid dark type on white with no tint to lose in a greyscale print. The line wraps between
+   chords, never inside one, and keeps its case ("Bb" in capitals is no chord). */
+.chords { font-size: ${chordSize(s)}pt; line-height: 1.25; color: #000000; text-transform: none; margin-top: 0.75pt; }
+.chords strong { font-weight: 800; }
+.chords .c, .chords .k { white-space: nowrap; }
+.chords .dot { margin: 0 3pt; font-weight: 800; }
 
 .subs {
   grid-column: 2 / -1; margin: 1mm 0 0.6mm ${s.icon / 2}pt; padding-left: 2.6mm;
   border-left: 1.5px solid var(--rule); display: flex; flex-direction: column; gap: 0.9mm;
 }
 .subcard {
-  display: grid; grid-template-columns: 1em ${Math.round(s.icon * 0.6)}pt minmax(0, 1fr) auto; column-gap: 1.6mm; align-items: center;
+  display: grid; grid-template-columns: 1em ${Math.round(s.icon * 0.6)}pt minmax(0, 1fr); column-gap: 1.6mm; align-items: center;
   border: 1px solid var(--hair); border-radius: 4px; padding: ${Math.max(1, s.pad * 0.6)}pt 2mm;
   break-inside: avoid; page-break-inside: avoid;
 }
@@ -276,7 +290,7 @@ ${ink.accents}`;
 
 /**
  * The ink of each colour mode. The paper is white in both, and every title stays solid black: colour only marks the letterhead badge,
- * the section bands, the icon boxes (amber for a song, indigo for a prayer, emerald for a reading) and the key pills. B&W is greys and
+ * the section bands, the icon boxes (amber for a song, indigo for a prayer, emerald for a reading) and the song keys. B&W is greys and
  * black alone.
  */
 const ICON_INK = { song: ['#b45309', '#fffbeb'], prayer: ['#4338ca', '#eef2ff'], reading: ['#047857', '#ecfdf5'] };
@@ -291,26 +305,33 @@ const INK = {
     bandText: '#111827',
     accents: `/* Colour mode: accents only, kept in colour where a printer would save ink. */
 .head { border-bottom-color: #111827; }
-.badge, .icon, .icon svg, .subcard svg, .key { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.badge, .icon, .icon svg, .subcard svg, .chords { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .badge { border-color: #b45309; background: #fef3c7; color: #78350f; }
 ${Object.entries(ICON_INK)
   .map(([kind, [stroke, fill]]) => `.row[data-kind="${kind}"] > .icon { border-color: ${stroke}; background: ${fill}; }\n.row[data-kind="${kind}"] > .icon svg, .subcard[data-kind="${kind}"] svg { stroke: ${stroke}; }`)
   .join('\n')}
-.key { background: #eff6ff; border: 1px solid #1d4ed8; color: #1e3a8a; font-weight: 700; }
-.key small { color: #1e3a8a; }
+.chords strong { color: #1e3a8a; }
 `,
   },
 };
 
-/** The key pill, only when a key was set; its case is kept as written (Bb, F#m). */
-function keyPill(key, label) {
-  const k = songKeyLabel(key);
-  return k ? `<span class="key" data-song-key><small>${esc(label)}</small>${esc(k)}</span>` : '';
+/**
+ * The line under a song's title: "Key: G · Intro: G – D – Em – C", or either of them alone. Nothing at all for a song with neither, and for a
+ * prayer or a reading. Each chord is a piece that never breaks, so a long intro wraps between chords.
+ */
+function chordLine(item, t) {
+  if (item.kind !== 'song') return '';
+  const k = songKeyLabel(item.key);
+  const key = k ? `<span class="k" data-song-key>${esc(t('printKey'))}: <strong>${esc(k)}</strong></span>` : '';
+  const chords = String(item.intro ?? '').split(' – ').filter(Boolean);
+  const intro = chords.length ? `<span data-song-intro>${esc(t('printIntro'))}: ${chords.map((c, i) => `<span class="c">${esc(c)}${i < chords.length - 1 ? ' –' : ''}</span>`).join(' ')}</span>` : '';
+  return key || intro ? `<span class="chords" data-song-chords>${key}${key && intro ? '<span class="dot">·</span>' : ''}${intro}</span>` : '';
 }
 
 const same = (a, b) => String(a ?? '').trim().toLocaleLowerCase() === String(b ?? '').trim().toLocaleLowerCase();
 
-function rowHtml(entry, t) {
+function rowHtml(entry, t, showChords) {
+  const chordsOf = (item) => (showChords ? chordLine(item, t) : '');
   const num = `<span class="num mono">${esc(entry.number)}</span>`;
   const icon = `<span class="icon">${iconSvg(entry.kind)}</span>`;
   const minutes = entry.minutes ? `<span class="min mono">${esc(t('printMinutes', { n: entry.minutes }))}</span>` : '';
@@ -333,12 +354,12 @@ function rowHtml(entry, t) {
     let body;
     if (item.kind === 'song') {
       // The song title is the largest word on the row; the slot's role sits above it.
-      body = `${role ? `<span class="role">${esc(role)}</span>` : ''}<span class="title">${esc(item.title)}</span>`;
+      body = `${role ? `<span class="role">${esc(role)}</span>` : ''}<span class="title">${esc(item.title)}</span>${chordsOf(item)}`;
     } else {
       // A prayer's title or a reading's reference, with the slot's role under it.
       body = `<span class="text">${esc(item.title)}</span>${role ? `<span class="under">${esc(role)}</span>` : ''}`;
     }
-    const aside = `<span class="aside">${keyPill(item.key, t('printKey'))}${minutes}</span>`;
+    const aside = `<span class="aside">${minutes}</span>`;
     return `<li class="row" data-kind="${esc(item.kind)}">${num}<span class="icon">${iconSvg(item.kind)}</span><div class="body">${body}</div>${aside}</li>`;
   }
 
@@ -346,16 +367,19 @@ function rowHtml(entry, t) {
   // The card's name is a slot label (normal weight); each song under it is bold black, a prayer or reading normal weight.
   const head = `<div class="body"><span class="role segment">${esc(entry.name)}</span><span class="count">${esc(t('printItems', { n: items.length }))}</span></div>`;
   const subs = items
-    .map(
-      (item, i) =>
-        `<li class="subcard" data-kind="${esc(item.kind)}"><span class="n mono">${i + 1}</span>${iconSvg(item.kind)}<span class="${item.kind === 'song' ? 'song' : 'text'}">${esc(item.title)}</span>${keyPill(item.key, t('printKey'))}</li>`,
-    )
+    .map((item, i) => {
+      const title = `<span class="${item.kind === 'song' ? 'song' : 'text'}">${esc(item.title)}</span>`;
+      const line = chordsOf(item);
+      return `<li class="subcard" data-kind="${esc(item.kind)}"><span class="n mono">${i + 1}</span>${iconSvg(item.kind)}${line ? `<div class="body">${title}${line}</div>` : title}</li>`;
+    })
     .join('');
   return `<li class="row" data-kind="${esc(entry.kind)}" data-chained>${num}${icon}${head}<span class="aside">${minutes}</span><ol class="subs">${subs}</ol></li>`;
 }
 
-function copyHtml(lineup, { t, church, index, copies }) {
-  const badge = t(lineup.type === 'pw' ? 'printBadgePw' : 'printBadgeMass');
+const BADGE = { pw: 'printBadgePw', setlist: 'printBadgeSetlist' };
+
+function copyHtml(lineup, { t, church, index, copies, showChords }) {
+  const badge = t(BADGE[lineup.type] ?? 'printBadgeMass');
   const meta = [lineup.subtitle ? esc(lineup.subtitle) : '', lineup.minutes ? `<span class="total">${esc(t('printTotal', { n: lineup.minutes }))}</span>` : '']
     .filter(Boolean)
     .join(' &nbsp;·&nbsp; ');
@@ -366,7 +390,7 @@ function copyHtml(lineup, { t, church, index, copies }) {
       : lineup.sections
           .map(
             (section) =>
-              `<section class="section">${section.heading || section.minutes ? `<div class="section-head"><h2>${esc(section.heading)}</h2>${section.minutes ? `<span class="mono">${esc(t('printMinutes', { n: section.minutes }))}</span>` : ''}</div>` : ''}<ol>${section.entries.map((e) => rowHtml(e, t)).join('')}</ol></section>`,
+              `<section class="section">${section.heading || section.minutes ? `<div class="section-head"><h2>${esc(section.heading)}</h2>${section.minutes ? `<span class="mono">${esc(t('printMinutes', { n: section.minutes }))}</span>` : ''}</div>` : ''}<ol>${section.entries.map((e) => rowHtml(e, t, showChords)).join('')}</ol></section>`,
           )
           .join('');
   const foot = copies > 1 ? `<footer class="foot"><span>${esc(t('printCopyOf', { n: index + 1, total: copies }))}</span></footer>` : '';
@@ -374,12 +398,12 @@ function copyHtml(lineup, { t, church, index, copies }) {
 }
 
 /**
- * The lineup as a complete HTML document. `lineup` comes from massPrintLineup or pwPrintLineup (in its original case); `mode` is the
+ * The lineup as a complete HTML document. `lineup` comes from massPrintLineup, pwPrintLineup or setlistPrintLineup (in its original case); `mode` is the
  * Planner's text case; `lang` names the labels; `church` is the parish name for the letterhead (blank leaves it out); `paper` is A4,
  * Letter or Legal, locked in by the @page rule (always portrait). `paged` lays out a lineup that runs past one page with its margins in
- * @page instead (see styles), for the PDF with page numbers.
+ * @page instead (see styles), for the PDF with page numbers. `showChords` off leaves every song's key and intro chords out.
  */
-export function lineupDocument(lineup, { layout = 'double', mode = 'original', lang = 'en', church = '', paper = 'A4', paged = false, colorMode = 'color' } = {}) {
+export function lineupDocument(lineup, { layout = 'double', mode = 'original', lang = 'en', church = '', paper = 'A4', paged = false, colorMode = 'color', showChords = true } = {}) {
   const size = paperSizeOf(paper);
   const ink = colorModeOf(colorMode);
   const l = printLayoutOf(layout);
@@ -388,8 +412,8 @@ export function lineupDocument(lineup, { layout = 'double', mode = 'original', l
   const t = (key, vars) => plannerT(language, key, vars);
   const shown = casePrintLineup(lineup, m);
   const copies = copiesFor(l);
-  const density = fitDensity(lineup, l, size);
-  const sheet = Array.from({ length: copies }, (_, index) => copyHtml(shown, { t, church: String(church ?? '').trim(), index, copies })).join('');
+  const density = fitDensity(lineup, l, size, { showChords });
+  const sheet = Array.from({ length: copies }, (_, index) => copyHtml(shown, { t, church: String(church ?? '').trim(), index, copies, showChords })).join('');
   const cut = copies > 1 ? `<span class="cut cut-top">✂ ${esc(t('printCutHere'))}</span><span class="cut cut-bottom">✂ ${esc(t('printCutHere'))}</span>` : '';
   return `<!doctype html>
 <html lang="${language === 'ceb' ? 'ceb' : language}">
@@ -420,7 +444,7 @@ export function checkPrintJob(input) {
   const raw = input?.lineup;
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sections)) throw new Error('There is no lineup to print.');
   const lineup = {
-    type: raw.type === 'pw' ? 'pw' : 'mass',
+    type: raw.type === 'pw' || raw.type === 'setlist' ? raw.type : 'mass',
     title: str(raw.title),
     subtitle: str(raw.subtitle),
     minutes: mins(raw.minutes),
@@ -437,6 +461,7 @@ export function checkPrintJob(input) {
           kind: kindOf(item?.kind),
           title: str(item?.title),
           key: item?.kind === 'song' ? songKeyLabel(str(item?.key, 12)) : null,
+          ...(item?.kind === 'song' && item.intro ? { intro: str(item.intro, 300) } : {}),
         })),
       })),
     })),
@@ -451,6 +476,7 @@ export function checkPrintJob(input) {
     church: str(input.church, 120).trim(),
     paper,
     colorMode: colorModeOf(input.colorMode),
+    showChords: input.showChords !== false,
     /** Electron's print / printToPDF pageSize: the same paper the @page rule names. */
     pageSize: paper,
     /** Every layout prints portrait, on every paper. */

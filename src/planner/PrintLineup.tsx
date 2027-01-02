@@ -14,6 +14,7 @@ import { usePlannerT } from './strings';
 const LAYOUT_KEY = 'apcc.printLineupLayout';
 const PAPER_KEY = 'apcc.printLineupPaper';
 const COLOR_KEY = 'apcc.printLineupColorMode';
+const CHORDS_KEY = 'apcc.printLineupChords';
 const MM_TO_PX = 96 / 25.4;
 /** The zoom steps of − and +; Fit fits the whole first page in the desk. */
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5];
@@ -80,10 +81,12 @@ export function PrintLineupDialog({ lineup, onClose }: { lineup: PrintLineup; on
   const [layout, setLayout] = useState<PrintLayout>(() => readStored(LAYOUT_KEY, printLayoutOf, 'double'));
   const [paper, setPaper] = useState<PaperSize>(() => readStored(PAPER_KEY, paperSizeOf, 'A4'));
   const [colorMode, setColorMode] = useState<ColorMode>(() => readStored(COLOR_KEY, colorModeOf, 'color'));
+  // On until the operator turns it off: the handout is the musicians' sheet.
+  const [showChords, setShowChords] = useState(() => readStored(CHORDS_KEY, (value) => value !== 'off', true));
   const [busy, setBusy] = useState<Busy>(null);
   const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const job: LineupPrintJob = useMemo(() => ({ lineup, layout, mode, lang, church, paper, colorMode }), [lineup, layout, mode, lang, church, paper, colorMode]);
-  const html = useMemo(() => lineupDocument(lineup, { layout, mode, lang, church, paper, colorMode }), [lineup, layout, mode, lang, church, paper, colorMode]);
+  const job: LineupPrintJob = useMemo(() => ({ lineup, layout, mode, lang, church, paper, colorMode, showChords }), [lineup, layout, mode, lang, church, paper, colorMode, showChords]);
+  const html = useMemo(() => lineupDocument(lineup, { layout, mode, lang, church, paper, colorMode, showChords }), [lineup, layout, mode, lang, church, paper, colorMode, showChords]);
 
   // The paper is drawn at its real size (mm at 96 dpi) and scaled: to fit the whole first page in the desk, or to a chosen zoom.
   const frame = useRef<HTMLIFrameElement>(null);
@@ -177,6 +180,10 @@ export function PrintLineupDialog({ lineup, onClose }: { lineup: PrintLineup; on
     setColorMode(next);
     writeStored(COLOR_KEY, next);
   };
+  const pickShowChords = (on: boolean) => {
+    setShowChords(on);
+    writeStored(CHORDS_KEY, on ? 'on' : 'off');
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm" data-print-lineup-backdrop>
@@ -245,6 +252,13 @@ export function PrintLineupDialog({ lineup, onClose }: { lineup: PrintLineup; on
                 onChange={setMode}
                 labels={{ group: t('textCase'), original: t('textCaseOriginal'), uppercase: t('textCaseUpper'), lowercase: t('textCaseLower') }}
               />
+              <label
+                title={t('printShowChordsHint')}
+                className="no-drag flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-fg/15 bg-panel-2 px-3 text-xs font-bold text-fg/85 transition hover:bg-fg/10 hover:text-fg has-focus-visible:ring-2 has-focus-visible:ring-accent/60"
+              >
+                <input type="checkbox" checked={showChords} onChange={(e) => pickShowChords(e.target.checked)} data-print-chords className="size-4 shrink-0 accent-accent" />
+                {t('printShowChords')}
+              </label>
             </div>
             {DIVIDER}
             <div role="group" aria-label={t('printZoom')} className="flex shrink-0 items-center gap-2" data-print-zoom>

@@ -28,7 +28,7 @@ export const PAGE: Readonly<Record<PrintLayout, PrintPage>>;
 export function pageSizeRule(layout: PrintLayout | string, paper?: PaperSize | string): string;
 
 export const DENSITIES: readonly string[];
-export function fitDensity(lineup: PrintLineup, layout: PrintLayout | string, paper?: PaperSize | string): string;
+export function fitDensity(lineup: PrintLineup, layout: PrintLayout | string, paper?: PaperSize | string, options?: { showChords?: boolean }): string;
 
 /** A monochrome line icon for a row: a cross, a note, an open book or a screen. */
 export function iconSvg(kind: string): string;
@@ -36,7 +36,7 @@ export function iconSvg(kind: string): string;
 /** The lineup as a standalone white-paper HTML document: the preview, the printed page and the PDF. */
 export function lineupDocument(
   lineup: PrintLineup,
-  options?: { layout?: PrintLayout | string; mode?: string; lang?: string; church?: string; paper?: PaperSize | string; paged?: boolean; colorMode?: ColorMode | string },
+  options?: { layout?: PrintLayout | string; mode?: string; lang?: string; church?: string; paper?: PaperSize | string; paged?: boolean; colorMode?: ColorMode | string; /** Off leaves every song's key and intro chords out. */ showChords?: boolean },
 ): string;
 
 export interface CheckedPrintJob {
@@ -47,6 +47,7 @@ export interface CheckedPrintJob {
   church: string;
   paper: PaperSize;
   colorMode: ColorMode;
+  showChords: boolean;
   /** The same paper, as Electron's print / printToPDF pageSize. */
   pageSize: PaperSize;
   landscape: boolean;

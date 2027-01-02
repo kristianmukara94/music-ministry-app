@@ -4,6 +4,9 @@ import { MASS_SECTIONS, additionalIn, indexOfSlot, slotById, slotsOfSection } fr
 import { sectionTitle, slotLabel } from './mass-language.js';
 import { applyTextCase } from './text-fit.js';
 import { runtimeOf } from './pw.js';
+import { extractLineupChordInfo, songKeyLabel } from './lineup-chords.js';
+
+export { songKeyLabel };
 
 /** How many copies go on one sheet: two side by side (the default, to save paper), or one across the full width. */
 export const PRINT_LAYOUTS = ['double', 'single'];
@@ -45,17 +48,10 @@ export function colorModeOf(value) {
   return COLOR_MODES.includes(value) ? value : DEFAULT_COLOR_MODE;
 }
 
-/** Key values that mean "no key was set": printed as nothing at all, never as an empty badge or a dash. */
-const NO_KEY = new Set(['', 'none', 'n/a', 'na', '-', '--', '—', '–', 'null', 'undefined']);
-
-/**
- * A song's musical key as it should print, or null when no key was set. A key is printed only when the operator entered one when adding or
- * editing the song: null, undefined, an empty string, "None", "-", "N/A" and the like all print nothing.
- */
-export function songKeyLabel(key) {
-  if (key == null) return null;
-  const text = String(key).trim();
-  return NO_KEY.has(text.toLowerCase()) ? null : text;
+/** One song on a handout, with its key and intro chords when it has them. */
+function songItem(title, song, options) {
+  const info = extractLineupChordInfo(song, options);
+  return { kind: 'song', title, key: info?.key ?? null, ...(info?.intro ? { intro: info.intro } : {}) };
 }
 
 /** A plan item's kind on the handout. */
@@ -71,14 +67,16 @@ function kindOfModule(module) {
  * slots in slot order, each named and numbered as on screen, then the part's additional items in their order. Empty slots are left out, and so
  * is a part with nothing in it.
  *
- * `items` are the plan's rows as the Planner shows them (current song titles laid over). `songKey(item)` gives a song row's saved key, or
- * anything songKeyLabel reads as unset. `lang` is the plan's language ('en', 'tl', 'ceb'), for the part and slot names.
+ * `items` are the plan's rows as the Planner shows them (current song titles laid over). `songOf(item)` gives a song row's song as the
+ * library holds it (its key and stanzas), or nothing when it is not loaded. `lang` is the plan's language ('en', 'tl', 'ceb'), for the part
+ * and slot names.
  */
-export function massPrintLineup(items, { title = '', subtitle = '', lang = 'en', songKey = () => null } = {}) {
+export function massPrintLineup(items, { title = '', subtitle = '', lang = 'en', songOf = () => null } = {}) {
   const list = Array.isArray(items) ? items : [];
   const itemOf = (row) => {
     const kind = kindOfModule(row.module);
-    return { kind, title: String(row.label ?? ''), key: kind === 'song' ? songKeyLabel(songKey(row)) : null };
+    const name = String(row.label ?? '');
+    return kind === 'song' ? songItem(name, songOf(row)) : { kind, title: name, key: null };
   };
   const sections = [];
   for (const section of MASS_SECTIONS) {
@@ -120,7 +118,8 @@ const pad2 = (n) => String(n).padStart(2, '0');
  * them (01, 02 …), and each card's items in the order the card plays them: its first item (a prayer or a reading; a title card adds nothing),
  * its songs in sung order, then its chain of prayers, readings and slides. A group with no cards is left out.
  *
- * `hymns` maps a song id to at least `{ title, musicalKey }`; a song not loaded is left out rather than printed as a number. `noteTitle(id)`
+ * `hymns` maps a song id to at least `{ title, musicalKey }`, and to its stanzas for its intro chords; a song not loaded is left out rather than
+ * printed as a number. `noteTitle(id)`
  * gives a prayer's title. `labels.pictures` names a slides item ("{n}" is the slide count).
  */
 export function pwPrintLineup(session, { title = '', subtitle = '', hymns = {}, noteTitle = () => null, labels = {} } = {}) {
@@ -139,7 +138,7 @@ export function pwPrintLineup(session, { title = '', subtitle = '', hymns = {}, 
     for (const id of c.hymnIds ?? []) {
       const hymn = hymns?.[id];
       if (!hymn || typeof hymn.title !== 'string' || !hymn.title.trim()) continue;
-      out.push({ kind: 'song', title: hymn.title, key: songKeyLabel(hymn.musicalKey ?? hymn.key) });
+      out.push(songItem(hymn.title, hymn));
     }
     for (const item of c.more ?? []) {
       if (item.kind === 'prayer') {
@@ -181,8 +180,23 @@ export function pwPrintLineup(session, { title = '', subtitle = '', hymns = {}, 
 }
 
 /**
+ * A Song Lyrics setlist as a handout: its songs in order, numbered as the setlist numbers them. `entries` are the setlist's rows; a deleted song
+ * is left out and the others keep their numbers. `songs` maps a song id to the song as the library holds it, and `semitonesOf(id)` says how far
+ * the key stepper has moved it in this setlist, so the key and the intro print in the key the setlist is played in.
+ */
+export function setlistPrintLineup(entries, { title = '', subtitle = '', songs = {}, semitonesOf = () => 0 } = {}) {
+  const rows = (Array.isArray(entries) ? entries : []).flatMap((entry, index) => {
+    if (entry.deleted) return [];
+    const song = songs?.[entry.hymnId];
+    const item = songItem(String(song?.title ?? entry.title ?? ''), song ?? entry, { semitones: semitonesOf(entry.hymnId) });
+    return [{ number: pad2(index + 1), name: '', kind: 'song', minutes: null, writeIn: false, items: [item] }];
+  });
+  return { type: 'setlist', title, subtitle, minutes: null, sections: rows.length ? [{ heading: '', minutes: null, entries: rows }] : [] };
+}
+
+/**
  * The handout with its words in the Planner's text case: the title, the part and group headings, the slot and card names, and every item's
- * title. A song's key is left as written ("Bb" and "F#m" mean something different in capitals).
+ * title. A song's key and intro chords are left as written ("Bb" and "F#m" mean something different in capitals).
  */
 export function casePrintLineup(lineup, mode) {
   const c = (s) => applyTextCase(s, mode);

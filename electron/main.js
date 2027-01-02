@@ -11,6 +11,7 @@ import { createActivityLog, diagnosticsText, planRunEntry, songRunEntry, themeEn
 import { paintedTheme, withThemeParam } from '../shared/theme-catalog.js';
 import { createPlanSync } from './plan-sync.js';
 import { createPlanSyncStore } from './plan-sync-store.js';
+import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -61,6 +62,9 @@ import dgram from 'node:dgram';
 import { createDiscovery } from './tv-cast-discovery.js';
 import { createTvCastManager, isFeed } from './tv-cast-manager.js';
 import { createRemoteViewServer, firewallState, localNetworkAddress as pickNetworkAddress, networkAdapters, networkInfo, probePort } from './remote-view-server.js';
+import { createMusicianServer } from './musician-server.js';
+import { createMusicianLibrary } from './musician-library.js';
+import { MUSICIAN_DEVICE_LIMIT, musicianCode, musicianSnapshot, newMusicianCode, sanitizeMusicianView, validateMusicianPatch } from '../shared/musician-view.js';
 import { lanVerdict } from '../shared/remote-view-ui.js';
 import { mediaFileFor, slideFileFor } from './protocol.js';
 import {
@@ -571,6 +575,11 @@ function localNetworkAddress() {
 
 const REMOTE_NO_NETWORK ='No WiFi or local network was found. Connect this laptop to the same WiFi as the phones. The page starts by itself once a network is found.';
 const ACTIVITY_LIMIT = 30;
+/** Whether `code` is the Musicians View's access code. The operator's viewers refuse it, so a musician's link never controls anything. */
+function isMusicianCode(code) {
+  const given = musicianCode(code);
+  return given !== null && given === readConfig(app.getPath('userData')).musician_view.token;
+}
 /** The two viewers' pages. Each is its own server on its own port: Primary controls the output, Secondary only watches. */
 const remoteViews = {
   primary: createRemoteViewServer({
@@ -582,11 +591,20 @@ const remoteViews = {
     slideFile: slideFileFor,
     // The TV page's port, from the saved Secondary viewer settings, so the helper page links to the right address.
     tvPort: () => readConfig(app.getPath('userData')).remote_view.secondary.port,
+    isMusicianCode,
   }),
-  secondary: createRemoteViewServer({ distDir: path.join(appDir, '../dist'), role: 'secondary', isExpired: () => licenseManager.isExpired(), canConnect: canAcceptPhone, mediaFile: mediaFileFor, slideFile: slideFileFor }),
+  secondary: createRemoteViewServer({ distDir: path.join(appDir, '../dist'), role: 'secondary', isExpired: () => licenseManager.isExpired(), canConnect: canAcceptPhone, mediaFile: mediaFileFor, slideFile: slideFileFor, isMusicianCode }),
 };
+/** What the Musicians View reads songs and lineups from. Null until the database is open. */
+let musicianLibrary = null;
+/** The Musicians View: read-only, for the choir and the band, on a third port with an access code of its own. */
+const musicianView = createMusicianServer({
+  distDir: path.join(appDir, '../dist'),
+  song: (id) => musicianLibrary?.song(id) ?? null,
+  isExpired: () => licenseManager.isExpired(),
+});
 // Why each viewer is not running when it is turned on. Null when it runs, or when it is off.
-const remoteViewErrors = { primary: null, secondary: null };
+const remoteViewErrors = { primary: null, secondary: null, musician: null };
 // Control actions phones have sent, newest last. Kept for the session only, so the operator can see who changed the slide.
 const remoteActivity = [];
 
@@ -653,12 +671,42 @@ async function syncRemoteViewRole(role, wanted, address) {
   if (result.ok) view.push(snapshotFor(role, state));
 }
 
-/** Brings both viewers in line with the saved settings. Each one is checked on its own. */
+/** Makes the Musicians View match its settings, by the same rules as the operator's viewers. */
+async function syncMusicianView(wanted, address) {
+  if (musicianView.running() && (!wanted.enabled || musicianView.address() !== address)) await musicianView.stop();
+  remoteViewErrors.musician = null;
+  if (!wanted.enabled || musicianView.running()) return;
+  const result = address ? await musicianView.start({ host: address, port: wanted.port, token: wanted.token }) : { ok: false, error: REMOTE_NO_NETWORK };
+  if (!result.ok) remoteViewErrors.musician = result.error;
+  else pushMusicians();
+}
+
+let musicianPush = null;
+/**
+ * Sends the live song, with its chords, to the musicians' devices. It runs after everything the congregation sees has been sent, once for
+ * any number of changes together, and a failure here stops at a line in the log: the projector never waits for it.
+ */
+function pushMusicians() {
+  if (musicianPush || !musicianLibrary || !musicianView.running()) return;
+  musicianPush = setImmediate(() => {
+    musicianPush = null;
+    try {
+      musicianView.push(musicianSnapshot(state, musicianLibrary));
+    } catch (err) {
+      console.warn(`[musicians view] The live song could not be sent: ${err.message}`);
+    }
+  });
+}
+// A song added to the plan or the setlist while nothing moves on the projector still reaches the song list.
+setInterval(pushMusicians, 10_000).unref();
+
+/** Brings every viewer in line with the saved settings. Each one is checked on its own. */
 async function syncRemoteView() {
-  const config = readConfig(app.getPath('userData')).remote_view;
-  const anyOn = REMOTE_ROLES.some((role) => config[role].enabled);
+  const { remote_view: config, musician_view: musician } = readConfig(app.getPath('userData'));
+  const anyOn = musician.enabled || REMOTE_ROLES.some((role) => config[role].enabled);
   const address = anyOn ? localNetworkAddress() : null;
   for (const role of REMOTE_ROLES) await syncRemoteViewRole(role, config[role], address);
+  await syncMusicianView(musician, address);
   // apccmma.local is answered while the TV page is up, so a TV browser can open it without typing numbers.
   if (remoteViews.secondary.running()) void tvDiscovery.startHostnameResponder();
   else tvDiscovery.stopHostnameResponder();
@@ -680,11 +728,30 @@ function remoteViewRoleStatus(role, wanted) {
   };
 }
 
-/** What the Remote view settings show, for both viewers, the device counts, and the activity list. */
-function remoteViewStatus() {
-  const config = readConfig(app.getPath('userData')).remote_view;
-  const address = remoteViews.primary.address() ?? remoteViews.secondary.address();
+/** The Musicians View's status for the Remote drawer, with the access code for its QR link: the operator hands it out. */
+function musicianViewStatus({ enabled, port, token }) {
+  const running = musicianView.running();
+  const page = running ? `http://${musicianView.address()}:${musicianView.port()}/musician` : null;
   return {
+    enabled,
+    port,
+    running,
+    page,
+    url: page && `${page}?k=${token}`,
+    code: token,
+    devices: musicianView.devices(),
+    deviceLimit: MUSICIAN_DEVICE_LIMIT,
+    clients: musicianView.clients(),
+    error: remoteViewErrors.musician,
+  };
+}
+
+/** What the Remote view settings show, for every viewer, the device counts, and the activity list. */
+function remoteViewStatus() {
+  const { remote_view: config, musician_view: musician } = readConfig(app.getPath('userData'));
+  const address = remoteViews.primary.address() ?? remoteViews.secondary.address() ?? musicianView.address();
+  return {
+    musician: musicianViewStatus(musician),
     primary: remoteViewRoleStatus('primary', config.primary),
     secondary: remoteViewRoleStatus('secondary', config.secondary),
     devices: phonesConnected(),
@@ -703,7 +770,7 @@ function remoteViewStatus() {
 function stopRemoteViews() {
   // The TV cast stops with the viewers: its TVs are told to stop, its picture server and name responder close.
   tvDiscovery.close();
-  return Promise.all([...REMOTE_ROLES.map((role) => remoteViews[role].stop()), tvCast.shutdown()]);
+  return Promise.all([...REMOTE_ROLES.map((role) => remoteViews[role].stop()), musicianView.stop(), tvCast.shutdown()]);
 }
 
 
@@ -843,6 +910,7 @@ function broadcast() {
     if (!win.isDestroyed()) win.webContents.send('live:state', state);
   }
   tvCast.frameChanged();
+  pushMusicians();
 }
 
 /** Saves which plan is loaded and where the operator is in it. A failed write is logged, not fatal. */
@@ -1286,6 +1354,8 @@ ipcMain.handle('library:import', (_event, choices) => {
   const summary = applyImport(announcements.db, data, choices ?? {});
   // Holy Mass Order words may have come in: every window reloads them, so the planner and Go Live use them at once.
   announceMassOrderChange();
+  musicianLibrary?.changed();
+  pushMusicians();
   return summary;
 });
 
@@ -1538,6 +1608,7 @@ ipcMain.handle('remoteView:save', async (_event, patch) => {
   const userData = app.getPath('userData');
   const current = sanitizeRemoteView(readConfig(userData).remote_view);
   validateRemoteViewPatch(patch ?? {}, current);
+  if (patch.port === readConfig(userData).musician_view.port) throw new Error('The Musicians View already uses that port.');
   const { role, ...changes } = patch;
   const merged = sanitizeRemoteView({ ...current, [role]: { ...current[role], ...changes } });
   writeConfig(userData, { remote_view: merged });
@@ -1547,11 +1618,30 @@ ipcMain.handle('remoteView:save', async (_event, patch) => {
 });
 
 /**
+ * Saves the Musicians View's on/off or port, or gives it a new access code (`newCode`). The page restarts, so after a new code every device has to
+ * scan or type it again. The first time it is turned on it gets its code.
+ */
+ipcMain.handle('remoteView:saveMusician', async (_event, patch) => {
+  const userData = app.getPath('userData');
+  const { remote_view: viewers, musician_view: current } = readConfig(userData);
+  validateMusicianPatch(patch, viewers);
+  const { enabled = current.enabled, port = current.port, newCode } = patch;
+  const token = newCode === true || (enabled && !current.token) ? newMusicianCode((max) => randomInt(max)) : current.token;
+  writeConfig(userData, { musician_view: sanitizeMusicianView({ enabled, port, token }) });
+  await musicianView.stop();
+  await syncRemoteView();
+  return remoteViewStatus();
+});
+
+/** The server of a viewer named by the window: the two operator viewers, or the Musicians View. Null for anything else. */
+const viewerNamed = (role) => (role === 'musician' ? musicianView : REMOTE_ROLES.includes(role) ? remoteViews[role] : null);
+
+/**
  * The network one viewer is served on: the laptop's address, the viewer's port, and the WiFi name when the laptop is on WiFi. The WiFi name
  * is read from the system, so it is asked for when the drawer opens or the address changes, not on every status poll.
  */
 ipcMain.handle('remoteView:getNetworkInfo', async (_event, role) => {
-  const view = remoteViews[REMOTE_ROLES.includes(role) ? role : 'primary'];
+  const view = viewerNamed(role) ?? remoteViews.primary;
   const address = view.address() ?? localNetworkAddress();
   const info = await networkInfo(address);
   return { ...info, port: view.port() };
@@ -1560,17 +1650,18 @@ ipcMain.handle('remoteView:getNetworkInfo', async (_event, role) => {
 /** Drops one phone from a viewer. It cannot reconnect to that viewer until the viewer restarts. */
 ipcMain.handle('remoteView:disconnect', async (_event, request) => {
   const { role, ip } = request ?? {};
-  if (!REMOTE_ROLES.includes(role)) throw new Error('Choose the Primary or the Secondary viewer.');
+  const view = viewerNamed(role);
+  if (!view) throw new Error('Choose the Primary or the Secondary viewer.');
   if (typeof ip !== 'string' || !ip || ip.length > 64) throw new Error('That phone was not found.');
-  remoteViews[role].disconnect(ip);
+  view.disconnect(ip);
   return remoteViewStatus();
 });
 
-/** Chooses the network adapter the viewers are served on (null: automatic). Both viewers restart on the new address, so their phones reconnect. */
+/** Chooses the network adapter the viewers are served on (null: automatic). Every viewer restarts on the new address, so their phones reconnect. */
 ipcMain.handle('remoteView:setAdapter', async (_event, name) => {
   if (name !== null && !networkAdapters().some((a) => a.name === name)) throw new Error('That network adapter is not available.');
   writeConfig(app.getPath('userData'), { remote_adapter: name });
-  await Promise.all(REMOTE_ROLES.map((role) => remoteViews[role].stop()));
+  await Promise.all([...REMOTE_ROLES.map((role) => remoteViews[role].stop()), musicianView.stop()]);
   await syncRemoteView();
   return remoteViewStatus();
 });
@@ -1594,11 +1685,11 @@ ipcMain.handle('remoteView:open', async (_event, request) => {
 
 /** Probes each running viewer on the laptop's LAN address and reads the Windows Firewall state, then explains the result. */
 ipcMain.handle('remoteView:checkLan', async () => {
-  const ip = remoteViews.primary.address() ?? remoteViews.secondary.address() ?? localNetworkAddress();
-  const names = { primary: 'Primary', secondary: 'Secondary' };
+  const ip = remoteViews.primary.address() ?? remoteViews.secondary.address() ?? musicianView.address() ?? localNetworkAddress();
+  const names = { primary: 'Primary', secondary: 'Secondary', musician: 'Musicians' };
   const viewers = [];
-  for (const role of REMOTE_ROLES) {
-    const view = remoteViews[role];
+  for (const role of [...REMOTE_ROLES, 'musician']) {
+    const view = viewerNamed(role);
     if (!view.running()) continue;
     const probe = await probePort(view.address(), view.port());
     viewers.push({ name: names[role], port: view.port(), listening: probe.ok, devices: view.devices() });
@@ -2059,9 +2150,11 @@ app.whenReady().then(() => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) win.webContents.send('lyrics:changed', id);
       }
+      musicianLibrary?.changed();
+      pushMusicians();
     },
   };
-  setupLyrics(announcements.db, hymnEvents);
+  const lyricsService = setupLyrics(announcements.db, hymnEvents);
   setupSongBundle(announcements.db, hymnEvents);
   // Hymns deleted more than 30 days ago are removed from this laptop, at start and then once a day. Local only: nothing is sent.
   const purgeRecycled = () => {
@@ -2118,6 +2211,8 @@ app.whenReady().then(() => {
   const planService = setupMassPlans(announcements.db);
   setupCalendarNotes(announcements.db);
   const pwService = setupPwSessions(announcements.db);
+  // Read-only, and only for the laptop's own network: the Musicians View's chords never go through the cloud sync.
+  musicianLibrary = createMusicianLibrary({ lyrics: lyricsService, plans: planService, praise: pwService });
   setupPlanAppearance(announcements.db);
   // Annual Planner Cleanup: its cloud deletions (tombstones) are sent at once, so the website drops the plans without waiting for the next sync.
   setupPlannerCleanup(announcements.db, { afterDelete: (result) => result.deletedFromCloud && planSync?.runOnce('cleanup') });

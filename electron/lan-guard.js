@@ -25,6 +25,17 @@ export function hostAllowed(hostHeader, { hostname = os.hostname() } = {}) {
   return name === 'localhost' || name === 'apccmma.local' || (own !== '' && (name === own || name === `${own}.local`));
 }
 
+/** The Musicians View access code a request carries: `?k=` in the address (the QR link and the live feed), or the X-Musician-Key header. */
+export function musicianKeyOf(req) {
+  const header = req.headers['x-musician-key'];
+  if (typeof header === 'string' && header) return header;
+  try {
+    return new URL(req.url ?? '/', 'http://localhost').searchParams.get('k');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sends a file stream to a response. A plain `pipe` leaves the file open when the phone goes away, which a TV page does at every seek, and an
  * error on the file would stop the whole app. Here the file is closed either way, and a read that fails only ends that one response.

@@ -812,4 +812,5 @@ export function setupLyrics(db, options = {}) {
   handle('renameSongCategory', (id, input) => service.renameSongCategory(Number(id), input));
   handle('deleteSongCategory', (id) => service.deleteSongCategory(Number(id)));
   handle('saveSetlist', (id, hymnIds) => service.saveSetlist(Number(id), hymnIds));
+  return service;
 }

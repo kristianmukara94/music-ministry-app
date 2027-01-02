@@ -89,7 +89,7 @@ test('Print… lays the lineup out in a hidden, sandboxed window and opens the s
   const html = decodeURIComponent(win.loaded.replace(/^data:text\/html;charset=utf-8,/, ''));
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /<span class="parish">Sample Parish<\/span>/);
-  assert.match(html, /<small>Key<\/small>Bb<\/span>/);
+  assert.match(html, /Key: <strong>Bb<\/strong>/);
   assert.match(html, /data-write-in/);
   assert.match(win.scripts[0], /document\.fonts\.ready/, 'printing waits for the fonts');
   assert.deepEqual(win.printCalls, [{ silent: false, printBackground: true, landscape: false, pageSize: 'A4' }], 'the Print dialog opens on Portrait and A4');

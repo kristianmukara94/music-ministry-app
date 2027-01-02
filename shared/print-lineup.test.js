@@ -103,7 +103,7 @@ const plan = [
 const keys = { 1: 'G', 2: 'N/A' };
 
 test('Holy Mass: parts in Mass order, filled slots in slot order, then the part\'s additional items in their order', () => {
-  const out = massPrintLineup(plan, { title: 'Sample Plan', lang: 'en', songKey: (row) => keys[row.sourceId] });
+  const out = massPrintLineup(plan, { title: 'Sample Plan', lang: 'en', songOf: (row) => ({ musicalKey: keys[row.sourceId] }) });
   assert.equal(out.sections.length, 2, 'parts with nothing in them are left out');
   const [intro, word] = out.sections;
   assert.deepEqual(intro.entries.map((e) => e.items[0].title), ['Sample Song 1', 'Sample Song 2', 'Sample Prayer', 'Sample Segment']);
@@ -116,7 +116,7 @@ test('Holy Mass: parts in Mass order, filled slots in slot order, then the part\
 });
 
 test('Holy Mass: a song key prints when set and is omitted when unset', () => {
-  const out = massPrintLineup(plan, { songKey: (row) => keys[row.sourceId] });
+  const out = massPrintLineup(plan, { songOf: (row) => ({ musicalKey: keys[row.sourceId] }) });
   const items = out.sections[0].entries.map((e) => e.items[0]);
   assert.equal(items[0].key, 'G');
   assert.equal(items[1].key, null, '"N/A" prints nothing');
@@ -175,11 +175,14 @@ test('the handout follows the Planner text case, and a song key keeps its own ca
   assert.equal(withKey.sections[0].entries[0].items[0].key, 'Bb');
 });
 
-test('both planners have a Print Lineup button that prints their own arrangement', () => {
+test('both planners and the Song Lyrics setlist have a print button that prints their own arrangement', () => {
+  const songs = read('src/lyrics/SongLyrics.tsx');
+  assert.match(songs, /lineup=\{setlistPrintLineup\(entries, \{/);
+  assert.match(songs, /semitonesOf: \(id\) => transpose\[transposeId\(setlistId, id\)\] \?\? 0,/, 'a setlist prints in the key its stepper shows');
   const mass = read('src/planner/MassPlanner.tsx');
   assert.match(mass, /<PrintLineupButton onClick=\{\(\) => setPrinting\(true\)\}/);
   assert.match(mass, /lineup=\{massPrintLineup\(shown, \{/, 'the Holy Mass handout is built from the rows as shown');
-  assert.match(mass, /songKey: \(row\) => \(row\.module === 'lyrics' \? hymnNow\[Number\(row\.sourceId\)\]\?\.musicalKey : null\)/);
+  assert.match(mass, /songOf: \(row\) => \(row\.module === 'lyrics' \? hymnNow\[Number\(row\.sourceId\)\] : null\)/);
   const pw = read('src/praise-worship/PlanView.tsx');
   assert.match(pw, /<PrintLineupButton onClick=\{\(\) => setPrinting\(true\)\} \/>/);
   assert.match(pw, /lineup=\{pwPrintLineup\(session, \{/);
@@ -188,7 +191,7 @@ test('both planners have a Print Lineup button that prints their own arrangement
 test('the print labels are in English, Tagalog and Cebuano', () => {
   const keys = ['printLineup', 'printCopiesDouble', 'printCopiesSingle', 'printPortrait', 'printLayout', 'printNow', 'printNowHint', 'printSavePdf',
     'printSavePdfHint', 'printCutHere', 'printCopyOf', 'printBadgeMass', 'printBadgePw', 'printMinutes', 'printItems', 'printTotal', 'printSaved', 'printFailed',
-    'printWorking', 'printPage', 'printKey', 'printEmpty', 'printClose'];
+    'printWorking', 'printPage', 'printKey', 'printIntro', 'printShowChords', 'printShowChordsHint', 'printBadgeSetlist', 'printEmpty', 'printClose'];
   for (const key of keys) {
     const en = plannerT('en', key);
     assert.notEqual(en, key, `${key} has English`);

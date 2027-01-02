@@ -371,6 +371,7 @@ contextBridge.exposeInMainWorld('apcc', {
   remoteView: {
     get: () => ipcRenderer.invoke('remoteView:get'),
     save: (patch) => ipcRenderer.invoke('remoteView:save', patch),
+    saveMusician: (patch) => ipcRenderer.invoke('remoteView:saveMusician', patch),
     getNetworkInfo: (role) => ipcRenderer.invoke('remoteView:getNetworkInfo', role),
     disconnect: (role, ip) => ipcRenderer.invoke('remoteView:disconnect', { role, ip }),
     disconnectAll: () => ipcRenderer.invoke('remoteView:disconnectAll'),

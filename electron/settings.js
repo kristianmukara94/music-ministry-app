@@ -116,8 +116,9 @@ export function createSettingsService({
 
     get() {
       const config = readConfig(userData);
-      // The Remote view PINs stay in the main process. The settings page is only told whether one is set (remoteView:get).
-      const { remote_view: _remoteView, ...shown } = config;
+      // The Remote view PINs stay in the main process. The settings page is only told whether one is set (remoteView:get). The Musicians View's
+      // access code comes with the drawer's own status, for its QR code.
+      const { remote_view: _remoteView, musician_view: _musicianView, ...shown } = config;
       return {
         config: shown,
         databasePath: resolveDatabasePath(userData, config),

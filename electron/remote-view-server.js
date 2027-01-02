@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { REMOTE_VIEW_PORTS, snapshotForRole } from '../shared/remote-view.js';
 import { MIME_BY_EXT, rangeResponse } from './media-range.js';
-import { hostAllowed, isPrivateAddress, sendStream } from './lan-guard.js';
+import { hostAllowed, isPrivateAddress, musicianKeyOf, sendStream } from './lan-guard.js';
 
 /** Live pages one address may hold open. The device limit counts addresses, so without this one phone could open any number of connections. */
 const MAX_PAGES_PER_DEVICE = 8;
@@ -208,9 +208,10 @@ export function deviceLabel(userAgent = '') {
  * Serves one phone page for Remote view, on one port. `role` is fixed when the server is made: `primary` also accepts
  * control requests, and `secondary` never does. The role is checked here on the server, so a crafted request to the
  * Secondary port is refused whatever the page sends. `/api/remote/stream` sends the live screen as the laptop changes it.
- * When a PIN is set, every route needs an unlocked session, and each viewer has its own session cookie.
+ * When a PIN is set, every route needs an unlocked session, and each viewer has its own session cookie. `isMusicianCode` knows the access code of
+ * the read-only Musicians View: a request that carries it is refused here, whatever it asks for.
  */
-export function createRemoteViewServer({ distDir, role = 'primary', isExpired = () => false, canConnect = () => true, onControl = () => ({ ok: false, status: 409, error: 'Control is not set up.' }), mediaFile = () => null, slideFile = () => null, tvPort = () => REMOTE_VIEW_PORTS.secondary }) {
+export function createRemoteViewServer({ distDir, role = 'primary', isExpired = () => false, canConnect = () => true, onControl = () => ({ ok: false, status: 409, error: 'Control is not set up.' }), mediaFile = () => null, slideFile = () => null, tvPort = () => REMOTE_VIEW_PORTS.secondary, isMusicianCode = () => false }) {
   let server = null;
   let bound = null;
   let starting = null;
@@ -475,6 +476,7 @@ export function createRemoteViewServer({ distDir, role = 'primary', isExpired = 
     }
     // A phone the operator disconnected gets nothing more from this page until it restarts.
     if (blocked.has(clientIp(req))) return sendJson(res, 403, { ok: false, error: 'This phone was disconnected by the operator.' });
+    if (pathname.startsWith('/api/remote/') && isMusicianCode(musicianKeyOf(req))) return sendJson(res, 403, { ok: false, error: 'This code is for the Musicians View, which is read-only.' });
     if (pathname.startsWith('/api/remote/media/')) return media(req, res, pathname);
     // A picture slide (a PowerPoint's slide) for either viewer. Only an Announcements slide id is accepted, never a path.
     if (pathname.startsWith('/api/remote/slide/')) return media(req, res, pathname, { prefix: '/api/remote/slide/', lookup: slideFile, secondaryOnly: false });

@@ -4,6 +4,7 @@ import { PROJECTOR_SETTINGS_DEFAULTS, sanitizeProjectorSettings } from '../share
 import { LOWER_THIRD_DEFAULTS, sanitizeLowerThirdStyle } from '../shared/lower-third-style.js';
 import { WELCOME_DEFAULTS, sanitizeWelcomeSettings } from '../shared/welcome-settings.js';
 import { REMOTE_VIEW_DEFAULTS, sanitizeRemoteView } from '../shared/remote-view.js';
+import { MUSICIAN_VIEW_DEFAULTS, sanitizeMusicianView } from '../shared/musician-view.js';
 import { checkCloudAddress } from './cloud-address.js';
 import { DEFAULT_FAILOVER_MODE, sanitizeFailoverMode } from './watchdog.js';
 import { sanitizeDisplayLocks } from './edid-watchdog.js';
@@ -32,6 +33,8 @@ const DEFAULTS = {
   lower_third: LOWER_THIRD_DEFAULTS,
   welcome: WELCOME_DEFAULTS,
   remote_view: REMOTE_VIEW_DEFAULTS,
+  // The read-only Musicians View (electron/musician-server.js): on or off, its port, and the access code in its QR link.
+  musician_view: MUSICIAN_VIEW_DEFAULTS,
   // The network adapter the operator chose for the Remote view addresses (for example "Wi-Fi"). Null: pick the best one automatically.
   remote_adapter: null,
   // What the sanctuary failover surface draws: 'emblem' or 'blackout' (electron/watchdog.js).
@@ -124,6 +127,7 @@ function sanitize(raw) {
     lower_third: sanitizeLowerThirdStyle(raw.lower_third),
     welcome: sanitizeWelcomeSettings(raw.welcome),
     remote_view: sanitizeRemoteView(raw.remote_view),
+    musician_view: sanitizeMusicianView(raw.musician_view),
     remote_adapter: typeof raw.remote_adapter === 'string' && raw.remote_adapter.trim() ? raw.remote_adapter.trim().slice(0, 120) : null,
     failover_mode: sanitizeFailoverMode(raw.failover_mode),
     display_locks: sanitizeDisplayLocks(raw.display_locks),

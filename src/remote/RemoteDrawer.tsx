@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Cable, Check, Copy, KeyRound, Lock, Smartphone, Wifi, WifiOff, X } from 'lucide-react';
+import { Cable, Check, Copy, KeyRound, Lock, Music, RefreshCw, Smartphone, Wifi, WifiOff, X } from 'lucide-react';
 import {
   bridge,
+  type MusicianViewStatus,
   type RemoteClient,
   type RemoteNetworkInfo,
   type RemoteRole,
@@ -16,6 +17,9 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 /** The edge tab that opens the drawer. The outside-click check skips it, so its own click does not close and reopen the drawer. */
 export const REMOTE_TAB_ID = 'remote-nav-button';
+
+/** The drawer's tabs: the operator's two viewers, and the choir and band's read-only page. */
+type ViewerTab = RemoteRole | 'musician';
 
 const ROLES: { role: RemoteRole; label: string; help: string }[] = [
   { role: 'primary', label: 'Primary', help: 'The phone can move to the next or previous slide, jump to a slide, and switch the Welcome Screen and Blackout.' },
@@ -46,7 +50,7 @@ function connectedFor(since: number, now: number): string {
 interface PanelProps {
   status: RemoteViewStatus;
   role: RemoteRole;
-  onRole: (role: RemoteRole) => void;
+  onRole: (role: ViewerTab) => void;
   busy: boolean;
   error: string | null;
   network: RemoteNetworkInfo | null;
@@ -109,6 +113,59 @@ function ClientList({ clients, busy, onDisconnect, onClose }: { clients: RemoteC
       <p className="mt-1 border-t border-line px-2 pt-2 text-[11px] text-muted">
         A disconnected phone stays blocked until this viewer is turned off and on again.
       </p>
+    </div>
+  );
+}
+
+/** How many devices this viewer has. A click opens the list, where each one can be dropped. */
+function DeviceCount({ devices, clients, busy, onDisconnect }: { devices: number; clients: RemoteClient[]; busy: boolean; onDisconnect: (ip: string) => void }) {
+  const [listOpen, setListOpen] = useState(false);
+  const closeList = useCallback(() => setListOpen(false), []);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={listOpen}
+        aria-controls="remote-client-list"
+        onClick={() => setListOpen((v) => !v)}
+        className={`flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${listOpen ? 'border-fg/30 bg-fg/10' : 'border-transparent'}`}
+      >
+        <Smartphone size={15} aria-hidden />
+        {devices === 1 ? '1 phone' : `${devices} phones`}
+      </button>
+      {listOpen && <ClientList clients={clients} busy={busy} onDisconnect={onDisconnect} onClose={closeList} />}
+    </div>
+  );
+}
+
+/** Primary and Secondary side by side, and under them the Musicians View, with its whole name so nobody takes it for a control remote. */
+function ViewerTabs({ tab, onTab }: { tab: ViewerTab; onTab: (tab: ViewerTab) => void }) {
+  const lang = useUi((s) => s.lang);
+  const look = (on: boolean) => (on ? 'bg-accent text-canvas' : 'text-fg/70 hover:bg-fg/10');
+  return (
+    <div role="radiogroup" aria-label="Viewer" className="grid grid-cols-2 gap-1 rounded-md border border-line p-1">
+      {ROLES.map((r) => (
+        <button
+          key={r.role}
+          type="button"
+          role="radio"
+          aria-checked={tab === r.role}
+          onClick={() => onTab(r.role)}
+          className={`h-9 rounded text-xs font-bold uppercase transition ${look(tab === r.role)}`}
+        >
+          {r.label}
+        </button>
+      ))}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={tab === 'musician'}
+        data-musicians-tab
+        onClick={() => onTab('musician')}
+        className={`col-span-2 flex h-9 items-center justify-center gap-2 rounded text-xs font-bold transition ${look(tab === 'musician')}`}
+      >
+        <Music size={14} aria-hidden /> {lanT(lang, 'musTab')}
+      </button>
     </div>
   );
 }
@@ -247,30 +304,12 @@ export function RemoteQrPanel({ status, role, onRole, busy, error, network, onEn
   // Both rows come from the same poll, so a change of network adapter moves them together.
   const { phone: url, tv: tvUrl } = lanAddresses(status, role);
   const qr = useMemo(() => (url ? qrDataUrl(url, 8) : null), [url]);
-  const [listOpen, setListOpen] = useState(false);
-  const closeList = useCallback(() => setListOpen(false), []);
-
-  // The list belongs to one viewer; switching viewers closes it.
-  useEffect(() => setListOpen(false), [role]);
 
   const NetworkIcon = network?.kind === 'wired' ? Cable : Wifi;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <div role="radiogroup" aria-label="Viewer" className="grid grid-cols-2 gap-1 rounded-md border border-line p-1">
-        {ROLES.map((r) => (
-          <button
-            key={r.role}
-            type="button"
-            role="radio"
-            aria-checked={role === r.role}
-            onClick={() => onRole(r.role)}
-            className={`h-9 rounded text-xs font-bold uppercase transition ${role === r.role ? 'bg-accent text-canvas' : 'text-fg/70 hover:bg-fg/10'}`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <ViewerTabs tab={role} onTab={onRole} />
       <p className="-mt-2 text-xs text-muted">{ROLES.find((r) => r.role === role)!.help}</p>
 
       <div className="flex items-center justify-between gap-3">
@@ -285,19 +324,8 @@ export function RemoteQrPanel({ status, role, onRole, busy, error, network, onEn
         >
           {viewer.enabled ? 'Remote ON' : 'Remote OFF'}
         </button>
-        <div className="relative">
-          <button
-            type="button"
-            aria-expanded={listOpen}
-            aria-controls="remote-client-list"
-            onClick={() => setListOpen((v) => !v)}
-            className={`flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition hover:bg-fg/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${listOpen ? 'border-fg/30 bg-fg/10' : 'border-transparent'}`}
-          >
-            <Smartphone size={15} aria-hidden />
-            {viewer.devices === 1 ? '1 phone' : `${viewer.devices} phones`}
-          </button>
-          {listOpen && <ClientList clients={viewer.clients} busy={busy} onDisconnect={onDisconnect} onClose={closeList} />}
-        </div>
+        {/* The list belongs to one viewer; switching viewers closes it. */}
+        <DeviceCount key={role} devices={viewer.devices} clients={viewer.clients} busy={busy} onDisconnect={onDisconnect} />
       </div>
 
       {url && qr ? (
@@ -357,11 +385,125 @@ export function RemoteQrPanel({ status, role, onRole, busy, error, network, onEn
   );
 }
 
-/** The header badge: "● Connected (N)" with phones on either viewer, "○ Listening (0)" while one runs with none, "○ Offline" when neither runs. */
+/** An access code in two halves, easier to read out and to type. The page takes it with the dash or without. */
+const inHalves = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
+
+interface MusicianPanelProps {
+  viewer: MusicianViewStatus;
+  /** The Primary viewer runs without a PIN, so a musician who knows its address could move the slides there. */
+  openPrimary: boolean;
+  onTab: (tab: ViewerTab) => void;
+  busy: boolean;
+  error: string | null;
+  onEnabled: (enabled: boolean) => void;
+  onDisconnect: (ip: string) => void;
+  onNewCode: () => void;
+}
+
+/**
+ * The Musicians View's side of the drawer: on or off, the QR code with the access code in it, the link to send, and the code to type. The page
+ * is read-only, so there is no PIN here: a new code is how the operator shuts out everyone who had the old one.
+ */
+export function MusicianPanel({ viewer, openPrimary, onTab, busy, error, onEnabled, onDisconnect, onNewCode }: MusicianPanelProps) {
+  const lang = useUi((s) => s.lang);
+  const { url, code } = viewer;
+  const qr = useMemo(() => (url ? qrDataUrl(url, 8) : null), [url]);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => setAsking(false), [code]);
+
+  return (
+    <div data-musicians-panel className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <ViewerTabs tab="musician" onTab={onTab} />
+      <p className="-mt-2 text-xs text-muted">{lanT(lang, 'musHelp')}</p>
+
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={viewer.enabled}
+          aria-label={lanT(lang, 'musTab')}
+          disabled={busy}
+          onClick={() => onEnabled(!viewer.enabled)}
+          className={`${button} ${viewer.enabled ? 'border-accent bg-accent/20 text-accent' : ''}`}
+        >
+          {lanT(lang, viewer.enabled ? 'musOn' : 'musOff')}
+        </button>
+        <DeviceCount devices={viewer.devices} clients={viewer.clients} busy={busy} onDisconnect={onDisconnect} />
+      </div>
+
+      {url && qr && code ? (
+        <div className="flex flex-col items-center gap-3">
+          <img src={qr} alt={`${lanT(lang, 'musTab')}: ${url}`} className="size-64 rounded-md bg-white p-2" />
+          <p className="text-center text-xs text-muted">{lanT(lang, 'musScan')}</p>
+          <AddressRow id="remote-musician-link" label={lanT(lang, 'musLink')} hint={lanT(lang, 'musLinkHint')} value={url} copyLabel={lanT(lang, 'musCopy')} lang={lang} />
+          <div className="flex w-full flex-col gap-1">
+            <span id="remote-musician-code" className="eyebrow">
+              {lanT(lang, 'musCode')}
+            </span>
+            <div className="flex w-full items-center gap-2">
+              <code
+                aria-labelledby="remote-musician-code"
+                className="min-w-0 flex-1 select-all rounded-md border border-fg/15 bg-panel-2 px-3 py-1.5 font-mono text-xl font-bold tracking-widest"
+              >
+                {inHalves(code)}
+              </code>
+              {!asking && (
+                <button type="button" disabled={busy} onClick={() => setAsking(true)} className={button}>
+                  <RefreshCw size={14} aria-hidden /> {lanT(lang, 'musNewCode')}
+                </button>
+              )}
+            </div>
+            {asking ? (
+              <div role="alert" className="mt-1 flex flex-col gap-2 rounded-md border border-line bg-canvas p-3 text-xs text-fg">
+                {lanT(lang, 'musNewCodeAsk')}
+                <div className="flex gap-2">
+                  <button type="button" disabled={busy} onClick={onNewCode} className={`${smallButton} text-danger`}>
+                    {lanT(lang, 'musNewCode')}
+                  </button>
+                  <button type="button" onClick={() => setAsking(false)} className={smallButton}>
+                    {lanT(lang, 'musKeepCode')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted">{lanT(lang, 'musCodeHint')}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        !viewer.error && (
+          <p className="rounded-md border border-line bg-canvas p-4 text-center text-sm text-muted">{lanT(lang, viewer.enabled ? 'musStarting' : 'musTurnOn')}</p>
+        )
+      )}
+
+      <div className="mt-auto flex flex-col gap-2">
+        {(error || viewer.error) && (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-danger/40 bg-canvas p-3 text-sm text-danger">
+            <WifiOff size={16} className="mt-0.5 shrink-0" aria-hidden />
+            {error ?? viewer.error}
+          </div>
+        )}
+        {viewer.enabled && openPrimary && (
+          <div data-open-primary className="flex items-start gap-2 rounded-md border border-warn/40 bg-canvas p-3 text-xs text-fg">
+            <Lock size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+            <span className="flex-1">{lanT(lang, 'musOpenPrimary')}</span>
+            <button type="button" onClick={() => onTab('primary')} className={smallButton}>
+              {lanT(lang, 'musSetPin')}
+            </button>
+          </div>
+        )}
+        <div className="text-xs text-muted">Port {viewer.port}. Change the port in Settings &gt; Remote view.</div>
+      </div>
+    </div>
+  );
+}
+
+/** The header badge: "● Connected (N)" with devices on any viewer, "○ Listening (0)" while one runs with none, "○ Offline" when none runs. */
 export function badgeState(status: RemoteViewStatus | null): { tone: 'connected' | 'listening' | 'offline'; text: string } {
-  const running = !!status && (status.primary.running || status.secondary.running);
+  const running = !!status && (status.primary.running || status.secondary.running || status.musician.running);
   if (!running) return { tone: 'offline', text: '○ Offline' };
-  if (status.devices > 0) return { tone: 'connected', text: `● Connected (${status.devices})` };
+  const devices = status.devices + status.musician.devices;
+  if (devices > 0) return { tone: 'connected', text: `● Connected (${devices})` };
   return { tone: 'listening', text: '○ Listening (0)' };
 }
 
@@ -390,7 +532,8 @@ function OpenRemoteDrawer() {
   const [status, setStatus] = useState<RemoteViewStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [role, setRole] = useState<RemoteRole>('primary');
+  const [role, setRole] = useState<ViewerTab>(() => useUi.getState().remoteTab ?? 'primary');
+  useEffect(() => setUi({ remoteTab: null }), []);
   const [network, setNetwork] = useState<RemoteNetworkInfo | null>(null);
   const close = () => setUi({ remoteOpen: false });
   const url = status?.[role].url ?? null;
@@ -454,9 +597,9 @@ function OpenRemoteDrawer() {
       .finally(() => setBusy(false));
   };
 
-  const setEnabled = (enabled: boolean) => void change(() => bridge.remoteView.save({ role, enabled }));
+  const setEnabled = (enabled: boolean) => void change(() => (role === 'musician' ? bridge.remoteView.saveMusician({ enabled }) : bridge.remoteView.save({ role, enabled })));
   const disconnect = (ip: string) => void change(() => bridge.remoteView.disconnect(role, ip));
-  const savePin = (pin: string | null) => change(() => bridge.remoteView.save({ role, pin }));
+  const savePin = (viewer: RemoteRole, pin: string | null) => change(() => bridge.remoteView.save({ role: viewer, pin }));
 
   // Same placement as before: below the top bar (--topbar-h is its measured height), on the canvas colour so see-through themes don't show
   // the page through it. The backdrop only dims; clicks pass through to the outside-click listener.
@@ -485,7 +628,18 @@ function OpenRemoteDrawer() {
               <X size={16} aria-hidden />
             </button>
           </header>
-          {status ? (
+          {status && role === 'musician' ? (
+            <MusicianPanel
+              viewer={status.musician}
+              openPrimary={status.primary.running && !status.primary.pinSet}
+              onTab={setRole}
+              busy={busy}
+              error={error}
+              onEnabled={setEnabled}
+              onDisconnect={disconnect}
+              onNewCode={() => void change(() => bridge.remoteView.saveMusician({ newCode: true }))}
+            />
+          ) : status && role !== 'musician' ? (
             <RemoteQrPanel
               status={status}
               role={role}
@@ -495,7 +649,7 @@ function OpenRemoteDrawer() {
               network={network}
               onEnabled={setEnabled}
               onDisconnect={disconnect}
-              onPin={savePin}
+              onPin={(pin) => savePin(role, pin)}
             />
           ) : (
             <p className="p-4 text-sm text-muted">{error ?? 'Loading Remote view…'}</p>

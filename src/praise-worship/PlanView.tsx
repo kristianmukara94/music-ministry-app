@@ -16,6 +16,7 @@ import { TextCaseSwitch } from '../components/TextCaseSwitch';
 import { PrintLineupButton, PrintLineupDialog } from '../planner/PrintLineup';
 import { pickPlannerTextCase, usePlannerTextCase } from '../planner/textCase';
 import { usePlannerT } from '../planner/strings';
+import { usePrintSongs } from '../planner/usePrintSongs';
 import { pwPrintLineup } from '../../shared/print-lineup.js';
 import { PW_LANGUAGES, PW_TIME_PRESETS, sessionSchedule, songLanguageOfSession } from '../../shared/pw-session.js';
 import { MAX_MASS_TIME, canonicalMassTime, normalizeMassLanguage, normalizeMassTime } from '../../shared/mass-schedule.js';
@@ -211,6 +212,7 @@ export function PlanView() {
   // The toolbar pick also sets the projector case while nothing is on air (see pickPlannerTextCase).
   const setTextCase = pickPlannerTextCase;
   const [printing, setPrinting] = useState(false);
+  const printSongs = usePrintSongs(session?.segments.flatMap((s) => s.content.hymnIds) ?? [], printing);
 
   if (!session) {
     return (
@@ -279,11 +281,11 @@ export function PlanView() {
       {printing && (
         <PrintLineupDialog
           onClose={() => setPrinting(false)}
-          // Exactly the Lineup as arranged: its groups, cards in lineup order and each card's items in play order, with song keys when set.
+          // Exactly the Lineup as arranged: its groups, cards in lineup order and each card's items in play order, with each song's key and intro chords when it has them.
           lineup={pwPrintLineup(session, {
             title: session.name,
             subtitle: dateLabel,
-            hymns,
+            hymns: { ...hymns, ...printSongs },
             noteTitle: (id) => prayers.find((p) => p.id === id)?.title,
             labels: { pictures: pt('printPictures'), prayer: pt('printPrayer') },
           })}

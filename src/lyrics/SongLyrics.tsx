@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { stanzaFrame } from './frames';
-import { ArrowDown, ArrowUp, Clock, Globe, GripVertical, Guitar, ListMusic, Music, Play, Search, Send, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, Globe, GripVertical, Guitar, ListMusic, Music, Play, Printer, Search, Send, Trash2, Type } from 'lucide-react';
 import {
   estimateSongSeconds,
   firstSungStanza,
@@ -45,6 +45,11 @@ import { useLyT } from './strings';
 import type { Hymn, HymnSummary, Setlist, SetlistEntry } from './types';
 import { setlistQueueRows } from '../../shared/hymnal-cleanup.js';
 import { addToQueue } from '../planner/plan-api';
+import { PrintLineupDialog } from '../planner/PrintLineup';
+import { usePrintSongs } from '../planner/usePrintSongs';
+import { setlistPrintLineup } from '../../shared/print-lineup.js';
+import { formatIsoDay } from '../state/region';
+import { useRegion } from '../state/useRegion';
 import { HymnalCleanupModal } from './HymnalCleanupModal';
 import { BatchTagBar } from './BatchTagBar';
 import { SongTransfer } from './SongTransfer';
@@ -154,7 +159,11 @@ export function SongLyrics() {
   const [importing, setImporting] = useState(false);
   // Find Lyrics, the Chord Editor and its song form own the keyboard too while they are over this page.
   const covered = useUi((s) => s.findLyrics?.view === 'lyrics' || s.chordEditor !== null || s.songForm !== null);
-  const modalOpen = adding !== null || editing !== null || cleaning || importing || covered;
+  // The setlist's print preview, and the songs on it with their chords.
+  const [printing, setPrinting] = useState(false);
+  const printSongs = usePrintSongs(entries.map((e) => e.hymnId), printing);
+  const region = useRegion();
+  const modalOpen = adding !== null || editing !== null || cleaning || importing || printing || covered;
   const inSetlist = new Set(entries.map((e) => e.hymnId));
   const liveFromSetlist = setlistOnAir(projector, setlistId);
   const projectionLocked = useProjectionLocked();
@@ -983,6 +992,17 @@ export function SongLyrics() {
                     <option key={s.id} value={s.id}>{s.date} · {s.name}</option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setPrinting(true)}
+                  disabled={!entries.some((e) => !e.deleted)}
+                  aria-label={t('printSetlist')}
+                  title={t('printSetlistHint')}
+                  data-print-setlist
+                  className="grid size-9 shrink-0 place-items-center rounded-md border border-fg/15 text-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Printer size={14} aria-hidden />
+                </button>
                 <button type="button" onClick={deleteSetlist} aria-label={t('deleteSetlist')} title={t('deleteSetlist')} className="grid size-9 place-items-center rounded-md border border-fg/15 text-muted hover:text-danger">
                   <Trash2 size={14} aria-hidden />
                 </button>
@@ -1324,6 +1344,18 @@ export function SongLyrics() {
         </section>
       </div>
 
+      {printing && setlistId != null && (
+        <PrintLineupDialog
+          onClose={() => setPrinting(false)}
+          // The setlist as arranged, each song's key and intro in the key the stepper has it in here.
+          lineup={setlistPrintLineup(entries, {
+            title: setlists.find((s) => s.id === setlistId)?.name ?? '',
+            subtitle: formatIsoDay(setlists.find((s) => s.id === setlistId)?.date ?? '', region),
+            songs: printSongs,
+            semitonesOf: (id) => transpose[transposeId(setlistId, id)] ?? 0,
+          })}
+        />
+      )}
       {cleaning && <HymnalCleanupModal onClose={() => setCleaning(false)} onChanged={() => void afterBulkChange().catch(fail)} t={t} />}
 
       {(adding || editing) && (
